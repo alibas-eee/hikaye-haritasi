@@ -1,0 +1,62 @@
+function syncRenderModeUI(){
+  const isRich=renderMode==='rich';
+  if($('renderMode'))$('renderMode').value=renderMode;
+  if($('cinePlayBtn')){
+    $('cinePlayBtn').classList.toggle('on',isRich);
+    $('cinePlayBtn').setAttribute('aria-pressed',isRich);
+    $('cinePlayBtn').textContent=isRich?'✦ Sinematik: Açık':'✦ Sinematik';
+  }
+}
+function setRenderMode(next){
+  const targetMode=next==='rich'?'rich':'fast';
+  if(targetMode===renderMode){syncRenderModeUI();return}
+  renderMode=targetMode;
+  const isRich=renderMode==='rich';
+  try{localStorage.setItem('harita_render',renderMode)}catch(e){}
+  if(R){
+    R.setPixelRatio(Math.min(devicePixelRatio,isRich?1.75:1.25));
+    R.setSize(view.clientWidth,view.clientHeight,false);
+    R.shadowMap.enabled=isRich;
+    R.shadowMap.needsUpdate=true;
+  }
+  sun.castShadow=isRich;
+  glowMats.length=0;
+  Object.values(mats).forEach(m=>{if(m&&m.dispose)m.dispose()});
+  for(const k in mats)delete mats[k];
+  syncRenderModeUI();
+  applyAtmosphere(true);
+  wipe();
+  if(playing){
+    drawCast(playPos);
+    draw();
+  }else{
+    build();
+  }
+  $('status').textContent=isRich?'Sinematik mod etkin (yansıma ve gölgeler açık)':'Hızlı görüntü modu etkin';
+}
+if($('renderMode'))$('renderMode').onchange=()=>setRenderMode($('renderMode').value);
+if($('cinePlayBtn'))$('cinePlayBtn').onclick=()=>setRenderMode(renderMode==='rich'?'fast':'rich');
+if($('terrainStyle'))$('terrainStyle').onchange=()=>{
+  terrainStyle=$('terrainStyle').value==='block'?'block':'smooth';
+  try{localStorage.setItem('harita_terrain',terrainStyle)}catch(e){}
+  wipe();
+  if(playing){drawCast(playPos);draw()}else build();
+};
+if($('atmoSel'))$('atmoSel').onchange=()=>{
+  atmoMode=$('atmoSel').value||'auto';
+  try{localStorage.setItem('harita_atmo',atmoMode)}catch(e){}
+  applyAtmosphere(true);draw();
+};
+let lastShimmer=0;
+function shimmerLoop(now){
+  requestAnimationFrame(shimmerLoop);
+  if(!R||renderMode!=='rich'||document.hidden)return;
+  if(now-lastShimmer<90)return;
+  lastShimmer=now;
+  waterBumpTex.offset.x=(waterBumpTex.offset.x+.0035)%1;
+  waterBumpTex.offset.y=(waterBumpTex.offset.y+.0022)%1;
+  if(!playing&&!walk&&!camGoal)R.render(scene,cam);
+}
+syncRenderModeUI();
+if(R){applyAtmosphere(true);requestAnimationFrame(shimmerLoop)}
+setMode(mode);story();build();load();

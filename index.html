@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hikâye Haritası</title>
+<meta name="claude:search" content="3D hikâye haritası sandbox’ı. Arazi yükseltip boyayarak, ağaç ve yapı koyarak kendi dünyanı kurar, zaman çizelgesine olay notları ekleyip haritada yerlerini işaretlersin. Worldbuilding ve harita editörü.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+  <h1>Hikâye Haritası</h1>
+  <div id="modeSwitch" class="modeSwitch" role="group" aria-label="Çalışma modu">
+    <button id="modeMap" type="button" aria-pressed="false">Harita</button>
+    <button id="modeStory" type="button" class="on" aria-pressed="true">Hikâye</button>
+  </div>
+  <span id="status" class="mute" role="status">Yükleniyor…</span>
+  <select id="renderMode" aria-label="Görüntü kalitesi" title="Hızlı düzenleme veya yansımalı sinematik mod">
+    <option value="fast">Görüntü: Hızlı</option>
+    <option value="rich">Görüntü: Sinematik</option>
+  </select>
+  <select id="terrainStyle" aria-label="Arazi görünümü" title="Arazi topografya stili">
+    <option value="smooth">Doğal arazi</option>
+    <option value="block">Maket (kare)</option>
+  </select>
+  <select id="atmoSel" aria-label="Atmosfer ve gün saati" title="Işık ve atmosfer modu">
+    <option value="auto">Işık: Otomatik</option>
+    <option value="day">Gün ortası</option>
+    <option value="golden">Altın saat</option>
+    <option value="mist">Sisli / Bulutlu</option>
+    <option value="night">Gece / Ay ışığı</option>
+  </select>
+  <button id="togglePlacesBtn" type="button" class="on" aria-pressed="true" title="Haritada şehir ve yer etiketlerini göster/gizle">Yer adları</button>
+  <button id="impMap" type="button" title="Dışarıdan harita dosyası (.harita.json) seçip yükle">Harita yükle</button>
+  <button id="modePng" type="button" aria-pressed="false" title="PNG veya JPG görselinden 3D harita oluştur">PNG'den harita</button>
+  <button id="impStory" type="button" title="Dışarıdan olay dosyası (.olay.json) seçip yükle">Olay yükle</button>
+  <button id="impBundle" type="button" class="on" title="Harita ve olay verisini birlikte içeren hikâye paketi (.hikaye.json) yükle">Hikaye ekle</button>
+  <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
+  <input id="fileMap" type="file" accept=".json,application/json" hidden>
+  <input id="fileStory" type="file" accept=".json,application/json" hidden>
+  <input id="fileBundle" type="file" accept=".json,application/json" hidden>
+</header>
+<nav id="mapDock" class="dock" aria-label="Harita düzenleme araçları" hidden>
+  <div id="mapNav" class="grp"></div>
+  <span class="sep" aria-hidden="true"></span>
+  <div id="mapSubTabs" class="modeSwitch" role="group" aria-label="Harita araç sekmesi" style="margin:0">
+    <button id="mapTabPaint" type="button" class="on" aria-pressed="true">Boyama</button>
+    <button id="mapTabObj" type="button" aria-pressed="false">Nesneler</button>
+  </div>
+  <div id="mapPaintTools" class="grp"></div>
+  <div id="mapObjTools" class="grp" hidden></div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="grp">
+    <select id="brush" aria-label="Fırça boyutu"><option value="0">Fırça: 1 kare</option><option value="2">Fırça: 5</option><option value="7">Fırça: 15</option><option value="20">Fırça: 41</option><option value="50">Fırça: 101</option></select>
+    <button id="undo" type="button">Geri al</button>
+    <button id="grow" type="button">Haritayı büyüt</button>
+    <button id="plainReset" type="button" title="Haritayı temiz 64×64 düz zemine sıfırla">Düz zemin</button>
+    <input id="mapName" aria-label="Harita adı" placeholder="Harita adı" title="Harita dosyası adı" style="width:128px">
+    <button id="expMap" type="button" title="Yalnızca harita verisini (.harita.json) indir">Harita indir</button>
+    <button id="mapDayBtn" type="button" title="Zaman çizelgesine geç">Gün 1</button>
+  </div>
+</nav>
+<section id="pngDock" class="dock" aria-label="PNG veya görselden 3D harita oluşturucu" hidden>
+  <div class="grp">
+    <button id="pngPickBtn" type="button" class="on">🖼 Görsel seç (PNG/JPG)</button>
+    <input id="pngFile" type="file" accept="image/png,image/jpeg,image/webp,image/*" hidden>
+    <div id="pngPrevWrap" hidden>
+      <canvas id="pngPrev" width="64" height="64"></canvas>
+      <span id="pngMeta" class="mute" style="font-size:12px"></span>
+    </div>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="grp">
+    <label class="mute" for="pngSize" style="font-size:13px">Boyut:</label>
+    <select id="pngSize" aria-label="Harita çözünürlüğü">
+      <option value="64">64×64 (Hızlı)</option>
+      <option value="128" selected>128×128 (Dengeli)</option>
+      <option value="256">256×256 (Detaylı)</option>
+      <option value="512">512×512 (Geniş)</option>
+    </select>
+    <label class="mute" for="pngMode" style="font-size:13px">Yorumlama:</label>
+    <select id="pngMode" aria-label="Görsel dönüştürme modu" title="Renkli harita görselleri veya gri tonlamalı yükseklik haritası (heightmap)">
+      <option value="color" selected>Renkli harita (Su + Biyom + Yükseklik)</option>
+      <option value="height">Yükseklik haritası (Parlaklık → Rakım)</option>
+      <option value="relief">Kabartma / Topografik çizim</option>
+    </select>
+    <label class="mute" for="pngMaxH" style="font-size:13px">Maks. yükseklik:</label>
+    <input id="pngMaxH" type="number" min="2" max="20" step="1" value="14" style="width:58px" aria-label="Maksimum yükseklik">
+    <label class="mute" for="pngSea" style="font-size:13px">Deniz eşiği:</label>
+    <input id="pngSea" type="range" min="0" max="100" value="32" style="width:82px" aria-label="Deniz seviyesi eşiği">
+    <output id="pngSeaVal" style="font-size:12px;min-width:28px">%32</output>
+    <label class="chip" style="cursor:pointer"><input id="pngInvert" type="checkbox"> Ters yükseklik</label>
+    <label class="chip" style="cursor:pointer"><input id="pngSmooth" type="checkbox" checked> Yumuşat</label>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="grp">
+    <button id="pngBuildBtn" type="button" class="on" disabled>✦ 3D Haritayı Oluştur</button>
+    <button id="pngToMapBtn" type="button" hidden>Harita düzenleyiciye geç →</button>
+    <button id="pngCloseBtn" type="button" title="PNG panelini kapat">Kapat</button>
+  </div>
+</section>
+<nav id="storyDock" class="dock" aria-label="Hikâye araçları">
+  <div id="storyNav" class="grp"></div>
+  <span class="sep" aria-hidden="true"></span>
+  <div id="storyTools" class="grp"></div>
+  <span class="sep" aria-hidden="true"></span>
+  <div class="grp">
+    <button id="addEvTop" type="button">+ Olay ekle</button>
+    <input id="storyName" aria-label="Olay dosyası adı" placeholder="Hikâye adı" title="Olay dosyası adı" style="width:128px">
+    <button id="expStory" type="button" title="Yalnızca olay ve hikâye verisini (.olay.json) indir">Olayları indir</button>
+    <button id="storyReset" type="button" title="Tüm olayları, karakterleri ve hikâye notlarını sıfırla">Hikâyeyi sıfırla</button>
+    <button id="charCardBtn" type="button" title="Karakter dosyası, motivasyon, ilişkiler ve sahne arkı">Karakter dosyası</button>
+    <button id="loreBtn" type="button" title="Evren ansiklopedisi / kodeks notları">Ansiklopedi</button>
+    <button id="auditBtn" type="button" title="Kurgu tutarlılığı, gerilim eğrisi ve POV analizi">Denetmen</button>
+    <button id="searchBtn" type="button" title="Olay, karakter, yer ve ansiklopedide hızlı ara (Ctrl+K)">Ara</button>
+    <button id="mdExp" type="button">Taslak (.md)</button>
+  </div>
+</nav>
+<div id="chars" class="bar" hidden>
+  <select id="who" aria-label="Karakter seç"></select><button id="newChar" type="button">+ Karakter</button>
+  <input id="charName" aria-label="Karakterin adı" placeholder="Adı">
+  <span id="charState" class="mute"></span>
+  <button id="charSheetInline" type="button">Dosyayı aç</button>
+  <button id="charOff" type="button">Bu günkü durağı sil</button><button id="charDel" type="button">Karakteri sil</button>
+</div>
+<div id="itemsBar" class="bar" hidden>
+  <select id="itemSel" aria-label="Emanet seç"></select><button id="newItem" type="button">+ Emanet</button>
+  <input id="itemName" aria-label="Emanetin adı" placeholder="Emanet / nesne adı">
+  <select id="itemHolder" aria-label="Bu gün kimde veya nerede"></select>
+  <button id="itemOff" type="button">Bu günkü kaydı sil</button><button id="itemDel" type="button">Emaneti sil</button>
+</div>
+<div id="placesBar" class="bar" hidden>
+  <select id="placeSel" aria-label="Yer seç"></select><button id="newPlace" type="button">+ Yer</button>
+  <input id="placeName" aria-label="Yer adı" placeholder="Şehir, geçit, bölge…">
+  <select id="placeKind" aria-label="Yer türü"><option value="Şehir">Şehir</option><option value="Geçit">Geçit</option><option value="Nehir">Nehir</option><option value="Bölge">Bölge</option><option value="Hisar">Hisar</option><option value="Harabe">Harabe</option><option value="Dağ">Dağ</option></select>
+  <input id="placeRad" type="number" min="0" max="200" step="1" value="0" aria-label="Sınır yarıçapı" title="Bu gündeki bölge sınırı yarıçapı (kare)" style="width:74px">
+  <input id="placeColor" type="color" value="#2f6fd0" aria-label="Bölge rengi" title="Bu gündeki hâkimiyet rengi" style="width:38px;height:32px;padding:2px">
+  <button id="placeKeyOff" type="button" title="Bu gündeki bölge kaydını sil">Gün kaydını sil</button>
+  <span id="placeKeyInfo" class="mute" style="font-size:13px"></span>
+  <button id="placeDel" type="button">Yeri sil</button>
+</div>
+<main id="view"><div id="news" role="status" title="Büyütmek / küçültmek için tıkla" hidden></div><div id="pinTip" role="tooltip" hidden></div></main>
+<section id="story">
+  <div id="time">
+    <button id="play" type="button">Oynat</button>
+    <div id="track"><input id="day" type="range" min="1" max="360" value="1" aria-label="Gün"><div id="marks"></div></div>
+    <output id="dayText">Gün 1</output>
+    <input id="maxDay" type="number" min="30" max="36500" step="30" value="360" aria-label="Toplam gün sınırı" title="Zaman çizelgesi üst sınırı (gün)">
+    <select id="speed" aria-label="Oynatma hızı"><option value="2">Yavaş</option><option value="10" selected>Normal</option><option value="30">Hızlı</option></select>
+    <button id="autoCamBtn" type="button" class="on" aria-pressed="true" title="Oynatmada karaktere odaklan, diğer karakter kadraj dışındaysa uzaklaşıp birleşince tekrar yakınlaş">🎥 Oto-Kamera</button>
+    <button id="cinePlayBtn" type="button" aria-pressed="false" title="Oynatma sırasında veya öncesinde yansımalı ve gölgeli sinematik moda geç">✦ Sinematik</button>
+  </div>
+  <div id="line"></div>
+  <dialog id="dlg" aria-label="Olayı düzenle"><div id="edit" hidden>
+    <input id="title" placeholder="Olayın adı" aria-label="Olayın adı">
+    <div class="evDayPick">
+      <label for="evDay" class="mute">Gün:</label>
+      <input id="evDay" type="number" min="1" max="36500" step="1" value="1" aria-label="Olayın günü">
+      <input id="when" placeholder="Zaman (ör. 3. gün, gece)" aria-label="Zaman" style="flex:1">
+    </div>
+    <input id="plot" list="plotList" placeholder="Olay örgüsü hattı (ör. Ana kurgu)" aria-label="Olay örgüsü hattı">
+    <datalist id="plotList"><option value="Ana kurgu"></option><option value="Yan hikâye"></option><option value="Geçmişe dönüş"></option></datalist>
+    <input id="order" type="number" min="1" step="1" placeholder="Sahne sırası" aria-label="Sahne sırası" title="Anlatı / bölüm sırası">
+    <select id="evPov" aria-label="Bakış açısı (POV)" title="Bu sahnenin bakış açısı karakteri"><option value="">Bakış açısı (POV)…</option></select>
+    <select id="evTension" aria-label="Sahne gerilimi" title="Sahne gerilim / tempo seviyesi">
+      <option value="0">Gerilim: Belirtilmedi</option>
+      <option value="1">1 · Sakin / Kurulum</option>
+      <option value="2">2 · Yükselen</option>
+      <option value="3">3 · Çatışma</option>
+      <option value="4">4 · Kriz</option>
+      <option value="5">5 · Doruk Noktası</option>
+    </select>
+    <select id="evStatus" aria-label="Yazım durumu" title="Sahnenin yazım aşaması">
+      <option value="fikir">○ Fikir</option>
+      <option value="taslak">◐ Taslak</option>
+      <option value="yazildi">● Yazıldı</option>
+      <option value="revize">★ Revize</option>
+    </select>
+    <span id="evWordCount" class="mute" style="font-size:13px;align-self:center;justify-self:end">0 kelime</span>
+    <select id="evPlace" aria-label="Bağlı harita yeri" title="Olayı haritadaki bir yer adına bağla (yer kaydırılınca olay da otomatik taşınır)" style="grid-column:1/-1"><option value="">Konum: Serbest kare veya yer seç…</option></select>
+    <input id="evConflict" placeholder="Sahne çatışması / dönüm noktası (ne ters gidiyor, ne değişiyor?)" aria-label="Sahne çatışması" style="grid-column:1/-1">
+    <textarea id="note" rows="4" placeholder="Sahne notları / taslak metni…" aria-label="Notlar"></textarea>
+    <div id="joined" class="row"></div>
+    <div id="travelWarn" class="row warn" hidden></div>
+    <details id="birthWrap"><summary>Doğumlar (bu olayda doğanlar)</summary><div id="births"></div></details>
+    <details id="deathWrap"><summary>Ölümler (bu olayda ölenler)</summary><div id="fallen"></div></details>
+    <details id="meetWrap"><summary>Tanışmalar (karakter eşleşmeleri)</summary><div id="meetsRow"></div></details>
+    <details id="introWrap"><summary>Şahıs tanıtımı (sahneye giriş)</summary><div id="introRow"></div></details>
+    <details id="secWrap"><summary>Sırlar ve bilgi takibi (kim neyi biliyor?)</summary><div id="evSecrets"></div></details>
+    <details id="letterWrap"><summary>Mektuplar / ulaklar (gönderen → alıcı)</summary><div id="evLetters"></div></details>
+    <details id="itemWrap"><summary>Emanet / nesne devri</summary><div id="evItems"></div></details>
+    <details id="causeWrap"><summary>Neden-sonuç bağlantıları (tetikleyenler ve tetikledikleri)</summary><div id="evCauses"></div></details>
+    <div id="evRoutes" class="row"></div>
+    <div class="row"><button id="left" type="button">Öne al</button><button id="right" type="button">Sona al</button><button id="pin" type="button">Yeri işaretle</button><button id="routePin" type="button" title="Karakterin önceki duraktan bu olaya gelirken izleyeceği rota ara noktalarını haritada işaretle">Rota çiz</button><button id="routeClear" type="button" title="Özel rota noktalarını temizle">Rotayı sıfırla</button><button id="setday" type="button">Bu güne al</button><button id="del" type="button">Olayı sil</button></div>
+  </div><div class="dlgFoot"><button id="shut" type="button">Kapat</button></div></dialog>
+  <dialog id="mdDlg" aria-label="Bölüm taslağı dışa aktar">
+    <div id="mdBox">
+      <div style="display:flex;gap:6px;align-items:center">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif">Hikâye Taslağı (Markdown)</strong>
+        <select id="mdSort" aria-label="Taslak sıralaması"><option value="time">Kronolojik (Gün)</option><option value="scene">Sahne sırası</option></select>
+      </div>
+      <textarea id="mdOut" readonly aria-label="Markdown taslağı"></textarea>
+    </div>
+    <div class="dlgFoot"><button id="mdCopy" type="button">Kopyala</button><button id="mdSave" type="button">İndir (.md)</button><button id="mdShut" type="button">Kapat</button></div>
+  </dialog>
+  <dialog id="saveDlg" aria-label="Kaydet ve Dışa Aktar">
+    <div class="wBox">
+      <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Kaydet ve Dışa Aktar</strong>
+      <div class="saveGrid">
+        <button id="saveBundleBtn" type="button" class="saveCard">
+          <b>📦 Birleşik Hikaye (.hikaye.json)</b>
+          <small>Harita ve olayları tek dosyada indir</small>
+        </button>
+        <button id="saveLocalBtn" type="button" class="saveCard">
+          <b>💾 Tarayıcıya Kaydet</b>
+          <small id="saveLocalMeta">Yerel kaydı güncelle</small>
+        </button>
+        <button id="saveMapBtn" type="button" class="saveCard">
+          <b>🗺 Harita (.harita.json)</b>
+          <small>Yalnızca arazi, nesne ve yerler</small>
+        </button>
+        <button id="saveStoryBtn" type="button" class="saveCard">
+          <b>📜 Olaylar (.olay.json)</b>
+          <small>Yalnızca olay, karakter ve mektuplar</small>
+        </button>
+        <button id="saveMdBtn" type="button" class="saveCard" style="grid-column:1/-1">
+          <b>📝 Taslak (.md)</b>
+          <small>Markdown bölüm taslağı penceresini aç</small>
+        </button>
+      </div>
+    </div>
+    <div class="dlgFoot"><button id="saveShut" type="button">Kapat</button></div>
+  </dialog>
+
+  <dialog id="charDlg" aria-label="Karakter dosyası">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">Karakter Dosyası</strong>
+        <select id="ccSel" aria-label="Karakter seç"></select>
+        <button id="ccNew" type="button">+ Yeni</button>
+      </div>
+      <div id="ccEmpty" class="mute" hidden>Henüz karakter yok. "+ Yeni" ile ilk karakterini oluştur.</div>
+      <div id="ccBody" style="display:flex;flex-direction:column;gap:8px">
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="ccName" placeholder="Karakter adı" aria-label="Karakter adı" style="flex:1">
+          <input id="ccColor" type="color" value="#c23b57" aria-label="Karakter rengi" style="width:40px;height:32px;padding:2px">
+          <input id="ccRole" placeholder="Rol (ör. Başkahraman, Antagonist)" aria-label="Rolü" style="flex:1">
+        </div>
+        <div class="wGrid2">
+          <input id="ccGoal" placeholder="Temel amacı / motivasyonu…" aria-label="Amacı">
+          <input id="ccFlaw" placeholder="İç kusuru / zaafı…" aria-label="Kusuru">
+        </div>
+        <textarea id="ccBio" rows="3" placeholder="Karakter geçmişi, kişiliği ve hikâye boyunca geçireceği değişim…" aria-label="Biyografi"></textarea>
+        <div class="wItem">
+          <strong style="font-size:13px">Karakter İlişkileri</strong>
+          <div id="ccRelList" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:4px">
+            <select id="ccRelTarget" aria-label="İlişkili karakter"></select>
+            <input id="ccRelType" list="relPresets" placeholder="İlişki (ör. Kardeşi, Ustası, Düşmanı)" aria-label="İlişki türü" style="flex:1;min-width:130px">
+            <datalist id="relPresets"><option value="Kardeşi"></option><option value="Ustası / Akıl hocası"></option><option value="Müttefiki"></option><option value="Yeminli düşmanı"></option><option value="Gizli rakibi"></option><option value="Ailesi"></option></datalist>
+            <button id="ccRelAdd" type="button">+ Bağla</button>
+          </div>
+        </div>
+        <div class="wItem" id="ccLiveSummary"></div>
+      </div>
+    </div>
+    <div class="dlgFoot"><button id="ccShut" type="button">Kapat</button></div>
+  </dialog>
+
+  <dialog id="loreDlg" aria-label="Evren Ansiklopedisi">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">Evren Ansiklopedisi (Kodeks)</strong>
+        <select id="loreCatFilter" aria-label="Kategori filtresi">
+          <option value="">Tüm kategoriler</option>
+          <option value="Kural / Büyü">Kural / Büyü</option>
+          <option value="Topluluk / Devlet">Topluluk / Devlet</option>
+          <option value="Tarih / Kültür">Tarih / Kültür</option>
+          <option value="Terim / Kavram">Terim / Kavram</option>
+          <option value="Doğa / Coğrafya">Doğa / Coğrafya</option>
+        </select>
+        <input id="loreSearch" placeholder="Başlık veya etiket ara…" aria-label="Ansiklopedide ara" style="width:160px">
+      </div>
+      <div class="wItem">
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <input id="loreTitle" placeholder="Madde başlığı (ör. Kan Taşı, Lonca Yasası)" aria-label="Madde başlığı" style="flex:1;min-width:160px">
+          <select id="loreCat" aria-label="Kategori">
+            <option value="Kural / Büyü">Kural / Büyü</option>
+            <option value="Topluluk / Devlet">Topluluk / Devlet</option>
+            <option value="Tarih / Kültür">Tarih / Kültür</option>
+            <option value="Terim / Kavram">Terim / Kavram</option>
+            <option value="Doğa / Coğrafya">Doğa / Coğrafya</option>
+          </select>
+          <input id="loreTags" placeholder="Etiketler (virgülle)" aria-label="Etiketler" style="width:140px">
+        </div>
+        <textarea id="loreBody" rows="3" placeholder="Evren kuralı, tarihi arka plan veya terim açıklaması…" aria-label="Madde metni"></textarea>
+        <div style="display:flex;gap:6px;justify-content:flex-end">
+          <button id="loreCancelEdit" type="button" hidden>Vazgeç</button>
+          <button id="loreSaveBtn" type="button">+ Ansiklopediye ekle</button>
+        </div>
+      </div>
+      <div id="loreList" class="wList"></div>
+    </div>
+    <div class="dlgFoot"><button id="loreShut" type="button">Kapat</button></div>
+  </dialog>
+
+  <dialog id="auditDlg" aria-label="Yazar Denetmeni">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">Yazar Denetmeni — Kurgu & Tutarlılık</strong>
+      </div>
+      <div id="auditStats" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+      <div>
+        <div class="mute" style="font-size:12px;margin-bottom:3px">Gerilim / Tempo Eğrisi (tıklayarak sahneye git)</div>
+        <div id="auditPace" class="paceBars"></div>
+      </div>
+      <div id="auditPov" style="display:flex;flex-wrap:wrap;gap:5px"></div>
+      <div id="auditIssues" class="wList"></div>
+    </div>
+    <div class="dlgFoot"><button id="auditShut" type="button">Kapat</button></div>
+  </dialog>
+
+  <dialog id="searchDlg" aria-label="Hızlı Arama">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center">
+        <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Hızlı Arama</strong>
+        <input id="qSearch" placeholder="Olay, karakter, yer, sır veya ansiklopedi ara…" aria-label="Arama terimi" style="flex:1">
+      </div>
+      <div id="qResults" class="wList"></div>
+    </div>
+    <div class="dlgFoot"><button id="searchShut" type="button">Kapat</button></div>
+  </dialog>
+</section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="js/01-sabitler-yardimcilar.js"></script>
+<script src="js/02-veri-semasi-paketleme.js"></script>
+<script src="js/03-durum-kayit.js"></script>
+<script src="js/04-sahne-isik.js"></script>
+<script src="js/05-arazi-mesh.js"></script>
+<script src="js/06-katmanlar-build.js"></script>
+<script src="js/07-kamera-girdi-arac.js"></script>
+<script src="js/08-gunler-haber.js"></script>
+<script src="js/09-yol-bulma-oynatma.js"></script>
+<script src="js/10-zaman-cizelgesi-olay-editoru.js"></script>
+<script src="js/11-karakter-emanet-yer.js"></script>
+<script src="js/12-ice-aktarma-png.js"></script>
+<script src="js/13-disa-aktarma.js"></script>
+<script src="js/14-yazar-araclari.js"></script>
+<script src="js/15-gorunum-modu-baslatma.js"></script>
+</body>
+</html>
