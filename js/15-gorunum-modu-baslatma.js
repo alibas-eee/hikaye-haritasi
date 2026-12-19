@@ -26,6 +26,7 @@ function setRenderMode(next){
   syncRenderModeUI();
   applyAtmosphere(true);
   wipe();
+  if(typeof rebuildBots==='function')rebuildBots(true);
   if(playing){
     drawCast(playPos);
     draw();

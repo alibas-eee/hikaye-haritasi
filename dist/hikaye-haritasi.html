@@ -98,6 +98,31 @@ body.playing #news:not(.big) div{display:none}
 .saveCard small{color:var(--mute);font-size:12px}
 .evDayPick{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .evDayPick input{width:78px;padding:4px 6px}
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px;cursor:pointer}
+.setRow>span{display:flex;flex-direction:column;gap:1px}
+.setRow>span b{font-weight:600;font-size:14px}
+.setRow>span small{font-size:12px;line-height:1.3}
+.setRow input[type="checkbox"]{width:18px;height:18px;accent-color:var(--acc);cursor:pointer;flex:none}
+.setSub{display:flex;flex-direction:column;gap:4px;padding-left:10px;border-left:2px solid var(--line);margin-top:2px}
+.setSub.off{opacity:.48;pointer-events:none}
+#objDlg{width:min(880px,96vw);max-height:92vh}
+.coGrid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:10px;align-items:start}
+@media (max-width:740px){.coGrid{grid-template-columns:1fr}}
+.coStage,.coPanel{display:flex;flex-direction:column;gap:8px;min-width:0}
+#coCanvasBox{width:100%;height:260px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sky);position:relative;cursor:grab;touch-action:none}
+#coCanvasBox:active{cursor:grabbing}
+#coCanvasBox canvas{display:block;width:100%;height:100%}
+.coParts{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow-y:auto}
+.coParts button{font-size:12px;padding:3px 7px;display:inline-flex;align-items:center;gap:4px}
+.coParts button i{margin-right:0;width:9px;height:9px}
+.coSwatches{display:flex;flex-wrap:wrap;gap:4px}
+.coSwatches button{width:20px;height:20px;padding:0;border-radius:4px;border:1px solid var(--line)}
+.coSliders{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 8px}
+@media (max-width:520px){.coSliders{grid-template-columns:repeat(2,1fr)}}
+.coField{display:flex;flex-direction:column;gap:2px;font-size:12px}
+.coFieldHeader{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.coFieldHeader input[type="number"]{width:58px;padding:1px 4px;font-size:12px;text-align:right}
+.coField input[type="range"]{width:100%;margin:0;padding:0;accent-color:var(--acc)}
 </style>
 </head>
 <body>
@@ -129,6 +154,7 @@ body.playing #news:not(.big) div{display:none}
   <button id="impStory" type="button" title="Dışarıdan olay dosyası (.olay.json) seçip yükle">Olay yükle</button>
   <button id="impBundle" type="button" class="on" title="Harita ve olay verisini birlikte içeren hikâye paketi (.hikaye.json) yükle">Hikaye ekle</button>
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
+  <button id="settingsBtn" type="button" title="Uygulama ve canlı dünya ayarları">⚙ Ayarlar</button>
   <input id="fileMap" type="file" accept=".json,application/json" hidden>
   <input id="fileStory" type="file" accept=".json,application/json" hidden>
   <input id="fileBundle" type="file" accept=".json,application/json" hidden>
@@ -244,7 +270,8 @@ body.playing #news:not(.big) div{display:none}
     <button id="cinePlayBtn" type="button" aria-pressed="false" title="Oynatma sırasında veya öncesinde yansımalı ve gölgeli sinematik moda geç">✦ Sinematik</button>
   </div>
   <div id="line"></div>
-  <dialog id="dlg" aria-label="Olayı düzenle"><div id="edit" hidden>
+</section>
+<dialog id="dlg" aria-label="Olayı düzenle"><div id="edit" hidden>
     <input id="title" placeholder="Olayın adı" aria-label="Olayın adı">
     <div class="evDayPick">
       <label for="evDay" class="mute">Gün:</label>
@@ -323,6 +350,131 @@ body.playing #news:not(.big) div{display:none}
       </div>
     </div>
     <div class="dlgFoot"><button id="saveShut" type="button">Kapat</button></div>
+  </dialog>
+
+  <dialog id="settingsDlg" aria-label="Ayarlar">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">⚙ Ayarlar</strong>
+      </div>
+      <div class="wItem">
+        <strong style="font-size:14px;font-family:Alegreya,Georgia,serif">Canlı Dünya (Botlar)</strong>
+        <label class="setRow">
+          <span>
+            <b>Botları etkinleştir</b>
+            <small class="mute">Şehir bölgelerinde insanlar ve ormanlarda yabani hayvanlar dolaşır</small>
+          </span>
+          <input id="setBotsOn" type="checkbox" checked>
+        </label>
+        <div id="setBotsSub" class="setSub">
+          <label class="setRow">
+            <span>
+              <b>Şehir insanları</b>
+              <small class="mute">Ev, kule, liman, ordugâh ve şehir çevresinde yürüyen halk</small>
+            </span>
+            <input id="setBotsCity" type="checkbox" checked>
+          </label>
+          <label class="setRow">
+            <span>
+              <b>Orman hayvanları</b>
+              <small class="mute">Geyik, tilki, kurt, ayı, yaban domuzu, tavşan ve orman kuşları</small>
+            </span>
+            <input id="setBotsForest" type="checkbox" checked>
+          </label>
+          <div class="setRow">
+            <span>
+              <b>Yoğunluk</b>
+              <small class="mute">Haritada dolaşacak bot sayısı</small>
+            </span>
+            <select id="setBotsDensity" aria-label="Bot yoğunluğu">
+              <option value="low">Az</option>
+              <option value="med" selected>Normal</option>
+              <option value="high">Yoğun</option>
+            </select>
+          </div>
+        </div>
+        <div id="setBotsMeta" class="mute" style="font-size:12px"></div>
+      </div>
+    </div>
+    <div class="dlgFoot"><button id="settingsShut" type="button">Kapat</button></div>
+  </dialog>
+
+  <dialog id="objDlg" aria-label="3D Nesne Tasarımcısı">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">✦ 3D Nesne Tasarımcısı</strong>
+        <select id="coSel" aria-label="Özel nesne seç"></select>
+        <button id="coNew" type="button">+ Yeni</button>
+        <select id="coPreset" aria-label="Hazır şablondan oluştur">
+          <option value="">Hazır şablon…</option>
+          <option value="windmill">Yel Değirmeni</option>
+          <option value="wall">Kale Suru</option>
+          <option value="temple">Tapınak</option>
+          <option value="fountain">Çeşme</option>
+          <option value="lantern">Fener / Meşale</option>
+          <option value="market">Pazar Tezgâhı</option>
+        </select>
+        <button id="coExpJson" type="button" title="Bu nesneyi .json dosyası olarak indir">JSON İndir</button>
+        <button id="coImpJson" type="button" title="Dışarıdan özel nesne .json dosyası yükle">JSON Yükle</button>
+        <input id="coFileJson" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="coGrid">
+        <div class="coStage">
+          <div id="coCanvasBox" title="Döndürmek için sürükle, yakınlaştırmak için kaydır"></div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <button id="coSpinBtn" type="button" class="on" aria-pressed="true" style="font-size:13px;padding:3px 8px">↻ Döndür</button>
+            <button id="coNightBtn" type="button" aria-pressed="false" style="font-size:13px;padding:3px 8px">☾ Gece ışığı</button>
+            <button id="coCamResetBtn" type="button" style="font-size:13px;padding:3px 8px">Kamera</button>
+            <span class="mute" style="font-size:12px;margin-left:auto">1×1 kare ölçeği</span>
+          </div>
+          <div class="wItem" style="gap:6px">
+            <input id="coName" placeholder="Nesne adı (ör. Yel Değirmeni)" aria-label="Nesne adı">
+            <div style="display:flex;flex-wrap:wrap;gap:5px">
+              <label class="chip" style="cursor:pointer"><input id="coFlat" type="checkbox" checked> Zemini düzleştir</label>
+              <label class="chip" style="cursor:pointer"><input id="coSolid" type="checkbox" checked> Katı engel</label>
+              <label class="chip" style="cursor:pointer"><input id="coCity" type="checkbox"> Şehir yapısı</label>
+              <label class="chip" style="cursor:pointer"><input id="coRandRot" type="checkbox"> Rastgele 90°</label>
+            </div>
+          </div>
+        </div>
+        <div class="coPanel">
+          <div class="wItem" style="gap:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <strong style="font-size:13px">Parçalar (<span id="coPartCount">0</span>)</strong>
+              <span class="mute" style="font-size:12px">Seçmek için tıkla</span>
+            </div>
+            <div id="coAddShapes" style="display:flex;flex-wrap:wrap;gap:4px"></div>
+            <div id="coPartsList" class="coParts"></div>
+          </div>
+          <div id="coPartEdit" class="wItem" style="gap:6px">
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+              <select id="coPartShape" aria-label="Parça şekli">
+                <option value="box">Kutu</option>
+                <option value="cyl">Silindir</option>
+                <option value="cone">Koni</option>
+                <option value="pyr">Piramit</option>
+                <option value="dome">Kubbe</option>
+                <option value="ball">Küre</option>
+                <option value="rock">Kaya</option>
+                <option value="gem">Kristal</option>
+              </select>
+              <input id="coPartColor" type="color" value="#dfd7c6" aria-label="Parça rengi" style="width:36px;height:30px;padding:2px">
+              <label class="chip" style="cursor:pointer"><input id="coPartEm" type="checkbox"> Gece parlasın</label>
+              <button id="coSnapGround" type="button" style="font-size:12px;padding:3px 7px;margin-left:auto" title="Parçanın tabanını Y=0 zeminine hizala">Zemine oturt</button>
+              <button id="coDupPart" type="button" style="font-size:12px;padding:3px 7px">Kopyala</button>
+              <button id="coDelPart" type="button" style="font-size:12px;padding:3px 7px">Sil</button>
+            </div>
+            <div id="coPalette" class="coSwatches"></div>
+            <div id="coSliders" class="coSliders"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dlgFoot">
+      <button id="coDelObj" type="button" style="margin-right:auto">Nesneyi sil</button>
+      <button id="coUseBtn" type="button" class="on">✦ Haritada kullan</button>
+      <button id="coShut" type="button">Kapat</button>
+    </div>
   </dialog>
 
   <dialog id="charDlg" aria-label="Karakter dosyası">
@@ -423,13 +575,56 @@ body.playing #news:not(.big) div{display:none}
     </div>
     <div class="dlgFoot"><button id="searchShut" type="button">Kapat</button></div>
   </dialog>
-</section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 let N=64,seq=1;const HMAX=20,HB=5,HS=32,HM=31,$=id=>document.getElementById(id);
 const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
 const TERR=[['Su','#3f8fb0'],['Kum','#d9c48a'],['Çimen','#7ba45a'],['Orman','#477a4c'],['Kaya','#8b8f91'],['Kar','#eef3f4'],['Toprak','#a07a52'],['Yol','#c7b899'],['Demiryolu','#595d62']];
 const OBJ={tree:'Ağaç',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
+const G_KINDS=new Set(['box','cyl','cone','pyr','dome','ball','rock','gem']);
+function customObjById(id){return (S?.customObjs||[]).find(o=>o.id===id)||null}
+function isObjTool(id){return !!(OBJ[id]||customObjById(id))}
+function normCustomObj(o,idx=0){
+  if(!o||typeof o!=='object')return null;
+  const rawId=String(o.id||'').trim().replace(/[^a-zA-Z0-9_-]/g,'');
+  const id=rawId&&!OBJ[rawId]&&rawId!=='erase'?rawId:('co_'+Date.now().toString(36)+idx);
+  const parts=(Array.isArray(o.parts)?o.parts:[]).map(p=>{
+    if(!p||typeof p!=='object')return null;
+    const g=G_KINDS.has(p.g)?p.g:'box';
+    const c=validHex(p.c)||'#d8cfc0';
+    return {
+      g,c,
+      x:clamp(Number(p.x)||0,-2,2),
+      y:clamp(Number(p.y)||0,-1,6),
+      z:clamp(Number(p.z)||0,-2,2),
+      sx:clamp(Number(p.sx)||.4,.02,4),
+      sy:clamp(Number(p.sy)||.4,.02,6),
+      sz:clamp(Number(p.sz)||.4,.02,4),
+      rx:clamp(Number(p.rx)||0,-180,180),
+      ry:clamp(Number(p.ry)||0,-180,180),
+      rz:clamp(Number(p.rz)||0,-180,180),
+      em:!!p.em
+    };
+  }).filter(Boolean).slice(0,48);
+  return {
+    id,
+    name:String(o.name||'Özel nesne').trim().slice(0,32)||'Özel nesne',
+    flat:o.flat!==false,
+    solid:o.solid!==false,
+    city:!!o.city,
+    randRot:!!o.randRot,
+    parts:parts.length?parts:[{g:'box',c:'#dfd7c6',x:0,y:.25,z:0,sx:.6,sy:.5,sz:.6,rx:0,ry:0,rz:0,em:false}]
+  };
+}
+function normCustomObjs(arr){
+  if(!Array.isArray(arr))return [];
+  const seen=new Set(),out=[];
+  arr.forEach((o,i)=>{
+    const n=normCustomObj(o,i);
+    if(n&&!seen.has(n.id)){seen.add(n.id);out.push(n)}
+  });
+  return out;
+}
 const validHex=c=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c)?c.toLowerCase():'';
 function normPlaceK(k){
   if(!Array.isArray(k))return [];
@@ -491,7 +686,7 @@ function fresh(){
   h.fill(1);
   return {
     v:3,at:0,mapAt:0,storyAt:0,mapName:'Düz Zemin',storyName:'Yeni Hikâye',
-    h,t,o,k,places:[],
+    h,t,o,k,places:[],customObjs:[],
     events:[],
     characters:[],items:[],secrets:[],lore:[],day:1,maxDay:360
   };
@@ -586,7 +781,8 @@ function unpackMap(d,fallbackName=''){
     if(pk.length)out.k=pk;else delete out.k;
     return out;
   }):[];
-  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,k,places};
+  const customObjs=normCustomObjs(d.customObjs);
+  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,k,places,customObjs};
   ensureIds(out);
   return out;
 }
@@ -598,7 +794,7 @@ function packMap(s){
     n++;
   }
   const size=Math.sqrt(s.h.length);
-  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,k:s.k,places:s.places||[]};
+  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
 }
 function unpackStory(d,curN,fallbackName=''){
   if(!d||typeof d!=='object'||!Array.isArray(d.events))return null;
@@ -899,13 +1095,14 @@ const noise2=(x,z)=>{
   return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
 };
 const FLAT_OBJ=new Set(['house','tower','port','camp','bridge']);
+const isFlatObj=o=>!!o&&(FLAT_OBJ.has(o)||!!customObjById(o)?.flat);
 const top_=i=>i==null||i<0||i>=S.h.length?.4:(S.t[i]===0?S.h[i]*.4+.25:S.h[i]*.4+.4);
 const pos=i=>{const c=i==null?0:clamp(Math.floor(i),0,N*N-1);return [c%N-N/2+.5,Math.floor(c/N)-N/2+.5]};
 
 function cellCorners(cx,cz,s=1){
   const i=Math.min(N-1,cz+(s>>1))*N+Math.min(N-1,cx+(s>>1));
   const y0=top_(i);
-  if(terrainStyle==='block'||S.t[i]===0||S.t[i]===7||S.t[i]===8||FLAT_OBJ.has(S.o[i]))return [y0,y0,y0,y0];
+  if(terrainStyle==='block'||S.t[i]===0||S.t[i]===7||S.t[i]===8||isFlatObj(S.o[i]))return [y0,y0,y0,y0];
   const xEnd=Math.min(N,cx+s),zEnd=Math.min(N,cz+s);
   const cY=(gx,gz)=>{
     let sum=0,cnt=0,minY=1e9,maxY=-1e9,waterY=null;
@@ -1194,6 +1391,19 @@ function chunk(cx,cz,s){
         put('cyl','#63676a',x-.3,y+.08,z+.26,.16,.24,.16);
         put('cyl','#63676a',x+.3,y+.08,z-.26,.16,.24,.16);
         put('cyl','#63676a',x+.3,y+.08,z+.26,.16,.24,.16);
+      }else{
+        const co=customObjById(o);
+        if(co&&co.parts.length){
+          const cg=new THREE.Group();
+          cg.position.set(x,y,z);
+          if(co.randRot)cg.rotation.y=(Math.floor(r1*4)*Math.PI)/2;
+          g.add(cg);
+          co.parts.forEach(p=>{
+            const opts=p.em?{em:p.c,ei:.45,cast:false}:{};
+            const m=mesh(p.g,p.c,p.x,p.y,p.z,p.sx,p.sy,p.sz,cg,opts);
+            if(p.rx||p.ry||p.rz)m.rotation.set((p.rx||0)*Math.PI/180,(p.ry||0)*Math.PI/180,(p.rz||0)*Math.PI/180);
+          });
+        }
       }
     }
 
@@ -1457,6 +1667,7 @@ function build(){
   drawArcs();
   drawPlaces(S.day);
   drawCast(S.day);
+  if(typeof rebuildBots==='function'&&!stroke)rebuildBots();
   draw();
 }
 let yaw=.6,pitch=.85,dist=62;const target=new THREE.Vector3(0,0,0);
@@ -1466,7 +1677,7 @@ mesh('box','#c23b57',0,.47,0,.4,.4,.25,av);mesh('ball','#e8bd96',0,.85,0,.65,.65
 mesh('box','#4a2f22',0,.99,.03,.3,.1,.3,av);mesh('box','#e8bd96',0,.83,-.18,.06,.06,.08,av);
 let walk=false,goal=null,over=null,last=0;const held=new Set();
 const cellAt=(x,z)=>Math.abs(x)<N/2&&Math.abs(z)<N/2?Math.floor(z+N/2)*N+Math.floor(x+N/2):null;
-const open=i=>i!=null&&(!S.o[i]||S.o[i]==='tree'||S.o[i]==='bridge');
+const open=i=>{if(i==null)return false;const o=S.o[i];if(!o||o==='tree'||o==='bridge')return true;const co=customObjById(o);return !!(co&&!co.solid)};
 function place(i){
   if(open(i)){const [a,b]=pos(i);av.position.set(a,surfY(a,b),b);goal=null;return}
   const [x,z]=i!=null?pos(i):[0,0];let best=i??0,d=1e9;
@@ -1547,6 +1758,7 @@ function draw(){
     if(sp)sp.scale.set((g.userData.lw||1.6)*lblBoost,(g.userData.lh||.44)*lblBoost,1);
   });
   relics.children.forEach(g=>g.scale.setScalar(cs));
+  if(typeof scaleBots==='function')scaleBots();
   placesGroup.children.forEach(o=>{
     if(!o.isSprite)return;
     const u=o.userData||{},tier=u.tier||1;
@@ -1603,7 +1815,7 @@ function pick(e){
 function snapshot(){hist.push(new Map());if(hist.length>40)hist.shift()}
 function apply(i){
   if(i==null||stroke.has(i))return;stroke.add(i);
-  const r=OBJ[tool]?0:+$('brush').value,cx=i%N,cz=Math.floor(i/N),before=hist[hist.length-1];
+  const r=isObjTool(tool)?0:+$('brush').value,cx=i%N,cz=Math.floor(i/N),before=hist[hist.length-1];
   for(let z=Math.max(0,cz-r);z<=Math.min(N-1,cz+r);z++)for(let x=Math.max(0,cx-r);x<=Math.min(N-1,cx+r);x++){
     if((x-cx)**2+(z-cz)**2>r*r+r)continue;
     const j=z*N+x;
@@ -1614,7 +1826,7 @@ function apply(i){
     if(tool==='up')S.h[j]=Math.min(HMAX,S.h[j]+1);
     else if(tool==='down')S.h[j]=Math.max(0,S.h[j]-1);
     else if(tool==='erase')delete S.o[j];
-    else if(OBJ[tool])S.o[j]=tool;
+    else if(isObjTool(tool))S.o[j]=tool;
     else S.t[j]=+tool.slice(1);
     if(old!==S.t[j]*HS+S.h[j]||oldObj!==(S.o[j]||0)){record(j,old,oldObj);mark(j)}
   }
@@ -1749,7 +1961,7 @@ const end=e=>{
       sel=hit.evIndex;stop();seek(ev.day||1,{camDur:480});story();build();
     }
   }
-  downPt=null;tap=null;ptr.delete(e.pointerId);pinch=0;if(stroke){stroke=null;timeUI();save('map')}};
+  downPt=null;tap=null;ptr.delete(e.pointerId);pinch=0;if(stroke){stroke=null;timeUI();save('map');if(typeof rebuildBots==='function'){rebuildBots();draw()}}};
 view.addEventListener('pointerup',end);view.addEventListener('pointercancel',end);
 let zoomRaf=0,wheelMul=1;
 function zoom(f){
@@ -1789,14 +2001,32 @@ function setMapSubTab(tab){
   if($('brush'))$('brush').hidden=!isPaint;
   if($('mapTabPaint')){$('mapTabPaint').classList.toggle('on',isPaint);$('mapTabPaint').setAttribute('aria-pressed',isPaint)}
   if($('mapTabObj')){$('mapTabObj').classList.toggle('on',!isPaint);$('mapTabObj').setAttribute('aria-pressed',!isPaint)}
-  if(isPaint&&MAP_OBJ_IDS.has(tool))selectTool('look');
+  if(isPaint&&(MAP_OBJ_IDS.has(tool)||customObjById(tool)))selectTool('look');
   if(!isPaint&&MAP_PAINT_IDS.has(tool))selectTool('look');
 }
 if($('mapTabPaint'))$('mapTabPaint').onclick=()=>setMapSubTab('paint');
 if($('mapTabObj'))$('mapTabObj').onclick=()=>setMapSubTab('obj');
+function rebuildMapObjTools(sync=true){
+  const host=$('mapObjTools');if(!host)return;
+  for(let i=toolBtns.length-1;i>=0;i--)if(host.contains(toolBtns[i]))toolBtns.splice(i,1);
+  host.textContent='';
+  MAP_OBJ_TOOLS.forEach(t=>makeToolBtn(t,host));
+  (S.customObjs||[]).forEach(co=>{
+    const col=co.parts?.[0]?.c||'#a8324a';
+    makeToolBtn([co.id,co.name,col],host);
+  });
+  const btn=document.createElement('button');
+  btn.id='openObjDesignerBtn';
+  btn.type='button';
+  btn.textContent='✦ Nesne tasarla';
+  btn.title='Kendi 3D harita nesneni tasarla veya düzenle';
+  btn.onclick=()=>{if(typeof openObjDesigner==='function')openObjDesigner()};
+  host.appendChild(btn);
+  if(sync)syncToolUI();
+}
 NAV_TOOLS.forEach(t=>makeToolBtn(t,$('mapNav')));
 MAP_PAINT_TOOLS.forEach(t=>makeToolBtn(t,$('mapPaintTools')));
-MAP_OBJ_TOOLS.forEach(t=>makeToolBtn(t,$('mapObjTools')));
+rebuildMapObjTools(false);
 NAV_TOOLS.forEach(t=>makeToolBtn(t,$('storyNav')));
 STORY_TOOLS.forEach(t=>makeToolBtn(t,$('storyTools')));
 setMapSubTab('paint');
@@ -1845,7 +2075,7 @@ function setMode(next){
   $('modeStory').classList.toggle('on',isStory);
   $('modeStory').setAttribute('aria-pressed',isStory);
   if(!isStory&&STORY_TOOL_IDS.has(tool)){tool='look';pinning=false}
-  if(!isMap&&MAP_TOOL_IDS.has(tool)){tool='look';pinning=false}
+  if(!isMap&&(MAP_TOOL_IDS.has(tool)||customObjById(tool))){tool='look';pinning=false}
   syncPlayChrome();
   draw();
 }
@@ -3624,7 +3854,9 @@ function applyMapData(m,opts={}){
   S.o={...(m.o||{})};
   S.k={...(m.k||{})};
   S.places=Array.isArray(m.places)?m.places.map(p=>({...p})):[];
+  if(Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
   S.mapName=m.name||'Harita';
+  if(typeof rebuildMapObjTools==='function')rebuildMapObjTools();
   pathCache.clear();
   hist=[];wipe();
   for(const j in S.k){const e=at(j,S.day);put(+j,e[1],e[2])}
@@ -4029,7 +4261,7 @@ function openSaveMenu(){
     const t=S.at?new Date(S.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'henüz yok';
     $('saveLocalMeta').textContent=`Son kayıt: ${t} · ${S.events.length} olay`;
   }
-  $('saveDlg').showModal();
+  if(!$('saveDlg').open)$('saveDlg').showModal();
 }
 if($('saveMenuBtn'))$('saveMenuBtn').onclick=openSaveMenu;
 if($('saveShut'))$('saveShut').onclick=()=>$('saveDlg').close();
@@ -4472,6 +4704,7 @@ function setRenderMode(next){
   syncRenderModeUI();
   applyAtmosphere(true);
   wipe();
+  if(typeof rebuildBots==='function')rebuildBots(true);
   if(playing){
     drawCast(playPos);
     draw();
@@ -4506,6 +4739,1043 @@ function shimmerLoop(now){
 syncRenderModeUI();
 if(R){applyAtmosphere(true);requestAnimationFrame(shimmerLoop)}
 setMode(mode);story();build();load();
+/* canlı dünya botları (şehir insanları + orman hayvanları) ve ayarlar menüsü */
+(function(){
+  const CFG_KEY='harita_bots_cfg';
+  const botCfg={enabled:true,city:true,forest:true,density:'med'};
+  try{
+    const raw=localStorage.getItem(CFG_KEY);
+    if(raw){
+      const parsed=JSON.parse(raw);
+      if(typeof parsed.enabled==='boolean')botCfg.enabled=parsed.enabled;
+      if(typeof parsed.city==='boolean')botCfg.city=parsed.city;
+      if(typeof parsed.forest==='boolean')botCfg.forest=parsed.forest;
+      if(['low','med','high'].includes(parsed.density))botCfg.density=parsed.density;
+    }
+  }catch(e){}
+  function saveBotCfg(){
+    try{localStorage.setItem(CFG_KEY,JSON.stringify(botCfg))}catch(e){}
+  }
+
+  const botsGroup=new THREE.Group();
+  botsGroup.name='ambientBots';
+  scene.add(botsGroup);
+
+  const CITY_STRUCTS=new Set(['house','tower','port','camp']);
+  const SOLID_OBJS=new Set(['house','tower','rock','port','camp']);
+  const CITY_KINDS=new Set(['Şehir','Hisar']);
+  const TUNIC_COLS=['#b84a39','#32689a','#c9902e','#3c7a57','#7c4b8e','#9e5a3c','#4b6472','#b59e7a','#8f3a52','#3d7a74'];
+  const PANTS_COLS=['#2e3542','#3d3228','#44494f','#4a3b2c'];
+  const SKIN_COLS=['#e8bd96','#dfb086','#f0cbb0','#c9956c'];
+  const HAIR_COLS=['#3b271a','#5e4028','#231e1c','#8a6436','#b5a795'];
+  const BIRD_COLS=['#3a6ea5','#c84b31','#d4a024','#4a8c5c','#6e5a8c'];
+  const ANIMAL_POOL=['deer','deer','fox','wolf','bear','boar','rabbit','rabbit','bird','bird'];
+
+  let bots=[],botSig='',cityCount=0,forestCount=0;
+  let botRaf=0,botLast=0,lastIdleRender=0;
+
+  const isSolidObj=o=>!!o&&(SOLID_OBJS.has(o)||!!customObjById(o)?.solid);
+  const isCityObj=o=>!!o&&(CITY_STRUCTS.has(o)||!!customObjById(o)?.city);
+  const isWalkableLand=ci=>ci!=null&&ci>=0&&ci<N*N&&S.t[ci]!==0&&!isSolidObj(S.o[ci]);
+  const isForestCell=ci=>ci!=null&&ci>=0&&ci<N*N&&S.t[ci]!==0&&!isSolidObj(S.o[ci])&&(S.t[ci]===3||S.o[ci]==='tree');
+  const shortAngleDiff=(a,b)=>{
+    let d=b-a;
+    while(d>Math.PI)d-=Math.PI*2;
+    while(d<-Math.PI)d+=Math.PI*2;
+    return d;
+  };
+  const rand=(a,b)=>a+Math.random()*(b-a);
+  const pickRand=arr=>arr[Math.floor(Math.random()*arr.length)];
+
+  function makeCitizenMesh(idx){
+    const g=new THREE.Group(),body=new THREE.Group();
+    const tunic=TUNIC_COLS[idx%TUNIC_COLS.length];
+    const pants=PANTS_COLS[(idx>>1)%PANTS_COLS.length];
+    const skin=SKIN_COLS[(idx>>2)%SKIN_COLS.length];
+    const hair=HAIR_COLS[idx%HAIR_COLS.length];
+    addBlob(g,.72,.72,.02);
+    mesh('box',pants,-.08,.12,0,.1,.24,.12,body);
+    mesh('box',pants,.08,.12,0,.1,.24,.12,body);
+    mesh('cyl',tunic,0,.34,0,.28,.38,.22,body);
+    mesh('box',tunic,0,.44,0,.36,.16,.24,body);
+    mesh('ball',skin,0,.69,0,.48,.48,.48,body);
+    if(idx%4===0){
+      mesh('cone',hair,0,.85,0,.32,.18,.32,body);
+    }else if(idx%4===1){
+      mesh('cyl','#7a5836',0,.82,0,.34,.08,.34,body);
+      mesh('cyl','#634529',0,.88,0,.22,.1,.22,body);
+    }else{
+      mesh('box',hair,0,.78,-.02,.24,.1,.24,body);
+    }
+    if(idx%5===2){
+      mesh('box','#8c633a',.19,.36,.04,.12,.14,.14,body);
+    }
+    g.add(body);
+    return {group:g,body,baseScale:.72};
+  }
+
+  function makeAnimalMesh(species,idx){
+    const g=new THREE.Group(),body=new THREE.Group();
+    if(species==='deer'){
+      addBlob(g,.78,1.05,.02);
+      const fur=idx%2?'#8c5a2b':'#9c6a38';
+      mesh('box',fur,0,.38,0,.26,.24,.66,body);
+      mesh('box','#d8c6a8',0,.3,-.02,.22,.1,.52,body);
+      for(const [lx,lz] of [[-.09,-.22],[.09,-.22],[-.09,.22],[.09,.22]])mesh('cyl','#5e3a1c',lx,.16,lz,.06,.32,.06,body);
+      mesh('box',fur,0,.56,.26,.14,.28,.16,body).rotation.x=.32;
+      mesh('box',fur,0,.69,.38,.14,.14,.24,body);
+      mesh('box','#f0ece2',0,.44,-.34,.08,.1,.08,body);
+      if(idx%3!==2){
+        mesh('cyl','#cbb692',-.07,.82,.34,.03,.2,.03,body).rotation.z=.38;
+        mesh('cyl','#cbb692',.07,.82,.34,.03,.2,.03,body).rotation.z=-.38;
+        mesh('cyl','#cbb692',-.12,.88,.38,.025,.12,.025,body).rotation.x=.45;
+        mesh('cyl','#cbb692',.12,.88,.38,.025,.12,.025,body).rotation.x=.45;
+      }
+      g.add(body);
+      return {group:g,body,baseScale:.74};
+    }
+    if(species==='fox'){
+      addBlob(g,.55,.85,.02);
+      mesh('box','#c95b26',0,.24,0,.2,.18,.5,body);
+      mesh('box','#f4eee4',0,.21,.18,.16,.12,.16,body);
+      for(const [lx,lz] of [[-.07,-.16],[.07,-.16],[-.07,.16],[.07,.16]])mesh('cyl','#2c221e',lx,.1,lz,.05,.2,.05,body);
+      mesh('box','#c95b26',0,.34,.28,.18,.16,.2,body);
+      mesh('cone','#c95b26',0,.32,.42,.1,.14,.1,body).rotation.x=Math.PI/2;
+      mesh('pyr','#2c221e',-.06,.45,.26,.06,.1,.06,body);
+      mesh('pyr','#2c221e',.06,.45,.26,.06,.1,.06,body);
+      const tail=mesh('box','#c95b26',0,.28,-.36,.12,.12,.3,body);tail.rotation.x=.28;
+      const tip=mesh('box','#f4eee4',0,.32,-.49,.1,.1,.12,body);tip.rotation.x=.28;
+      g.add(body);
+      return {group:g,body,baseScale:.68};
+    }
+    if(species==='wolf'){
+      addBlob(g,.65,.95,.02);
+      const fur=idx%2?'#737a80':'#5c6369';
+      mesh('box',fur,0,.3,0,.24,.22,.62,body);
+      mesh('box','#474d52',0,.38,-.02,.2,.1,.44,body);
+      for(const [lx,lz] of [[-.08,-.2],[.08,-.2],[-.08,.2],[.08,.2]])mesh('cyl','#4f5559',lx,.14,lz,.06,.28,.06,body);
+      mesh('box',fur,0,.42,.32,.2,.18,.24,body);
+      mesh('box','#474d52',0,.39,.46,.1,.1,.14,body);
+      mesh('pyr','#474d52',-.07,.54,.29,.06,.11,.06,body);
+      mesh('pyr','#474d52',.07,.54,.29,.06,.11,.06,body);
+      mesh('box','#52585e',0,.3,-.42,.1,.12,.3,body).rotation.x=-.35;
+      g.add(body);
+      return {group:g,body,baseScale:.72};
+    }
+    if(species==='bear'){
+      addBlob(g,.95,1.15,.02);
+      const fur=idx%2?'#4e3424':'#3d281c';
+      mesh('box',fur,0,.36,0,.46,.38,.74,body);
+      for(const [lx,lz] of [[-.15,-.22],[.15,-.22],[-.15,.22],[.15,.22]])mesh('cyl','#362217',lx,.15,lz,.14,.3,.14,body);
+      mesh('box',fur,0,.48,.42,.34,.3,.3,body);
+      mesh('box','#7a5840',0,.43,.58,.18,.14,.14,body);
+      mesh('ball',fur,-.13,.64,.38,.18,.18,.18,body);
+      mesh('ball',fur,.13,.64,.38,.18,.18,.18,body);
+      mesh('ball',fur,0,.4,-.4,.16,.16,.16,body);
+      g.add(body);
+      return {group:g,body,baseScale:.78};
+    }
+    if(species==='boar'){
+      addBlob(g,.65,.8,.02);
+      mesh('box','#59473b',0,.25,0,.3,.26,.52,body);
+      mesh('box','#3d3129',0,.36,0,.14,.08,.44,body);
+      for(const [lx,lz] of [[-.1,-.16],[.1,-.16],[-.1,.16],[.1,.16]])mesh('cyl','#2e241e',lx,.1,lz,.07,.2,.07,body);
+      mesh('box','#59473b',0,.27,.28,.24,.22,.2,body);
+      mesh('cyl','#7a5e4f',0,.23,.4,.14,.08,.12,body).rotation.x=Math.PI/2;
+      mesh('cone','#f2ebd9',-.08,.24,.41,.035,.1,.035,body).rotation.z=.45;
+      mesh('cone','#f2ebd9',.08,.24,.41,.035,.1,.035,body).rotation.z=-.45;
+      g.add(body);
+      return {group:g,body,baseScale:.68};
+    }
+    if(species==='rabbit'){
+      addBlob(g,.38,.45,.02);
+      const fur=idx%3===0?'#d6cdc0':idx%3===1?'#a39382':'#bfa88e';
+      mesh('ball',fur,0,.17,0,.46,.4,.56,body);
+      mesh('ball',fur,0,.26,.14,.32,.32,.34,body);
+      mesh('box',fur,-.05,.4,.12,.05,.18,.04,body).rotation.z=.14;
+      mesh('box',fur,.05,.4,.12,.05,.18,.04,body).rotation.z=-.14;
+      mesh('ball','#f7f4ee',0,.17,-.18,.18,.18,.18,body);
+      g.add(body);
+      return {group:g,body,baseScale:.66};
+    }
+    /* forest bird */
+    const col=BIRD_COLS[idx%BIRD_COLS.length];
+    mesh('box',col,0,0,0,.14,.12,.3,body);
+    mesh('ball',col,0,.05,.16,.24,.22,.24,body);
+    mesh('cone','#e0a628',0,.04,.27,.06,.1,.06,body).rotation.x=Math.PI/2;
+    mesh('box',col,0,.02,-.2,.14,.04,.16,body);
+    const wingL=new THREE.Group(),wingR=new THREE.Group();
+    wingL.position.set(-.06,.04,0);
+    wingR.position.set(.06,.04,0);
+    mesh('box',col,-.18,0,-.02,.34,.03,.16,wingL);
+    mesh('box',col,.18,0,-.02,.34,.03,.16,wingR);
+    body.add(wingL,wingR);
+    g.add(body);
+    return {group:g,body,wingL,wingR,baseScale:.72};
+  }
+
+  function collectZones(){
+    const citySet=new Set(),cityRoadSet=new Set(),forestSet=new Set();
+    const citySeeds=[];
+    const addSeed=(cell,rad)=>{
+      if(cell==null||cell<0||cell>=N*N)return;
+      citySeeds.push([cell%N,Math.floor(cell/N),rad]);
+    };
+    for(const k in S.o){
+      const o=S.o[k],idx=+k;
+      if(isCityObj(o))addSeed(idx,3);
+      else if(o==='tree'&&isWalkableLand(idx))forestSet.add(idx);
+    }
+    (S.places||[]).forEach(pl=>{
+      if(pl.cell==null||pl.cell<0||pl.cell>=N*N)return;
+      const st=placeAt(pl,S.day);
+      if(CITY_KINDS.has(pl.kind)||st.radius>0){
+        addSeed(pl.cell,clamp(st.radius||5,4,14));
+      }
+    });
+    for(let s=0;s<citySeeds.length;s++){
+      const [sx,sz,r]=citySeeds[s],r2=r*r;
+      const x0=Math.max(0,sx-r),x1=Math.min(N-1,sx+r);
+      const z0=Math.max(0,sz-r),z1=Math.min(N-1,sz+r);
+      for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++){
+        if((x-sx)*(x-sx)+(z-sz)*(z-sz)>r2)continue;
+        const ci=z*N+x;
+        if(!isWalkableLand(ci))continue;
+        citySet.add(ci);
+        if(S.t[ci]===7)cityRoadSet.add(ci);
+      }
+    }
+    const stride=N>256?2:1;
+    for(let z=0;z<N;z+=stride)for(let x=0;x<N;x+=stride){
+      const ci=z*N+x;
+      if(S.t[ci]===3&&isWalkableLand(ci))forestSet.add(ci);
+    }
+    return {
+      cityCells:[...citySet],
+      cityRoads:[...cityRoadSet],
+      forestCells:[...forestSet]
+    };
+  }
+
+  function pickNearbyCell(pool,hx,hz,maxDist,preferPool){
+    const usePref=preferPool&&preferPool.length&&Math.random()<.55?preferPool:pool;
+    let best=null,bestD=1e9;
+    const tries=Math.min(28,usePref.length);
+    for(let t=0;t<tries;t++){
+      const ci=pickRand(usePref);
+      const [x,z]=pos(ci);
+      const d=Math.hypot(x-hx,z-hz);
+      if(d<=maxDist&&d>=1.2)return [x+rand(-.32,.32),z+rand(-.32,.32)];
+      if(d<bestD){bestD=d;best=[x+rand(-.3,.3),z+rand(-.3,.3)]}
+    }
+    return best||[hx,hz];
+  }
+
+  function computeMapSig(){
+    const oKeys=Object.keys(S.o);
+    let structs=0,trees=0,forestT=0;
+    for(let i=0;i<oKeys.length;i++){
+      const v=S.o[oKeys[i]];
+      if(isCityObj(v))structs++;
+      else if(v==='tree')trees++;
+    }
+    const step=N>256?4:N>128?2:1;
+    for(let i=0;i<S.t.length;i+=step)if(S.t[i]===3)forestT++;
+    const plSig=(S.places||[]).map(p=>p.id+':'+p.cell+':'+p.kind+':'+placeAt(p,S.day).radius).join(',');
+    return `${N}|${S.mapAt||0}|${renderMode}|${structs}|${trees}|${forestT}|${plSig}|${botCfg.enabled?1:0}|${botCfg.city?1:0}|${botCfg.forest?1:0}|${botCfg.density}`;
+  }
+
+  function updateSettingsMeta(){
+    const meta=$('setBotsMeta');
+    if(!meta)return;
+    if(!botCfg.enabled){
+      meta.textContent='Botlar şu anda kapalı.';
+      return;
+    }
+    if(cityCount===0&&forestCount===0){
+      meta.textContent='Aktif bot yok — haritaya ev/şehir veya orman/ağaç eklediğinizde otomatik olarak dolaşmaya başlarlar.';
+      return;
+    }
+    meta.textContent=`Aktif: ${cityCount} şehir insanı · ${forestCount} orman hayvanı`;
+  }
+
+  function syncSettingsUI(){
+    const on=botCfg.enabled;
+    if($('setBotsOn'))$('setBotsOn').checked=on;
+    if($('setBotsCity'))$('setBotsCity').checked=botCfg.city;
+    if($('setBotsForest'))$('setBotsForest').checked=botCfg.forest;
+    if($('setBotsDensity'))$('setBotsDensity').value=botCfg.density;
+    if($('setBotsSub'))$('setBotsSub').classList.toggle('off',!on);
+    if($('settingsBtn'))$('settingsBtn').classList.toggle('on',on);
+    updateSettingsMeta();
+  }
+
+  function stopBotLoop(){
+    if(botRaf){cancelAnimationFrame(botRaf);botRaf=0}
+  }
+
+  function startBotLoop(){
+    if(botRaf||!R||!botCfg.enabled||!bots.length)return;
+    botLast=performance.now();
+    lastIdleRender=botLast;
+    const tickBots=now=>{
+      if(!botCfg.enabled||!bots.length){botRaf=0;return}
+      botRaf=requestAnimationFrame(tickBots);
+      if(document.hidden){botLast=now;return}
+      const busyLoop=playing||walk||!!camGoal;
+      if(!busyLoop&&now-lastIdleRender<33)return;
+      const dt=Math.min(.08,Math.max(0,(now-botLast)/1000));
+      botLast=now;
+      stepBots(dt);
+      if(!busyLoop){
+        lastIdleRender=now;
+        R.render(scene,cam);
+      }
+    };
+    botRaf=requestAnimationFrame(tickBots);
+  }
+
+  function rebuildBots(force=false){
+    if(!R)return;
+    const sig=computeMapSig();
+    if(!force&&sig===botSig)return;
+    botSig=sig;
+    botsGroup.clear();
+    bots=[];cityCount=0;forestCount=0;
+    botsGroup.visible=botCfg.enabled;
+    if(!botCfg.enabled){
+      stopBotLoop();
+      updateSettingsMeta();
+      return;
+    }
+    const zones=collectZones();
+    const mul=botCfg.density==='low'?.45:botCfg.density==='high'?1.8:1;
+
+    if(botCfg.city&&zones.cityCells.length){
+      const targetN=clamp(Math.round(Math.sqrt(zones.cityCells.length)*1.45*mul),2,Math.min(54,Math.max(4,zones.cityCells.length)));
+      for(let i=0;i<targetN;i++){
+        const startCell=pickRand(zones.cityCells);
+        const [sx,sz]=pos(startCell);
+        const x=sx+rand(-.3,.3),z=sz+rand(-.3,.3);
+        const rig=makeCitizenMesh(i);
+        const [tx,tz]=pickNearbyCell(zones.cityCells,sx,sz,12,zones.cityRoads);
+        const bot={
+          kind:'city',species:'human',
+          x,z,hx:sx,hz:sz,tx,tz,
+          heading:rand(-Math.PI,Math.PI),
+          speed:rand(.75,1.25),
+          wait:rand(0,2.5),
+          phase:rand(0,Math.PI*2),
+          homeRadius:13,
+          pool:zones.cityCells,
+          preferPool:zones.cityRoads,
+          ...rig
+        };
+        bot.group.position.set(x,surfY(x,z),z);
+        bot.body.rotation.y=bot.heading;
+        botsGroup.add(bot.group);
+        bots.push(bot);
+        cityCount++;
+      }
+    }
+
+    if(botCfg.forest&&zones.forestCells.length){
+      const targetN=clamp(Math.round(Math.sqrt(zones.forestCells.length)*1.35*mul),2,Math.min(54,Math.max(4,zones.forestCells.length)));
+      for(let i=0;i<targetN;i++){
+        const species=ANIMAL_POOL[i%ANIMAL_POOL.length];
+        const startCell=pickRand(zones.forestCells);
+        const [sx,sz]=pos(startCell);
+        const x=sx+rand(-.35,.35),z=sz+rand(-.35,.35);
+        const rig=makeAnimalMesh(species,i);
+        const isBird=species==='bird';
+        const [tx,tz]=pickNearbyCell(zones.forestCells,sx,sz,isBird?22:15,null);
+        const spCfg={
+          deer:[.85,1.35,2.0,5.2],
+          fox:[1.35,2.0,.6,2.2],
+          wolf:[1.2,1.75,.8,2.6],
+          bear:[.65,1.0,1.6,4.2],
+          boar:[1.05,1.55,.8,2.4],
+          rabbit:[1.3,1.95,.7,2.8],
+          bird:[2.5,3.8,0,0]
+        }[species];
+        const alt=isBird?rand(2.3,4.1):0;
+        const bot={
+          kind:'forest',species,
+          x,z,hx:sx,hz:sz,tx,tz,
+          alt,baseAlt:alt,
+          heading:rand(-Math.PI,Math.PI),
+          speed:rand(spCfg[0],spCfg[1]),
+          waitMin:spCfg[2],waitMax:spCfg[3],
+          wait:isBird?0:rand(0,2.2),
+          phase:rand(0,Math.PI*2),
+          homeRadius:isBird?24:16,
+          pool:zones.forestCells,
+          preferPool:null,
+          ...rig
+        };
+        bot.group.position.set(x,surfY(x,z)+alt,z);
+        bot.body.rotation.y=bot.heading;
+        botsGroup.add(bot.group);
+        bots.push(bot);
+        forestCount++;
+      }
+    }
+
+    scaleBots();
+    updateSettingsMeta();
+    if(bots.length)startBotLoop();
+    else stopBotLoop();
+  }
+
+  function scaleBots(){
+    if(!botsGroup.visible||!bots.length)return;
+    const base=walk?.84:(dist<=22?.88:clamp(Math.pow(dist/22,.42)*.88,.88,4.6));
+    for(let i=0;i<bots.length;i++){
+      const b=bots[i];
+      b.group.scale.setScalar(base*b.baseScale);
+    }
+  }
+
+  function stepBots(dt){
+    if(!dt||!bots.length)return;
+    for(let i=0;i<bots.length;i++){
+      const b=bots[i];
+      if(b.species==='bird'){
+        b.phase+=dt*11.5;
+        const dx=b.tx-b.x,dz=b.tz-b.z,d=Math.hypot(dx,dz);
+        if(d<.9){
+          const [nx,nz]=pickNearbyCell(b.pool,b.hx,b.hz,b.homeRadius,null);
+          b.tx=nx;b.tz=nz;
+        }
+        const desired=Math.atan2(b.tx-b.x,b.tz-b.z);
+        const turn=shortAngleDiff(b.heading,desired);
+        b.heading+=clamp(turn,-dt*2.4,dt*2.4);
+        b.x=clamp(b.x+Math.sin(b.heading)*b.speed*dt,-N/2+.5,N/2-.5);
+        b.z=clamp(b.z+Math.cos(b.heading)*b.speed*dt,-N/2+.5,N/2-.5);
+        const y=surfY(b.x,b.z)+b.baseAlt+Math.sin(b.phase*.25)*.32;
+        b.group.position.set(b.x,y,b.z);
+        b.body.rotation.y=b.heading;
+        b.body.rotation.z=clamp(-turn*.6,-.45,.45);
+        const flap=Math.sin(b.phase)*.68;
+        if(b.wingL)b.wingL.rotation.z=flap;
+        if(b.wingR)b.wingR.rotation.z=-flap;
+        continue;
+      }
+
+      if(b.wait>0){
+        b.wait-=dt;
+        b.phase+=dt*2.4;
+        b.body.position.y=0;
+        b.body.rotation.z=0;
+        b.body.rotation.x=b.species==='deer'?Math.max(0,Math.sin(b.phase*.6))*.22:0;
+        if(b.wait<=0){
+          const [nx,nz]=pickNearbyCell(b.pool,b.hx,b.hz,b.homeRadius,b.preferPool);
+          b.tx=nx;b.tz=nz;
+        }
+        continue;
+      }
+
+      const dx=b.tx-b.x,dz=b.tz-b.z,d=Math.hypot(dx,dz);
+      if(d<.35){
+        b.wait=b.kind==='city'?rand(1.2,4.2):rand(b.waitMin||1,b.waitMax||3.5);
+        continue;
+      }
+      const desired=Math.atan2(dx,dz);
+      const turn=shortAngleDiff(b.heading,desired);
+      b.heading+=turn*Math.min(1,dt*7.5);
+      const stepDist=Math.min(d,b.speed*dt);
+      const nx=clamp(b.x+Math.sin(b.heading)*stepDist,-N/2+.5,N/2-.5);
+      const nz=clamp(b.z+Math.cos(b.heading)*stepDist,-N/2+.5,N/2-.5);
+      const nci=cellAt(nx,nz);
+      const validNext=b.kind==='city'?isWalkableLand(nci):(isForestCell(nci)||isWalkableLand(nci));
+      if(!validNext){
+        const [rx,rz]=pickNearbyCell(b.pool,b.hx,b.hz,b.homeRadius,b.preferPool);
+        b.tx=rx;b.tz=rz;
+        b.wait=rand(.25,.8);
+        continue;
+      }
+      b.x=nx;b.z=nz;
+      const gY=surfY(b.x,b.z);
+      b.group.position.set(b.x,gY,b.z);
+      b.body.rotation.y=b.heading;
+      if(b.species==='rabbit'){
+        b.phase+=dt*9.5;
+        const hop=Math.abs(Math.sin(b.phase));
+        b.body.position.y=hop*.24;
+        b.body.rotation.x=(.5-hop)*.24;
+        b.body.rotation.z=0;
+      }else if(b.species==='bear'){
+        b.phase+=dt*4.5;
+        b.body.position.y=Math.abs(Math.sin(b.phase))*.05;
+        b.body.rotation.z=Math.sin(b.phase)*.11;
+        b.body.rotation.x=0;
+      }else if(b.species==='human'){
+        b.phase+=dt*8.0;
+        b.body.position.y=Math.abs(Math.sin(b.phase))*.055;
+        b.body.rotation.z=Math.sin(b.phase)*.07;
+        b.body.rotation.x=0;
+      }else{
+        b.phase+=dt*8.8;
+        b.body.position.y=Math.abs(Math.sin(b.phase))*.065;
+        b.body.rotation.x=Math.sin(b.phase)*.06;
+        b.body.rotation.z=Math.sin(b.phase)*.04;
+      }
+    }
+  }
+
+  function applySettingsChange(msg){
+    saveBotCfg();
+    syncSettingsUI();
+    rebuildBots(true);
+    draw();
+    if(msg&&$('status'))$('status').textContent=msg;
+  }
+
+  if($('settingsBtn'))$('settingsBtn').onclick=()=>{
+    syncSettingsUI();
+    if(!$('settingsDlg').open)$('settingsDlg').showModal();
+  };
+  if($('settingsShut'))$('settingsShut').onclick=()=>$('settingsDlg').close();
+  if($('setBotsOn'))$('setBotsOn').onchange=()=>{
+    botCfg.enabled=$('setBotsOn').checked;
+    applySettingsChange(botCfg.enabled?'Canlı dünya botları açıldı':'Canlı dünya botları kapatıldı');
+  };
+  if($('setBotsCity'))$('setBotsCity').onchange=()=>{
+    botCfg.city=$('setBotsCity').checked;
+    applySettingsChange(botCfg.city?'Şehir insanları açıldı':'Şehir insanları kapatıldı');
+  };
+  if($('setBotsForest'))$('setBotsForest').onchange=()=>{
+    botCfg.forest=$('setBotsForest').checked;
+    applySettingsChange(botCfg.forest?'Orman hayvanları açıldı':'Orman hayvanları kapatıldı');
+  };
+  if($('setBotsDensity'))$('setBotsDensity').onchange=()=>{
+    botCfg.density=$('setBotsDensity').value;
+    applySettingsChange('Bot yoğunluğu güncellendi');
+  };
+
+  window.rebuildBots=rebuildBots;
+  window.scaleBots=scaleBots;
+
+  syncSettingsUI();
+  rebuildBots(true);
+})();
+/* uygulama içi 3D nesne tasarımcısı */
+(function(){
+  const SHAPE_LABELS={box:'Kutu',cyl:'Silindir',cone:'Koni',pyr:'Piramit',dome:'Kubbe',ball:'Küre',rock:'Kaya',gem:'Kristal'};
+  const PALETTE=['#dfd7c6','#8a8780','#6e4d2e','#a64338','#394b74','#3c7a57','#d4a024','#2e3336','#4ea6c8','#d9c48a','#ffbe55','#a8324a'];
+  const FIELDS=[
+    ['x','Konum X',-1,1,.02],['y','Konum Y',0,3,.02],['z','Konum Z',-1,1,.02],
+    ['sx','Genişlik X',.04,2,.02],['sy','Yükseklik Y',.04,2.5,.02],['sz','Derinlik Z',.04,2,.02],
+    ['rx','Döndür X°',-180,180,5],['ry','Döndür Y°',-180,180,5],['rz','Döndür Z°',-180,180,5]
+  ];
+  const PRESETS={
+    windmill:{
+      name:'Yel Değirmeni',flat:true,solid:true,city:true,randRot:true,
+      parts:[
+        {g:'cyl',c:'#8a8780',x:0,y:.14,z:0,sx:.62,sy:.28,sz:.62,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#ece2cc',x:0,y:.68,z:0,sx:.48,sy:.84,sz:.48,rx:0,ry:0,rz:0,em:false},
+        {g:'cone',c:'#a64338',x:0,y:1.28,z:0,sx:.64,sy:.42,sz:.64,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#5a3c24',x:0,y:.86,z:.28,sx:.1,sy:.1,sz:.14,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#dfd7c6',x:0,y:.86,z:.35,sx:.12,sy:1.18,sz:.04,rx:0,ry:0,rz:20,em:false},
+        {g:'box',c:'#dfd7c6',x:0,y:.86,z:.35,sx:1.18,sy:.12,sz:.04,rx:0,ry:0,rz:20,em:false},
+        {g:'box',c:'#ffbe55',x:0,y:.48,z:.24,sx:.12,sy:.16,sz:.03,rx:0,ry:0,rz:0,em:true}
+      ]
+    },
+    wall:{
+      name:'Kale Suru',flat:true,solid:true,city:true,randRot:false,
+      parts:[
+        {g:'box',c:'#8a8780',x:0,y:.42,z:0,sx:.98,sy:.84,sz:.38,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#75726b',x:-.34,y:.92,z:0,sx:.2,sy:.18,sz:.4,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#75726b',x:0,y:.92,z:0,sx:.2,sy:.18,sz:.4,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#75726b',x:.34,y:.92,z:0,sx:.2,sy:.18,sz:.4,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#4a3525',x:0,y:.24,z:0,sx:.28,sy:.48,sz:.42,rx:0,ry:0,rz:0,em:false}
+      ]
+    },
+    temple:{
+      name:'Tapınak',flat:true,solid:true,city:true,randRot:false,
+      parts:[
+        {g:'box',c:'#cfc7b6',x:0,y:.06,z:0,sx:.94,sy:.12,sz:.94,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#e3dccb',x:0,y:.16,z:0,sx:.78,sy:.1,sz:.78,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#f0ebe0',x:-.28,y:.52,z:-.28,sx:.1,sy:.64,sz:.1,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#f0ebe0',x:.28,y:.52,z:-.28,sx:.1,sy:.64,sz:.1,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#f0ebe0',x:-.28,y:.52,z:.28,sx:.1,sy:.64,sz:.1,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#f0ebe0',x:.28,y:.52,z:.28,sx:.1,sy:.64,sz:.1,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#ded6c4',x:0,y:.88,z:0,sx:.82,sy:.1,sz:.82,rx:0,ry:0,rz:0,em:false},
+        {g:'dome',c:'#d4a024',x:0,y:.92,z:0,sx:.62,sy:.48,sz:.62,rx:0,ry:0,rz:0,em:false},
+        {g:'gem',c:'#ffbe55',x:0,y:.44,z:0,sx:.22,sy:.32,sz:.22,rx:0,ry:0,rz:0,em:true}
+      ]
+    },
+    fountain:{
+      name:'Çeşme',flat:true,solid:true,city:true,randRot:false,
+      parts:[
+        {g:'cyl',c:'#9c9991',x:0,y:.12,z:0,sx:.82,sy:.24,sz:.82,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#4ea6c8',x:0,y:.22,z:0,sx:.68,sy:.08,sz:.68,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#b8b4ab',x:0,y:.38,z:0,sx:.18,sy:.44,sz:.18,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#9c9991',x:0,y:.54,z:0,sx:.38,sy:.08,sz:.38,rx:0,ry:0,rz:0,em:false},
+        {g:'ball',c:'#85d4f0',x:0,y:.68,z:0,sx:.24,sy:.32,sz:.24,rx:0,ry:0,rz:0,em:false}
+      ]
+    },
+    lantern:{
+      name:'Fener',flat:false,solid:false,city:true,randRot:false,
+      parts:[
+        {g:'cyl',c:'#2e3336',x:0,y:.04,z:0,sx:.24,sy:.08,sz:.24,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#2e3336',x:0,y:.56,z:0,sx:.07,sy:.98,sz:.07,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#2e3336',x:.12,y:1.02,z:0,sx:.26,sy:.05,sz:.05,rx:0,ry:0,rz:0,em:false},
+        {g:'gem',c:'#ffbe55',x:.22,y:.9,z:0,sx:.24,sy:.34,sz:.24,rx:0,ry:0,rz:0,em:true}
+      ]
+    },
+    market:{
+      name:'Pazar Tezgâhı',flat:true,solid:true,city:true,randRot:true,
+      parts:[
+        {g:'box',c:'#8c6239',x:0,y:.18,z:0,sx:.74,sy:.34,sz:.42,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#5c3d22',x:-.32,y:.44,z:-.16,sx:.05,sy:.82,sz:.05,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#5c3d22',x:.32,y:.44,z:-.16,sx:.05,sy:.82,sz:.05,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#5c3d22',x:-.32,y:.4,z:.16,sx:.05,sy:.72,sz:.05,rx:0,ry:0,rz:0,em:false},
+        {g:'cyl',c:'#5c3d22',x:.32,y:.4,z:.16,sx:.05,sy:.72,sz:.05,rx:0,ry:0,rz:0,em:false},
+        {g:'box',c:'#a8324a',x:0,y:.82,z:0,sx:.84,sy:.06,sz:.54,rx:12,ry:0,rz:0,em:false},
+        {g:'ball',c:'#d4a024',x:-.18,y:.4,z:0,sx:.26,sy:.22,sz:.26,rx:0,ry:0,rz:0,em:false},
+        {g:'ball',c:'#3c7a57',x:.14,y:.4,z:.02,sx:.24,sy:.2,sz:.24,rx:0,ry:0,rz:0,em:false}
+      ]
+    }
+  };
+
+  let curObjId='',selPart=0,delArmed=false,dirtyDesigner=false;
+  let pvR=null,pvScene=null,pvCam=null,pvRoot=null,pvHemi=null,pvSun=null,pvRaf=0;
+  let pvYaw=.65,pvPitch=.46,pvDist=2.7,pvSpin=true,pvNight=false,pvDrag=null;
+  const fieldEls={};
+
+  function getCurObj(){
+    S.customObjs=Array.isArray(S.customObjs)?S.customObjs:[];
+    let o=S.customObjs.find(x=>x.id===curObjId);
+    if(!o&&S.customObjs.length){o=S.customObjs[0];curObjId=o.id}
+    return o||null;
+  }
+
+  function createObj(template){
+    S.customObjs=Array.isArray(S.customObjs)?S.customObjs:[];
+    const base=template?JSON.parse(JSON.stringify(template)):{
+      name:'Özel Nesne '+(S.customObjs.length+1),
+      flat:true,solid:true,city:false,randRot:false,
+      parts:[
+        {g:'box',c:'#dfd7c6',x:0,y:.26,z:0,sx:.62,sy:.52,sz:.62,rx:0,ry:0,rz:0,em:false},
+        {g:'pyr',c:'#a64338',x:0,y:.68,z:0,sx:.88,sy:.36,sz:.88,rx:0,ry:45,rz:0,em:false}
+      ]
+    };
+    base.id=uid('co_');
+    const obj=normCustomObj(base,S.customObjs.length);
+    S.customObjs.push(obj);
+    curObjId=obj.id;
+    selPart=0;
+    dirtyDesigner=true;
+    return obj;
+  }
+
+  function snapPartToGround(p){
+    if(!p)return;
+    const hMul={box:.5,cyl:.5,cone:.5,pyr:.5,dome:.02,ball:.28,rock:.32,gem:.24}[p.g]??.5;
+    p.y=+clamp(p.sy*hMul,0,3).toFixed(2);
+  }
+
+  function initPreview(){
+    if(pvR)return;
+    const host=$('coCanvasBox');if(!host)return;
+    try{
+      pvR=new THREE.WebGLRenderer({antialias:true,alpha:false});
+      pvR.setPixelRatio(Math.min(devicePixelRatio,1.75));
+      pvR.toneMapping=THREE.ACESFilmicToneMapping;
+      pvR.toneMappingExposure=1.06;
+      host.textContent='';
+      host.appendChild(pvR.domElement);
+      pvScene=new THREE.Scene();
+      pvCam=new THREE.PerspectiveCamera(40,1,.05,40);
+      pvHemi=new THREE.HemisphereLight(0xe3f2ff,0x52664a,.85);
+      pvSun=new THREE.DirectionalLight(0xfff2dc,1.0);
+      pvSun.position.set(3,5,4);
+      pvScene.add(pvHemi,pvSun);
+
+      /* 1x1 referans harita karesi */
+      const tile=new THREE.Mesh(
+        new THREE.BoxGeometry(1,.08,1),
+        new THREE.MeshStandardMaterial({color:'#7ba45a',roughness:.9,metalness:0})
+      );
+      tile.position.y=-.04;
+      pvScene.add(tile);
+      const grid=new THREE.GridHelper(1,4,0x2e4348,0x4d6b47);
+      grid.position.y=.003;
+      pvScene.add(grid);
+
+      pvRoot=new THREE.Group();
+      pvScene.add(pvRoot);
+
+      host.addEventListener('pointerdown',e=>{
+        pvDrag=[e.clientX,e.clientY];
+        host.setPointerCapture(e.pointerId);
+      });
+      host.addEventListener('pointermove',e=>{
+        if(!pvDrag)return;
+        const dx=e.clientX-pvDrag[0],dy=e.clientY-pvDrag[1];
+        pvDrag=[e.clientX,e.clientY];
+        pvYaw-=dx*.012;
+        pvPitch=clamp(pvPitch+dy*.01,-.1,1.35);
+      });
+      const endDrag=e=>{pvDrag=null;try{host.releasePointerCapture(e.pointerId)}catch(_){}};
+      host.addEventListener('pointerup',endDrag);
+      host.addEventListener('pointercancel',endDrag);
+      host.addEventListener('wheel',e=>{
+        e.preventDefault();
+        pvDist=clamp(pvDist*(e.deltaY>0?1.1:.91),1.1,6.5);
+      },{passive:false});
+    }catch(e){
+      host.textContent='3D önizleme başlatılamadı.';
+    }
+  }
+
+  function applyPreviewLighting(){
+    if(!pvScene)return;
+    if(pvNight){
+      pvScene.background=new THREE.Color('#132136');
+      pvHemi.color.setHex(0x36527d);pvHemi.groundColor.setHex(0x141d26);pvHemi.intensity=.6;
+      pvSun.color.setHex(0x82a8e6);pvSun.intensity=.48;
+    }else{
+      pvScene.background=new THREE.Color('#bfd6da');
+      pvHemi.color.setHex(0xe3f2ff);pvHemi.groundColor.setHex(0x52664a);pvHemi.intensity=.88;
+      pvSun.color.setHex(0xfff2dc);pvSun.intensity=1.02;
+    }
+  }
+
+  function rebuildPreview(){
+    if(!pvRoot)return;
+    pvRoot.traverse(o=>{
+      if(o.material&&o.material.dispose)o.material.dispose();
+      if(o.userData?.ownGeo&&o.geometry&&o.geometry.dispose)o.geometry.dispose();
+    });
+    pvRoot.clear();
+    const obj=getCurObj();
+    if(!obj)return;
+    obj.parts.forEach((p,idx)=>{
+      const geo=G[p.g]||G.box;
+      const matCfg={color:p.c,roughness:.76,metalness:.06};
+      if(p.em){
+        matCfg.emissive=new THREE.Color(p.c);
+        matCfg.emissiveIntensity=pvNight?1.25:.32;
+      }
+      const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(matCfg));
+      m.position.set(p.x,p.y,p.z);
+      m.scale.set(p.sx,p.sy,p.sz);
+      m.rotation.set(p.rx*Math.PI/180,p.ry*Math.PI/180,p.rz*Math.PI/180);
+      pvRoot.add(m);
+      if(idx===selPart){
+        const edges=new THREE.EdgesGeometry(geo);
+        const line=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:'#a8324a',depthTest:false,transparent:true,opacity:.85}));
+        line.userData.ownGeo=true;
+        line.position.copy(m.position);
+        line.scale.set(p.sx*1.025,p.sy*1.025,p.sz*1.025);
+        line.rotation.copy(m.rotation);
+        pvRoot.add(line);
+      }
+    });
+  }
+
+  function startPreviewLoop(){
+    if(pvRaf||!pvR)return;
+    let last=performance.now();
+    const step=now=>{
+      const dlg=$('objDlg');
+      if(!dlg||!dlg.open){pvRaf=0;return}
+      pvRaf=requestAnimationFrame(step);
+      const dt=Math.min(.05,Math.max(0,(now-last)/1000));
+      last=now;
+      if(pvSpin&&!pvDrag)pvYaw+=dt*.55;
+      const host=$('coCanvasBox');
+      if(host&&host.clientWidth>0&&host.clientHeight>0){
+        const w=host.clientWidth,h=host.clientHeight;
+        if(pvR.domElement.width!==Math.round(w*pvR.getPixelRatio())||pvR.domElement.height!==Math.round(h*pvR.getPixelRatio())){
+          pvR.setSize(w,h,false);
+          pvCam.aspect=w/h;
+          pvCam.updateProjectionMatrix();
+        }
+      }
+      pvCam.position.set(
+        pvDist*Math.cos(pvPitch)*Math.sin(pvYaw),
+        .55+pvDist*Math.sin(pvPitch),
+        pvDist*Math.cos(pvPitch)*Math.cos(pvYaw)
+      );
+      pvCam.lookAt(0,.5,0);
+      pvR.render(pvScene,pvCam);
+    };
+    pvRaf=requestAnimationFrame(step);
+  }
+
+  function buildStaticControls(){
+    const addHost=$('coAddShapes');
+    if(addHost&&!addHost.childElementCount){
+      Object.entries(SHAPE_LABELS).forEach(([g,lbl])=>{
+        const b=document.createElement('button');
+        b.type='button';
+        b.textContent='+ '+lbl;
+        b.style.fontSize='12px';b.style.padding='3px 7px';
+        b.onclick=()=>{
+          const obj=getCurObj();if(!obj||obj.parts.length>=48)return;
+          const prev=obj.parts[selPart];
+          const np={
+            g,c:prev?prev.c:'#dfd7c6',
+            x:0,y:.3,z:0,sx:.44,sy:.44,sz:.44,rx:0,ry:0,rz:0,em:false
+          };
+          snapPartToGround(np);
+          obj.parts.push(np);
+          selPart=obj.parts.length-1;
+          dirtyDesigner=true;
+          renderDesigner();
+        };
+        addHost.appendChild(b);
+      });
+    }
+    const palHost=$('coPalette');
+    if(palHost&&!palHost.childElementCount){
+      PALETTE.forEach(hex=>{
+        const b=document.createElement('button');
+        b.type='button';b.style.background=hex;b.title=hex;b.setAttribute('aria-label','Renk '+hex);
+        b.onclick=()=>{
+          const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+          p.c=hex;dirtyDesigner=true;renderDesigner();
+        };
+        palHost.appendChild(b);
+      });
+    }
+    const slHost=$('coSliders');
+    if(slHost&&!slHost.childElementCount){
+      FIELDS.forEach(([key,lbl,mn,mx,st])=>{
+        const wrap=document.createElement('div');wrap.className='coField';
+        const hdr=document.createElement('div');hdr.className='coFieldHeader';
+        const sp=document.createElement('span');sp.textContent=lbl;
+        const num=document.createElement('input');
+        num.type='number';num.min=mn;num.max=mx;num.step=st;num.setAttribute('aria-label',lbl);
+        const rng=document.createElement('input');
+        rng.type='range';rng.min=mn;rng.max=mx;rng.step=st;rng.setAttribute('aria-label',lbl);
+        const applyVal=v=>{
+          const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+          const val=clamp(Number(v)||0,mn,mx);
+          p[key]=st>=1?Math.round(val):+val.toFixed(2);
+          num.value=p[key];rng.value=p[key];
+          dirtyDesigner=true;
+          rebuildPreview();
+        };
+        rng.oninput=()=>applyVal(rng.value);
+        num.oninput=()=>applyVal(num.value);
+        hdr.append(sp,num);wrap.append(hdr,rng);slHost.appendChild(wrap);
+        fieldEls[key]={num,rng};
+      });
+    }
+  }
+
+  function renderDesigner(){
+    const obj=getCurObj();
+    const sel=$('coSel');
+    if(sel){
+      sel.textContent='';
+      (S.customObjs||[]).forEach(o=>sel.add(new Option(o.name,o.id,false,o.id===obj?.id)));
+    }
+    delArmed=false;
+    if($('coDelObj'))$('coDelObj').textContent='Nesneyi sil';
+    if(!obj)return;
+    selPart=clamp(selPart,0,Math.max(0,obj.parts.length-1));
+    if($('coName'))$('coName').value=obj.name;
+    if($('coFlat'))$('coFlat').checked=obj.flat;
+    if($('coSolid'))$('coSolid').checked=obj.solid;
+    if($('coCity'))$('coCity').checked=obj.city;
+    if($('coRandRot'))$('coRandRot').checked=obj.randRot;
+    if($('coPartCount'))$('coPartCount').textContent=obj.parts.length;
+
+    const list=$('coPartsList');
+    if(list){
+      list.textContent='';
+      obj.parts.forEach((p,idx)=>{
+        const b=document.createElement('button');
+        b.type='button';
+        b.className=idx===selPart?'on':'';
+        const dot=document.createElement('i');dot.style.background=p.c;
+        b.append(dot,`${idx+1}. ${SHAPE_LABELS[p.g]||p.g}${p.em?' ✦':''}`);
+        b.onclick=()=>{selPart=idx;renderDesigner()};
+        list.appendChild(b);
+      });
+    }
+    const p=obj.parts[selPart];
+    if(p){
+      if($('coPartShape'))$('coPartShape').value=p.g;
+      if($('coPartColor'))$('coPartColor').value=p.c;
+      if($('coPartEm'))$('coPartEm').checked=!!p.em;
+      if($('coDelPart'))$('coDelPart').disabled=obj.parts.length<=1;
+      FIELDS.forEach(([key])=>{
+        if(fieldEls[key]){
+          fieldEls[key].num.value=p[key];
+          fieldEls[key].rng.value=p[key];
+        }
+      });
+    }
+    rebuildPreview();
+  }
+
+  function commitDesignerToMap(){
+    rebuildMapObjTools();
+    if(dirtyDesigner){
+      dirtyDesigner=false;
+      wipe();
+      build();
+      save('map');
+    }
+  }
+
+  function openObjDesigner(initialId){
+    if(!ready)return;
+    S.customObjs=Array.isArray(S.customObjs)?S.customObjs:[];
+    if(initialId&&customObjById(initialId))curObjId=initialId;
+    else if(customObjById(tool))curObjId=tool;
+    else if(!S.customObjs.length)createObj(PRESETS.windmill);
+    else if(!customObjById(curObjId))curObjId=S.customObjs[0].id;
+    selPart=0;
+    buildStaticControls();
+    const dlg=$('objDlg');
+    if(!dlg)return;
+    if(!dlg.open)dlg.showModal();
+    initPreview();
+    applyPreviewLighting();
+    renderDesigner();
+    startPreviewLoop();
+  }
+
+  if($('coSel'))$('coSel').onchange=()=>{curObjId=$('coSel').value;selPart=0;renderDesigner()};
+  if($('coNew'))$('coNew').onclick=()=>{createObj(null);renderDesigner();if($('coName'))$('coName').focus()};
+  if($('coPreset'))$('coPreset').onchange=()=>{
+    const key=$('coPreset').value;if(!key||!PRESETS[key])return;
+    createObj(PRESETS[key]);
+    $('coPreset').value='';
+    renderDesigner();
+  };
+  if($('coName'))$('coName').oninput=()=>{
+    const obj=getCurObj();if(!obj)return;
+    obj.name=$('coName').value.trim().slice(0,32)||'Özel nesne';
+    const opt=$('coSel')&&[...$('coSel').options].find(o=>o.value===obj.id);
+    if(opt)opt.textContent=obj.name;
+    dirtyDesigner=true;
+  };
+  if($('coFlat'))$('coFlat').onchange=()=>{const o=getCurObj();if(o){o.flat=$('coFlat').checked;dirtyDesigner=true}};
+  if($('coSolid'))$('coSolid').onchange=()=>{const o=getCurObj();if(o){o.solid=$('coSolid').checked;dirtyDesigner=true}};
+  if($('coCity'))$('coCity').onchange=()=>{const o=getCurObj();if(o){o.city=$('coCity').checked;dirtyDesigner=true}};
+  if($('coRandRot'))$('coRandRot').onchange=()=>{const o=getCurObj();if(o){o.randRot=$('coRandRot').checked;dirtyDesigner=true}};
+
+  if($('coPartShape'))$('coPartShape').onchange=()=>{
+    const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+    p.g=$('coPartShape').value;dirtyDesigner=true;renderDesigner();
+  };
+  if($('coPartColor'))$('coPartColor').oninput=()=>{
+    const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+    p.c=$('coPartColor').value;dirtyDesigner=true;renderDesigner();
+  };
+  if($('coPartEm'))$('coPartEm').onchange=()=>{
+    const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+    p.em=$('coPartEm').checked;dirtyDesigner=true;renderDesigner();
+  };
+  if($('coSnapGround'))$('coSnapGround').onclick=()=>{
+    const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+    snapPartToGround(p);dirtyDesigner=true;renderDesigner();
+  };
+  if($('coDupPart'))$('coDupPart').onclick=()=>{
+    const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p||obj.parts.length>=48)return;
+    const copy={...p,x:+clamp(p.x+.16,-1,1).toFixed(2)};
+    obj.parts.splice(selPart+1,0,copy);
+    selPart++;dirtyDesigner=true;renderDesigner();
+  };
+  if($('coDelPart'))$('coDelPart').onclick=()=>{
+    const obj=getCurObj();if(!obj||obj.parts.length<=1)return;
+    obj.parts.splice(selPart,1);
+    selPart=clamp(selPart,0,obj.parts.length-1);
+    dirtyDesigner=true;renderDesigner();
+  };
+
+  if($('coSpinBtn'))$('coSpinBtn').onclick=()=>{
+    pvSpin=!pvSpin;
+    $('coSpinBtn').classList.toggle('on',pvSpin);
+    $('coSpinBtn').setAttribute('aria-pressed',pvSpin);
+  };
+  if($('coNightBtn'))$('coNightBtn').onclick=()=>{
+    pvNight=!pvNight;
+    $('coNightBtn').classList.toggle('on',pvNight);
+    $('coNightBtn').setAttribute('aria-pressed',pvNight);
+    applyPreviewLighting();
+    rebuildPreview();
+  };
+  if($('coCamResetBtn'))$('coCamResetBtn').onclick=()=>{pvYaw=.65;pvPitch=.46;pvDist=2.7};
+
+  if($('coExpJson'))$('coExpJson').onclick=()=>{
+    const obj=getCurObj();if(!obj)return;
+    const fn=slug(obj.name,'ozel-nesne')+'.nesne.json';
+    downloadFile(fn,JSON.stringify({kind:'nesne',v:1,...obj},null,2),'application/json');
+    if($('status'))$('status').textContent=`Özel nesne indirildi: ${fn}`;
+  };
+  if($('coImpJson'))$('coImpJson').onclick=()=>$('coFileJson').click();
+  if($('coFileJson'))$('coFileJson').onchange=async()=>{
+    const f=$('coFileJson').files?.[0];
+    $('coFileJson').value='';
+    if(!f)return;
+    try{
+      const data=JSON.parse(await f.text());
+      const items=Array.isArray(data)?data:(Array.isArray(data.customObjs)?data.customObjs:[data]);
+      let added=0;
+      items.forEach(item=>{
+        if(!item||!Array.isArray(item.parts))return;
+        const copy={...item,id:uid('co_')};
+        const obj=normCustomObj(copy,S.customObjs.length);
+        if(obj){S.customObjs.push(obj);curObjId=obj.id;added++}
+      });
+      if(added){
+        selPart=0;dirtyDesigner=true;renderDesigner();
+        if($('status'))$('status').textContent=`${added} özel nesne yüklendi`;
+      }else if($('status'))$('status').textContent='Geçerli özel nesne bulunamadı';
+    }catch(e){
+      if($('status'))$('status').textContent='JSON dosyası okunamadı';
+    }
+  };
+
+  if($('coDelObj'))$('coDelObj').onclick=()=>{
+    const obj=getCurObj();if(!obj)return;
+    if(!delArmed){delArmed=true;$('coDelObj').textContent='Silmek için tekrar bas';return}
+    const deadId=obj.id;
+    S.customObjs=S.customObjs.filter(x=>x.id!==deadId);
+    for(const k in S.o)if(S.o[k]===deadId)delete S.o[k];
+    if(tool===deadId)tool='look';
+    dirtyDesigner=true;
+    if(!S.customObjs.length){
+      $('objDlg').close();
+      commitDesignerToMap();
+      return;
+    }
+    curObjId=S.customObjs[0].id;
+    selPart=0;
+    renderDesigner();
+  };
+
+  if($('coUseBtn'))$('coUseBtn').onclick=()=>{
+    const obj=getCurObj();
+    $('objDlg').close();
+    commitDesignerToMap();
+    if(obj){
+      if(mode!=='map')setMode('map');
+      setMapSubTab('obj');
+      selectTool(obj.id);
+      if($('status'))$('status').textContent=`"${obj.name}" seçildi — haritada yerleştirmek için karelere tıkla`;
+    }
+  };
+  if($('coShut'))$('coShut').onclick=()=>{
+    $('objDlg').close();
+    commitDesignerToMap();
+  };
+  if($('objDlg'))$('objDlg').addEventListener('close',()=>{
+    if(pvRaf){cancelAnimationFrame(pvRaf);pvRaf=0}
+    commitDesignerToMap();
+  });
+
+  window.openObjDesigner=openObjDesigner;
+})();
 </script>
 </body>
 </html>

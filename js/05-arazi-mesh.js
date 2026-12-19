@@ -7,13 +7,14 @@ const noise2=(x,z)=>{
   return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
 };
 const FLAT_OBJ=new Set(['house','tower','port','camp','bridge']);
+const isFlatObj=o=>!!o&&(FLAT_OBJ.has(o)||!!customObjById(o)?.flat);
 const top_=i=>i==null||i<0||i>=S.h.length?.4:(S.t[i]===0?S.h[i]*.4+.25:S.h[i]*.4+.4);
 const pos=i=>{const c=i==null?0:clamp(Math.floor(i),0,N*N-1);return [c%N-N/2+.5,Math.floor(c/N)-N/2+.5]};
 
 function cellCorners(cx,cz,s=1){
   const i=Math.min(N-1,cz+(s>>1))*N+Math.min(N-1,cx+(s>>1));
   const y0=top_(i);
-  if(terrainStyle==='block'||S.t[i]===0||S.t[i]===7||S.t[i]===8||FLAT_OBJ.has(S.o[i]))return [y0,y0,y0,y0];
+  if(terrainStyle==='block'||S.t[i]===0||S.t[i]===7||S.t[i]===8||isFlatObj(S.o[i]))return [y0,y0,y0,y0];
   const xEnd=Math.min(N,cx+s),zEnd=Math.min(N,cz+s);
   const cY=(gx,gz)=>{
     let sum=0,cnt=0,minY=1e9,maxY=-1e9,waterY=null;
@@ -302,6 +303,19 @@ function chunk(cx,cz,s){
         put('cyl','#63676a',x-.3,y+.08,z+.26,.16,.24,.16);
         put('cyl','#63676a',x+.3,y+.08,z-.26,.16,.24,.16);
         put('cyl','#63676a',x+.3,y+.08,z+.26,.16,.24,.16);
+      }else{
+        const co=customObjById(o);
+        if(co&&co.parts.length){
+          const cg=new THREE.Group();
+          cg.position.set(x,y,z);
+          if(co.randRot)cg.rotation.y=(Math.floor(r1*4)*Math.PI)/2;
+          g.add(cg);
+          co.parts.forEach(p=>{
+            const opts=p.em?{em:p.c,ei:.45,cast:false}:{};
+            const m=mesh(p.g,p.c,p.x,p.y,p.z,p.sx,p.sy,p.sz,cg,opts);
+            if(p.rx||p.ry||p.rz)m.rotation.set((p.rx||0)*Math.PI/180,(p.ry||0)*Math.PI/180,(p.rz||0)*Math.PI/180);
+          });
+        }
       }
     }
 

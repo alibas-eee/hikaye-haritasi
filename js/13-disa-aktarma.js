@@ -143,7 +143,7 @@ function openSaveMenu(){
     const t=S.at?new Date(S.at).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'henüz yok';
     $('saveLocalMeta').textContent=`Son kayıt: ${t} · ${S.events.length} olay`;
   }
-  $('saveDlg').showModal();
+  if(!$('saveDlg').open)$('saveDlg').showModal();
 }
 if($('saveMenuBtn'))$('saveMenuBtn').onclick=openSaveMenu;
 if($('saveShut'))$('saveShut').onclick=()=>$('saveDlg').close();

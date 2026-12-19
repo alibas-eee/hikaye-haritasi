@@ -26,7 +26,9 @@ function applyMapData(m,opts={}){
   S.o={...(m.o||{})};
   S.k={...(m.k||{})};
   S.places=Array.isArray(m.places)?m.places.map(p=>({...p})):[];
+  if(Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
   S.mapName=m.name||'Harita';
+  if(typeof rebuildMapObjTools==='function')rebuildMapObjTools();
   pathCache.clear();
   hist=[];wipe();
   for(const j in S.k){const e=at(j,S.day);put(+j,e[1],e[2])}

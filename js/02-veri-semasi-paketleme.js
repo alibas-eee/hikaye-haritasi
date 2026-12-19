@@ -62,7 +62,8 @@ function unpackMap(d,fallbackName=''){
     if(pk.length)out.k=pk;else delete out.k;
     return out;
   }):[];
-  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,k,places};
+  const customObjs=normCustomObjs(d.customObjs);
+  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,k,places,customObjs};
   ensureIds(out);
   return out;
 }
@@ -74,7 +75,7 @@ function packMap(s){
     n++;
   }
   const size=Math.sqrt(s.h.length);
-  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,k:s.k,places:s.places||[]};
+  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
 }
 function unpackStory(d,curN,fallbackName=''){
   if(!d||typeof d!=='object'||!Array.isArray(d.events))return null;

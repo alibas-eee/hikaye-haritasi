@@ -2,6 +2,50 @@ let N=64,seq=1;const HMAX=20,HB=5,HS=32,HM=31,$=id=>document.getElementById(id);
 const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
 const TERR=[['Su','#3f8fb0'],['Kum','#d9c48a'],['Çimen','#7ba45a'],['Orman','#477a4c'],['Kaya','#8b8f91'],['Kar','#eef3f4'],['Toprak','#a07a52'],['Yol','#c7b899'],['Demiryolu','#595d62']];
 const OBJ={tree:'Ağaç',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
+const G_KINDS=new Set(['box','cyl','cone','pyr','dome','ball','rock','gem']);
+function customObjById(id){return (S?.customObjs||[]).find(o=>o.id===id)||null}
+function isObjTool(id){return !!(OBJ[id]||customObjById(id))}
+function normCustomObj(o,idx=0){
+  if(!o||typeof o!=='object')return null;
+  const rawId=String(o.id||'').trim().replace(/[^a-zA-Z0-9_-]/g,'');
+  const id=rawId&&!OBJ[rawId]&&rawId!=='erase'?rawId:('co_'+Date.now().toString(36)+idx);
+  const parts=(Array.isArray(o.parts)?o.parts:[]).map(p=>{
+    if(!p||typeof p!=='object')return null;
+    const g=G_KINDS.has(p.g)?p.g:'box';
+    const c=validHex(p.c)||'#d8cfc0';
+    return {
+      g,c,
+      x:clamp(Number(p.x)||0,-2,2),
+      y:clamp(Number(p.y)||0,-1,6),
+      z:clamp(Number(p.z)||0,-2,2),
+      sx:clamp(Number(p.sx)||.4,.02,4),
+      sy:clamp(Number(p.sy)||.4,.02,6),
+      sz:clamp(Number(p.sz)||.4,.02,4),
+      rx:clamp(Number(p.rx)||0,-180,180),
+      ry:clamp(Number(p.ry)||0,-180,180),
+      rz:clamp(Number(p.rz)||0,-180,180),
+      em:!!p.em
+    };
+  }).filter(Boolean).slice(0,48);
+  return {
+    id,
+    name:String(o.name||'Özel nesne').trim().slice(0,32)||'Özel nesne',
+    flat:o.flat!==false,
+    solid:o.solid!==false,
+    city:!!o.city,
+    randRot:!!o.randRot,
+    parts:parts.length?parts:[{g:'box',c:'#dfd7c6',x:0,y:.25,z:0,sx:.6,sy:.5,sz:.6,rx:0,ry:0,rz:0,em:false}]
+  };
+}
+function normCustomObjs(arr){
+  if(!Array.isArray(arr))return [];
+  const seen=new Set(),out=[];
+  arr.forEach((o,i)=>{
+    const n=normCustomObj(o,i);
+    if(n&&!seen.has(n.id)){seen.add(n.id);out.push(n)}
+  });
+  return out;
+}
 const validHex=c=>typeof c==='string'&&/^#[0-9a-fA-F]{6}$/.test(c)?c.toLowerCase():'';
 function normPlaceK(k){
   if(!Array.isArray(k))return [];
@@ -63,7 +107,7 @@ function fresh(){
   h.fill(1);
   return {
     v:3,at:0,mapAt:0,storyAt:0,mapName:'Düz Zemin',storyName:'Yeni Hikâye',
-    h,t,o,k,places:[],
+    h,t,o,k,places:[],customObjs:[],
     events:[],
     characters:[],items:[],secrets:[],lore:[],day:1,maxDay:360
   };

@@ -72,6 +72,7 @@ function draw(){
     if(sp)sp.scale.set((g.userData.lw||1.6)*lblBoost,(g.userData.lh||.44)*lblBoost,1);
   });
   relics.children.forEach(g=>g.scale.setScalar(cs));
+  if(typeof scaleBots==='function')scaleBots();
   placesGroup.children.forEach(o=>{
     if(!o.isSprite)return;
     const u=o.userData||{},tier=u.tier||1;
@@ -128,7 +129,7 @@ function pick(e){
 function snapshot(){hist.push(new Map());if(hist.length>40)hist.shift()}
 function apply(i){
   if(i==null||stroke.has(i))return;stroke.add(i);
-  const r=OBJ[tool]?0:+$('brush').value,cx=i%N,cz=Math.floor(i/N),before=hist[hist.length-1];
+  const r=isObjTool(tool)?0:+$('brush').value,cx=i%N,cz=Math.floor(i/N),before=hist[hist.length-1];
   for(let z=Math.max(0,cz-r);z<=Math.min(N-1,cz+r);z++)for(let x=Math.max(0,cx-r);x<=Math.min(N-1,cx+r);x++){
     if((x-cx)**2+(z-cz)**2>r*r+r)continue;
     const j=z*N+x;
@@ -139,7 +140,7 @@ function apply(i){
     if(tool==='up')S.h[j]=Math.min(HMAX,S.h[j]+1);
     else if(tool==='down')S.h[j]=Math.max(0,S.h[j]-1);
     else if(tool==='erase')delete S.o[j];
-    else if(OBJ[tool])S.o[j]=tool;
+    else if(isObjTool(tool))S.o[j]=tool;
     else S.t[j]=+tool.slice(1);
     if(old!==S.t[j]*HS+S.h[j]||oldObj!==(S.o[j]||0)){record(j,old,oldObj);mark(j)}
   }
@@ -274,7 +275,7 @@ const end=e=>{
       sel=hit.evIndex;stop();seek(ev.day||1,{camDur:480});story();build();
     }
   }
-  downPt=null;tap=null;ptr.delete(e.pointerId);pinch=0;if(stroke){stroke=null;timeUI();save('map')}};
+  downPt=null;tap=null;ptr.delete(e.pointerId);pinch=0;if(stroke){stroke=null;timeUI();save('map');if(typeof rebuildBots==='function'){rebuildBots();draw()}}};
 view.addEventListener('pointerup',end);view.addEventListener('pointercancel',end);
 let zoomRaf=0,wheelMul=1;
 function zoom(f){
@@ -314,14 +315,32 @@ function setMapSubTab(tab){
   if($('brush'))$('brush').hidden=!isPaint;
   if($('mapTabPaint')){$('mapTabPaint').classList.toggle('on',isPaint);$('mapTabPaint').setAttribute('aria-pressed',isPaint)}
   if($('mapTabObj')){$('mapTabObj').classList.toggle('on',!isPaint);$('mapTabObj').setAttribute('aria-pressed',!isPaint)}
-  if(isPaint&&MAP_OBJ_IDS.has(tool))selectTool('look');
+  if(isPaint&&(MAP_OBJ_IDS.has(tool)||customObjById(tool)))selectTool('look');
   if(!isPaint&&MAP_PAINT_IDS.has(tool))selectTool('look');
 }
 if($('mapTabPaint'))$('mapTabPaint').onclick=()=>setMapSubTab('paint');
 if($('mapTabObj'))$('mapTabObj').onclick=()=>setMapSubTab('obj');
+function rebuildMapObjTools(sync=true){
+  const host=$('mapObjTools');if(!host)return;
+  for(let i=toolBtns.length-1;i>=0;i--)if(host.contains(toolBtns[i]))toolBtns.splice(i,1);
+  host.textContent='';
+  MAP_OBJ_TOOLS.forEach(t=>makeToolBtn(t,host));
+  (S.customObjs||[]).forEach(co=>{
+    const col=co.parts?.[0]?.c||'#a8324a';
+    makeToolBtn([co.id,co.name,col],host);
+  });
+  const btn=document.createElement('button');
+  btn.id='openObjDesignerBtn';
+  btn.type='button';
+  btn.textContent='✦ Nesne tasarla';
+  btn.title='Kendi 3D harita nesneni tasarla veya düzenle';
+  btn.onclick=()=>{if(typeof openObjDesigner==='function')openObjDesigner()};
+  host.appendChild(btn);
+  if(sync)syncToolUI();
+}
 NAV_TOOLS.forEach(t=>makeToolBtn(t,$('mapNav')));
 MAP_PAINT_TOOLS.forEach(t=>makeToolBtn(t,$('mapPaintTools')));
-MAP_OBJ_TOOLS.forEach(t=>makeToolBtn(t,$('mapObjTools')));
+rebuildMapObjTools(false);
 NAV_TOOLS.forEach(t=>makeToolBtn(t,$('storyNav')));
 STORY_TOOLS.forEach(t=>makeToolBtn(t,$('storyTools')));
 setMapSubTab('paint');
@@ -370,7 +389,7 @@ function setMode(next){
   $('modeStory').classList.toggle('on',isStory);
   $('modeStory').setAttribute('aria-pressed',isStory);
   if(!isStory&&STORY_TOOL_IDS.has(tool)){tool='look';pinning=false}
-  if(!isMap&&MAP_TOOL_IDS.has(tool)){tool='look';pinning=false}
+  if(!isMap&&(MAP_TOOL_IDS.has(tool)||customObjById(tool))){tool='look';pinning=false}
   syncPlayChrome();
   draw();
 }

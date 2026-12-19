@@ -89,3 +89,28 @@ body.playing #news:not(.big) div{display:none}
 .saveCard small{color:var(--mute);font-size:12px}
 .evDayPick{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .evDayPick input{width:78px;padding:4px 6px}
+.setRow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 2px;cursor:pointer}
+.setRow>span{display:flex;flex-direction:column;gap:1px}
+.setRow>span b{font-weight:600;font-size:14px}
+.setRow>span small{font-size:12px;line-height:1.3}
+.setRow input[type="checkbox"]{width:18px;height:18px;accent-color:var(--acc);cursor:pointer;flex:none}
+.setSub{display:flex;flex-direction:column;gap:4px;padding-left:10px;border-left:2px solid var(--line);margin-top:2px}
+.setSub.off{opacity:.48;pointer-events:none}
+#objDlg{width:min(880px,96vw);max-height:92vh}
+.coGrid{display:grid;grid-template-columns:minmax(260px,330px) 1fr;gap:10px;align-items:start}
+@media (max-width:740px){.coGrid{grid-template-columns:1fr}}
+.coStage,.coPanel{display:flex;flex-direction:column;gap:8px;min-width:0}
+#coCanvasBox{width:100%;height:260px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--sky);position:relative;cursor:grab;touch-action:none}
+#coCanvasBox:active{cursor:grabbing}
+#coCanvasBox canvas{display:block;width:100%;height:100%}
+.coParts{display:flex;flex-wrap:wrap;gap:4px;max-height:96px;overflow-y:auto}
+.coParts button{font-size:12px;padding:3px 7px;display:inline-flex;align-items:center;gap:4px}
+.coParts button i{margin-right:0;width:9px;height:9px}
+.coSwatches{display:flex;flex-wrap:wrap;gap:4px}
+.coSwatches button{width:20px;height:20px;padding:0;border-radius:4px;border:1px solid var(--line)}
+.coSliders{display:grid;grid-template-columns:repeat(3,1fr);gap:5px 8px}
+@media (max-width:520px){.coSliders{grid-template-columns:repeat(2,1fr)}}
+.coField{display:flex;flex-direction:column;gap:2px;font-size:12px}
+.coFieldHeader{display:flex;justify-content:space-between;align-items:center;gap:4px}
+.coFieldHeader input[type="number"]{width:58px;padding:1px 4px;font-size:12px;text-align:right}
+.coField input[type="range"]{width:100%;margin:0;padding:0;accent-color:var(--acc)}

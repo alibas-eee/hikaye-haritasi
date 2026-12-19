@@ -25,6 +25,8 @@ Orijinal tek dosya (v43) davranışı değiştirilmeden bölündü. Derlenen ç�
 | js/13-disa-aktarma | Markdown taslağı, Kaydet menüsü, dosya indirme/yükleme |
 | js/14-yazar-araclari | Karakter dosyası, ansiklopedi, denetmen, hızlı arama |
 | js/15-gorunum-modu-baslatma | Görüntü modu ve uygulamanın başlatılması (`load()` çağrısı) |
+| js/16-botlar | Canlı dünya botları (şehir insanları, orman hayvanları) ve Ayarlar menüsü |
+| js/17-nesne-tasarimci | Uygulama içi 3D Nesne Tasarımcısı, hazır şablonlar ve JSON içe/dışa aktarma |
 
 ## Önemli not
 Dosyalar klasik `<script>` olarak yüklenir ve global kapsamı paylaşır; bu yüzden sıra değiştirilmemeli.
