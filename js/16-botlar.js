@@ -265,7 +265,6 @@
     if($('setBotsForest'))$('setBotsForest').checked=botCfg.forest;
     if($('setBotsDensity'))$('setBotsDensity').value=botCfg.density;
     if($('setBotsSub'))$('setBotsSub').classList.toggle('off',!on);
-    if($('settingsBtn'))$('settingsBtn').classList.toggle('on',on);
     updateSettingsMeta();
   }
 

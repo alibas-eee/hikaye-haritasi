@@ -3,9 +3,9 @@
   const SHAPE_LABELS={box:'Kutu',cyl:'Silindir',cone:'Koni',pyr:'Piramit',dome:'Kubbe',ball:'Küre',rock:'Kaya',gem:'Kristal'};
   const PALETTE=['#dfd7c6','#8a8780','#6e4d2e','#a64338','#394b74','#3c7a57','#d4a024','#2e3336','#4ea6c8','#d9c48a','#ffbe55','#a8324a'];
   const FIELDS=[
-    ['x','Konum X',-1,1,.02],['y','Konum Y',0,3,.02],['z','Konum Z',-1,1,.02],
-    ['sx','Genişlik X',.04,2,.02],['sy','Yükseklik Y',.04,2.5,.02],['sz','Derinlik Z',.04,2,.02],
-    ['rx','Döndür X°',-180,180,5],['ry','Döndür Y°',-180,180,5],['rz','Döndür Z°',-180,180,5]
+    ['x','Konum X',-1,1,.02],['z','Konum Y',-1,1,.02],['y','Konum Z',0,3,.02],
+    ['sx','Genişlik X',.04,2,.02],['sz','Derinlik Y',.04,2,.02],['sy','Yükseklik Z',.04,2.5,.02],
+    ['rx','Döndür X°',-180,180,5],['rz','Döndür Y°',-180,180,5],['ry','Döndür Z°',-180,180,5]
   ];
   const PRESETS={
     windmill:{
@@ -80,7 +80,8 @@
 
   let curObjId='',selPart=0,delArmed=false,dirtyDesigner=false;
   let pvR=null,pvScene=null,pvCam=null,pvRoot=null,pvHemi=null,pvSun=null,pvRaf=0;
-  let pvYaw=.65,pvPitch=.46,pvDist=2.7,pvSpin=true,pvNight=false,pvDrag=null;
+  let pvYaw=.65,pvPitch=.46,pvDist=2.7,pvSpin=true,pvNight=false,pvAnim=true,pvNear=false,pvDrag=null;
+  let pvSmartInst=null,pvSelLine=null,pvClock=0;
   const fieldEls={};
 
   function getCurObj(){
@@ -189,20 +190,25 @@
       if(o.userData?.ownGeo&&o.geometry&&o.geometry.dispose)o.geometry.dispose();
     });
     pvRoot.clear();
+    pvSmartInst=null;pvSelLine=null;
     const obj=getCurObj();
     if(!obj)return;
+    const entries=[];
+    const hasGlowBeh=(obj.behaviors||[]).some(b=>b.type==='nightGlow'||b.type==='nearGlow');
     obj.parts.forEach((p,idx)=>{
       const geo=G[p.g]||G.box;
       const matCfg={color:p.c,roughness:.76,metalness:.06};
-      if(p.em){
+      if(p.em||hasGlowBeh){
         matCfg.emissive=new THREE.Color(p.c);
-        matCfg.emissiveIntensity=pvNight?1.25:.32;
+        matCfg.emissiveIntensity=p.em?(pvNight?1.25:.32):0;
       }
       const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial(matCfg));
+      const rx=p.rx*Math.PI/180,ry=p.ry*Math.PI/180,rz=p.rz*Math.PI/180;
       m.position.set(p.x,p.y,p.z);
       m.scale.set(p.sx,p.sy,p.sz);
-      m.rotation.set(p.rx*Math.PI/180,p.ry*Math.PI/180,p.rz*Math.PI/180);
+      m.rotation.set(rx,ry,rz);
       pvRoot.add(m);
+      entries.push({mesh:m,tag:p.tag||'',bx:p.x,by:p.y,bz:p.z,bsx:p.sx,bsy:p.sy,bsz:p.sz,brx:rx,bry:ry,brz:rz});
       if(idx===selPart){
         const edges=new THREE.EdgesGeometry(geo);
         const line=new THREE.LineSegments(edges,new THREE.LineBasicMaterial({color:'#a8324a',depthTest:false,transparent:true,opacity:.85}));
@@ -211,8 +217,10 @@
         line.scale.set(p.sx*1.025,p.sy*1.025,p.sz*1.025);
         line.rotation.copy(m.rotation);
         pvRoot.add(line);
+        pvSelLine={line,mesh:m};
       }
     });
+    pvSmartInst={co:obj,parts:entries,state:{},phase:0,scriptErr:''};
   }
 
   function startPreviewLoop(){
@@ -224,7 +232,27 @@
       pvRaf=requestAnimationFrame(step);
       const dt=Math.min(.05,Math.max(0,(now-last)/1000));
       last=now;
+      pvClock+=dt;
       if(pvSpin&&!pvDrag)pvYaw+=dt*.55;
+      if(pvAnim&&pvSmartInst&&typeof evaluateSmartInstance==='function'&&typeof isSmartObj==='function'&&isSmartObj(pvSmartInst.co)){
+        evaluateSmartInstance(pvSmartInst,dt,pvClock,{
+          day:S.day||1,
+          atmo:pvNight?'night':'day',
+          nearChar:()=>pvNear
+        });
+        if(pvSelLine){
+          const m=pvSelLine.mesh,l=pvSelLine.line;
+          l.visible=m.visible;
+          l.position.copy(m.position);
+          l.scale.set(m.scale.x*1.025,m.scale.y*1.025,m.scale.z*1.025);
+          l.rotation.copy(m.rotation);
+        }
+        const errEl=$('coScriptErr');
+        if(errEl){
+          errEl.hidden=!pvSmartInst.scriptErr;
+          if(pvSmartInst.scriptErr)errEl.textContent='Script hatası: '+pvSmartInst.scriptErr;
+        }
+      }
       const host=$('coCanvasBox');
       if(host&&host.clientWidth>0&&host.clientHeight>0){
         const w=host.clientWidth,h=host.clientHeight;
@@ -307,12 +335,60 @@
     }
   }
 
+  function syncSmartFlag(obj){
+    if(!obj)return;
+    const hasSmart=!!((obj.behaviors&&obj.behaviors.length)||(obj.script&&obj.script.trim()));
+    if(hasSmart)obj.smart=true;else delete obj.smart;
+  }
+
+  function renderBehaviorsUI(obj){
+    const behs=Array.isArray(obj.behaviors)?obj.behaviors:[];
+    if($('coBehCount'))$('coBehCount').textContent=behs.length;
+    const partSel=$('coBehPart');
+    if(partSel){
+      const prev=partSel.value;
+      partSel.textContent='';
+      partSel.add(new Option('Tüm parçalar (*)','*'));
+      const seenTags=new Set();
+      obj.parts.forEach(p=>{
+        if(p.tag&&!seenTags.has(p.tag)){
+          seenTags.add(p.tag);
+          partSel.add(new Option('Etiket: '+p.tag,p.tag));
+        }
+      });
+      obj.parts.forEach((p,i)=>partSel.add(new Option(`#${i+1} ${SHAPE_LABELS[p.g]||p.g}${p.tag?' ['+p.tag+']':''}`,String(i))));
+      if([...partSel.options].some(o=>o.value===prev))partSel.value=prev;
+    }
+    const list=$('coBehList');
+    if(list){
+      list.textContent='';
+      const labels=(typeof SMART_BEH_LABELS==='object'&&SMART_BEH_LABELS)||{};
+      behs.forEach((b,bi)=>{
+        const chip=document.createElement('span');chip.className='chip';
+        const info=(b.type==='dayHide'||b.type==='dayShow')?`Gün ${b.day}`:(b.type==='nearOpen'||b.type==='nearGlow')?`r=${b.radius}`:`${b.axis.toUpperCase()} · ${b.speed}`;
+        chip.textContent=`${b.part} → ${labels[b.type]||b.type} (${info})`;
+        const rm=document.createElement('button');
+        rm.type='button';rm.textContent='×';rm.style.padding='0 5px';
+        rm.onclick=()=>{
+          obj.behaviors.splice(bi,1);
+          syncSmartFlag(obj);
+          dirtyDesigner=true;
+          renderDesigner();
+        };
+        chip.appendChild(rm);
+        list.appendChild(chip);
+      });
+    }
+    if($('coScript'))$('coScript').value=obj.script||'';
+    if($('coScriptErr'))$('coScriptErr').hidden=true;
+  }
+
   function renderDesigner(){
     const obj=getCurObj();
     const sel=$('coSel');
     if(sel){
       sel.textContent='';
-      (S.customObjs||[]).forEach(o=>sel.add(new Option(o.name,o.id,false,o.id===obj?.id)));
+      (S.customObjs||[]).forEach(o=>sel.add(new Option((o.smart?'⚡ ':'')+o.name,o.id,false,o.id===obj?.id)));
     }
     delArmed=false;
     if($('coDelObj'))$('coDelObj').textContent='Nesneyi sil';
@@ -333,7 +409,7 @@
         b.type='button';
         b.className=idx===selPart?'on':'';
         const dot=document.createElement('i');dot.style.background=p.c;
-        b.append(dot,`${idx+1}. ${SHAPE_LABELS[p.g]||p.g}${p.em?' ✦':''}`);
+        b.append(dot,`${idx+1}. ${SHAPE_LABELS[p.g]||p.g}${p.tag?' ['+p.tag+']':''}${p.em?' ✦':''}`);
         b.onclick=()=>{selPart=idx;renderDesigner()};
         list.appendChild(b);
       });
@@ -342,6 +418,7 @@
     if(p){
       if($('coPartShape'))$('coPartShape').value=p.g;
       if($('coPartColor'))$('coPartColor').value=p.c;
+      if($('coPartTag'))$('coPartTag').value=p.tag||'';
       if($('coPartEm'))$('coPartEm').checked=!!p.em;
       if($('coDelPart'))$('coDelPart').disabled=obj.parts.length<=1;
       FIELDS.forEach(([key])=>{
@@ -351,6 +428,7 @@
         }
       });
     }
+    renderBehaviorsUI(obj);
     rebuildPreview();
   }
 
@@ -367,7 +445,20 @@
   function openObjDesigner(initialId){
     if(!ready)return;
     S.customObjs=Array.isArray(S.customObjs)?S.customObjs:[];
-    if(initialId&&customObjById(initialId))curObjId=initialId;
+    if(initialId==='__new_smart__'){
+      createObj({
+        name:'Akıllı Nesne '+(S.customObjs.length+1),
+        flat:true,solid:true,city:false,randRot:false,smart:true,
+        parts:[
+          {g:'box',c:'#474b52',x:0,y:.14,z:0,sx:.62,sy:.28,sz:.62,rx:0,ry:0,rz:0,em:false},
+          {tag:'kristal',g:'gem',c:'#4ed4e8',x:0,y:.78,z:0,sx:.36,sy:.52,sz:.36,rx:0,ry:0,rz:0,em:true}
+        ],
+        behaviors:[
+          {part:'kristal',type:'spin',axis:'z',speed:80,amp:0,radius:5,day:1},
+          {part:'kristal',type:'bob',axis:'z',speed:2.6,amp:.1,radius:5,day:1}
+        ]
+      });
+    }else if(initialId&&customObjById(initialId))curObjId=initialId;
     else if(customObjById(tool))curObjId=tool;
     else if(!S.customObjs.length)createObj(PRESETS.windmill);
     else if(!customObjById(curObjId))curObjId=S.customObjs[0].id;
@@ -410,6 +501,14 @@
     const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
     p.c=$('coPartColor').value;dirtyDesigner=true;renderDesigner();
   };
+  if($('coPartTag'))$('coPartTag').oninput=()=>{
+    const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
+    const t=$('coPartTag').value.trim().slice(0,20);
+    if(t)p.tag=t;else delete p.tag;
+    dirtyDesigner=true;
+    renderBehaviorsUI(obj);
+    rebuildPreview();
+  };
   if($('coPartEm'))$('coPartEm').onchange=()=>{
     const obj=getCurObj(),p=obj&&obj.parts[selPart];if(!p)return;
     p.em=$('coPartEm').checked;dirtyDesigner=true;renderDesigner();
@@ -435,6 +534,51 @@
     pvSpin=!pvSpin;
     $('coSpinBtn').classList.toggle('on',pvSpin);
     $('coSpinBtn').setAttribute('aria-pressed',pvSpin);
+  };
+  if($('coAnimBtn'))$('coAnimBtn').onclick=()=>{
+    pvAnim=!pvAnim;
+    $('coAnimBtn').classList.toggle('on',pvAnim);
+    $('coAnimBtn').setAttribute('aria-pressed',pvAnim);
+    if(!pvAnim)rebuildPreview();
+  };
+  if($('coNearBtn'))$('coNearBtn').onclick=()=>{
+    pvNear=!pvNear;
+    $('coNearBtn').classList.toggle('on',pvNear);
+    $('coNearBtn').setAttribute('aria-pressed',pvNear);
+  };
+  if($('coBehType'))$('coBehType').onchange=()=>{
+    const t=$('coBehType').value;
+    const defs={spin:[80,0],bob:[2.5,.12],sway:[2.5,12],flicker:[9,.18],pulse:[3.5,.15],nightGlow:[1,1],nearOpen:[4,.45],nearGlow:[2,5],dayHide:[1,30],dayShow:[1,30]}[t]||[60,.2];
+    if($('coBehSpeed'))$('coBehSpeed').value=defs[0];
+    if($('coBehVal'))$('coBehVal').value=defs[1];
+  };
+  if($('coBehAdd'))$('coBehAdd').onclick=()=>{
+    const obj=getCurObj();if(!obj)return;
+    obj.behaviors=Array.isArray(obj.behaviors)?obj.behaviors:[];
+    if(obj.behaviors.length>=16)return;
+    const type=$('coBehType')?$('coBehType').value:'spin';
+    const part=$('coBehPart')?$('coBehPart').value:'*';
+    const axis=$('coBehAxis')?$('coBehAxis').value:'z';
+    const speed=Number($('coBehSpeed')?.value)||60;
+    const val=Number($('coBehVal')?.value)||.2;
+    const entry={
+      part,type,axis,speed,
+      amp:(type==='nearGlow')?1:val,
+      radius:(type==='nearOpen'||type==='nearGlow')?clamp(val||5,1,60):5,
+      day:(type==='dayHide'||type==='dayShow')?clamp(Math.round(val||30),1,36500):30
+    };
+    obj.behaviors.push(entry);
+    syncSmartFlag(obj);
+    dirtyDesigner=true;
+    renderDesigner();
+  };
+  if($('coScript'))$('coScript').oninput=()=>{
+    const obj=getCurObj();if(!obj)return;
+    const code=$('coScript').value.slice(0,4000);
+    if(code.trim())obj.script=code;else delete obj.script;
+    syncSmartFlag(obj);
+    dirtyDesigner=true;
+    rebuildPreview();
   };
   if($('coNightBtn'))$('coNightBtn').onclick=()=>{
     pvNight=!pvNight;
@@ -480,7 +624,7 @@
     if(!delArmed){delArmed=true;$('coDelObj').textContent='Silmek için tekrar bas';return}
     const deadId=obj.id;
     S.customObjs=S.customObjs.filter(x=>x.id!==deadId);
-    for(const k in S.o)if(S.o[k]===deadId)delete S.o[k];
+    for(const k in S.o)if(S.o[k]===deadId){delete S.o[k];if(S.or)delete S.or[k]}
     if(tool===deadId)tool='look';
     dirtyDesigner=true;
     if(!S.customObjs.length){

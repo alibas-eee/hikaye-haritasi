@@ -16,26 +16,7 @@
     <button id="modeStory" type="button" class="on" aria-pressed="true">Hikâye</button>
   </div>
   <span id="status" class="mute" role="status">Yükleniyor…</span>
-  <select id="renderMode" aria-label="Görüntü kalitesi" title="Hızlı düzenleme veya yansımalı sinematik mod">
-    <option value="fast">Görüntü: Hızlı</option>
-    <option value="rich">Görüntü: Sinematik</option>
-  </select>
-  <select id="terrainStyle" aria-label="Arazi görünümü" title="Arazi topografya stili">
-    <option value="smooth">Doğal arazi</option>
-    <option value="block">Maket (kare)</option>
-  </select>
-  <select id="atmoSel" aria-label="Atmosfer ve gün saati" title="Işık ve atmosfer modu">
-    <option value="auto">Işık: Otomatik</option>
-    <option value="day">Gün ortası</option>
-    <option value="golden">Altın saat</option>
-    <option value="mist">Sisli / Bulutlu</option>
-    <option value="night">Gece / Ay ışığı</option>
-  </select>
-  <button id="togglePlacesBtn" type="button" class="on" aria-pressed="true" title="Haritada şehir ve yer etiketlerini göster/gizle">Yer adları</button>
-  <button id="impMap" type="button" title="Dışarıdan harita dosyası (.harita.json) seçip yükle">Harita yükle</button>
-  <button id="modePng" type="button" aria-pressed="false" title="PNG veya JPG görselinden 3D harita oluştur">PNG'den harita</button>
-  <button id="impStory" type="button" title="Dışarıdan olay dosyası (.olay.json) seçip yükle">Olay yükle</button>
-  <button id="impBundle" type="button" class="on" title="Harita ve olay verisini birlikte içeren hikâye paketi (.hikaye.json) yükle">Hikaye ekle</button>
+  <button id="loadMenuBtn" type="button" class="on" title="Hikâye paketi, harita, olay veya PNG görseli yükle">Yükle</button>
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
   <button id="settingsBtn" type="button" title="Uygulama ve canlı dünya ayarları">⚙ Ayarlar</button>
   <input id="fileMap" type="file" accept=".json,application/json" hidden>
@@ -206,6 +187,30 @@
     </div>
     <div class="dlgFoot"><button id="mdCopy" type="button">Kopyala</button><button id="mdSave" type="button">İndir (.md)</button><button id="mdShut" type="button">Kapat</button></div>
   </dialog>
+  <dialog id="loadDlg" aria-label="Yükle">
+    <div class="wBox">
+      <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Yükle</strong>
+      <div class="saveGrid">
+        <button id="impBundle" type="button" class="saveCard">
+          <b>📦 Hikâye Yükle (.hikaye.json)</b>
+          <small>Harita ve olayları tek dosyadan birlikte yükle</small>
+        </button>
+        <button id="modePng" type="button" class="saveCard" aria-pressed="false">
+          <b>🖼 PNG'den Harita</b>
+          <small>PNG veya JPG görselinden 3D arazi oluştur</small>
+        </button>
+        <button id="impMap" type="button" class="saveCard">
+          <b>🗺 Harita Yükle (.harita.json)</b>
+          <small>Yalnızca arazi, nesne, özel nesne ve yerler</small>
+        </button>
+        <button id="impStory" type="button" class="saveCard">
+          <b>📜 Olay Yükle (.olay.json)</b>
+          <small>Yalnızca olay, karakter, sır ve mektuplar</small>
+        </button>
+      </div>
+    </div>
+    <div class="dlgFoot"><button id="loadShut" type="button">Kapat</button></div>
+  </dialog>
   <dialog id="saveDlg" aria-label="Kaydet ve Dışa Aktar">
     <div class="wBox">
       <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Kaydet ve Dışa Aktar</strong>
@@ -239,6 +244,49 @@
     <div class="wBox">
       <div style="display:flex;gap:6px;align-items:center">
         <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">⚙ Ayarlar</strong>
+      </div>
+      <div class="wItem">
+        <strong style="font-size:14px;font-family:Alegreya,Georgia,serif">Görünüm ve Atmosfer</strong>
+        <div class="setRow">
+          <span>
+            <b>Görüntü kalitesi</b>
+            <small class="mute">Hızlı düzenleme veya yansımalı, gölgeli sinematik mod</small>
+          </span>
+          <select id="renderMode" aria-label="Görüntü kalitesi">
+            <option value="fast">Hızlı</option>
+            <option value="rich">Sinematik</option>
+          </select>
+        </div>
+        <div class="setRow">
+          <span>
+            <b>Arazi görünümü</b>
+            <small class="mute">Doğal yumuşak topografya veya kare maket görünümü</small>
+          </span>
+          <select id="terrainStyle" aria-label="Arazi görünümü">
+            <option value="smooth">Doğal arazi</option>
+            <option value="block">Maket (kare)</option>
+          </select>
+        </div>
+        <div class="setRow">
+          <span>
+            <b>Işık ve atmosfer</b>
+            <small class="mute">Gün saati ve hava durumu aydınlatması</small>
+          </span>
+          <select id="atmoSel" aria-label="Atmosfer ve gün saati">
+            <option value="auto">Otomatik</option>
+            <option value="day">Gün ortası</option>
+            <option value="golden">Altın saat</option>
+            <option value="mist">Sisli / Bulutlu</option>
+            <option value="night">Gece / Ay ışığı</option>
+          </select>
+        </div>
+        <div class="setRow">
+          <span>
+            <b>Yer adları</b>
+            <small class="mute">Haritada şehir ve bölge etiketlerini göster</small>
+          </span>
+          <button id="togglePlacesBtn" type="button" class="on" aria-pressed="true">Açık</button>
+        </div>
       </div>
       <div class="wItem">
         <strong style="font-size:14px;font-family:Alegreya,Georgia,serif">Canlı Dünya (Botlar)</strong>
@@ -277,6 +325,14 @@
           </div>
         </div>
         <div id="setBotsMeta" class="mute" style="font-size:12px"></div>
+        <label class="setRow" style="border-top:1px solid var(--line);margin-top:4px;padding-top:8px">
+          <span>
+            <b>⚡ Akıllı nesne animasyonları</b>
+            <small class="mute">Dönen yel değirmeni, alev titreşimi, yaklaşmaya duyarlı kapı/fener vb.</small>
+          </span>
+          <input id="setSmartOn" type="checkbox" checked>
+        </label>
+        <div id="setSmartMeta" class="mute" style="font-size:12px"></div>
       </div>
     </div>
     <div class="dlgFoot"><button id="settingsShut" type="button">Kapat</button></div>
@@ -305,10 +361,11 @@
         <div class="coStage">
           <div id="coCanvasBox" title="Döndürmek için sürükle, yakınlaştırmak için kaydır"></div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
-            <button id="coSpinBtn" type="button" class="on" aria-pressed="true" style="font-size:13px;padding:3px 8px">↻ Döndür</button>
-            <button id="coNightBtn" type="button" aria-pressed="false" style="font-size:13px;padding:3px 8px">☾ Gece ışığı</button>
-            <button id="coCamResetBtn" type="button" style="font-size:13px;padding:3px 8px">Kamera</button>
-            <span class="mute" style="font-size:12px;margin-left:auto">1×1 kare ölçeği</span>
+            <button id="coSpinBtn" type="button" class="on" aria-pressed="true" style="font-size:12px;padding:3px 7px">↻ Döndür</button>
+            <button id="coAnimBtn" type="button" class="on" aria-pressed="true" style="font-size:12px;padding:3px 7px" title="Akıllı davranışları canlı oynat">⚡ Canlı</button>
+            <button id="coNearBtn" type="button" aria-pressed="false" style="font-size:12px;padding:3px 7px" title="Karakter yakınlığını test et">🚶 Yakın</button>
+            <button id="coNightBtn" type="button" aria-pressed="false" style="font-size:12px;padding:3px 7px">☾ Gece</button>
+            <button id="coCamResetBtn" type="button" style="font-size:12px;padding:3px 7px">Kamera</button>
           </div>
           <div class="wItem" style="gap:6px">
             <input id="coName" placeholder="Nesne adı (ör. Yel Değirmeni)" aria-label="Nesne adı">
@@ -342,13 +399,49 @@
                 <option value="gem">Kristal</option>
               </select>
               <input id="coPartColor" type="color" value="#dfd7c6" aria-label="Parça rengi" style="width:36px;height:30px;padding:2px">
+              <input id="coPartTag" placeholder="Etiket (ör. kanat)" aria-label="Parça etiketi" title="Akıllı davranışlarda hedeflemek için parça adı" style="width:112px;padding:3px 6px;font-size:12px">
               <label class="chip" style="cursor:pointer"><input id="coPartEm" type="checkbox"> Gece parlasın</label>
-              <button id="coSnapGround" type="button" style="font-size:12px;padding:3px 7px;margin-left:auto" title="Parçanın tabanını Y=0 zeminine hizala">Zemine oturt</button>
+              <button id="coSnapGround" type="button" style="font-size:12px;padding:3px 7px;margin-left:auto" title="Parçanın tabanını Z=0 zeminine hizala">Zemine oturt</button>
               <button id="coDupPart" type="button" style="font-size:12px;padding:3px 7px">Kopyala</button>
               <button id="coDelPart" type="button" style="font-size:12px;padding:3px 7px">Sil</button>
             </div>
             <div id="coPalette" class="coSwatches"></div>
             <div id="coSliders" class="coSliders"></div>
+          </div>
+          <div class="wItem" style="gap:6px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+              <strong style="font-size:13px">⚡ Akıllı Davranışlar (<span id="coBehCount">0</span>)</strong>
+              <span class="mute" style="font-size:11px">Haritada ve önizlemede canlı çalışır</span>
+            </div>
+            <div id="coBehList" class="coParts"></div>
+            <div class="coBehAdd">
+              <select id="coBehPart" aria-label="Hedef parça"></select>
+              <select id="coBehType" aria-label="Davranış türü">
+                <option value="spin">↻ Döndür (spin)</option>
+                <option value="bob">↕ Süzül (bob)</option>
+                <option value="sway">⇄ Sallan (sway)</option>
+                <option value="flicker">🔥 Alev / Titret (flicker)</option>
+                <option value="pulse">✦ Nabız / Parla (pulse)</option>
+                <option value="nightGlow">☾ Gece yan (nightGlow)</option>
+                <option value="nearOpen">🚪 Yaklaşınca açıl (nearOpen)</option>
+                <option value="nearGlow">✨ Yaklaşınca parla (nearGlow)</option>
+                <option value="dayHide">⏳ Günden sonra gizle</option>
+                <option value="dayShow">📅 Günden sonra göster</option>
+              </select>
+              <select id="coBehAxis" aria-label="Eksen" title="Hareket/dönüş ekseni">
+                <option value="z">Z</option>
+                <option value="y">Y</option>
+                <option value="x">X</option>
+              </select>
+              <input id="coBehSpeed" type="number" step="5" value="90" aria-label="Hız" title="Hız (derece/sn veya tempo)" style="width:62px">
+              <input id="coBehVal" type="number" step="0.05" value="0.2" aria-label="Genlik / Mesafe / Gün" title="Genlik, tetikleme yarıçapı (kare) veya gün" style="width:62px">
+              <button id="coBehAdd" type="button">+ Ekle</button>
+            </div>
+            <details id="coScriptWrap" class="coScriptBox">
+              <summary>Gelişmiş JS Kodu (isteğe bağlı)</summary>
+              <textarea id="coScript" rows="3" placeholder="// Örnek: ctx.part('kanat').rz += 90 * dt;&#10;// if (ctx.nearChar(5)) ctx.part('kapi').z += 0.5;" aria-label="Özel JS davranışı"></textarea>
+              <div id="coScriptErr" class="warn" hidden></div>
+            </details>
           </div>
         </div>
       </div>
@@ -357,6 +450,42 @@
       <button id="coDelObj" type="button" style="margin-right:auto">Nesneyi sil</button>
       <button id="coUseBtn" type="button" class="on">✦ Haritada kullan</button>
       <button id="coShut" type="button">Kapat</button>
+    </div>
+  </dialog>
+
+  <dialog id="objLibDlg" aria-label="Nesne Kütüphanesi">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">📚 Nesne Kütüphanesi</strong>
+        <select id="libCatFilter" aria-label="Kategori filtresi">
+          <option value="">Tüm kategoriler</option>
+        </select>
+        <input id="libSearch" placeholder="Nesne ara…" aria-label="Kütüphanede ara" style="width:160px">
+      </div>
+      <div id="libGrid" class="libGrid"></div>
+    </div>
+    <div class="dlgFoot">
+      <span id="libCount" class="mute" style="margin-right:auto;font-size:13px;align-self:center"></span>
+      <button id="libOpenDesigner" type="button">✦ Nesne tasarla</button>
+      <button id="libShut" type="button">Kapat</button>
+    </div>
+  </dialog>
+
+  <dialog id="smartLibDlg" aria-label="Akıllı Nesne Kütüphanesi">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">⚡ Akıllı Nesne Kütüphanesi</strong>
+        <select id="smartCatFilter" aria-label="Kategori filtresi">
+          <option value="">Tüm kategoriler</option>
+        </select>
+        <input id="smartSearch" placeholder="Akıllı nesne ara…" aria-label="Akıllı kütüphanede ara" style="width:160px">
+      </div>
+      <div id="smartGrid" class="libGrid"></div>
+    </div>
+    <div class="dlgFoot">
+      <span id="smartCount" class="mute" style="margin-right:auto;font-size:13px;align-self:center"></span>
+      <button id="smartOpenDesigner" type="button">⚡ Akıllı nesne tasarla</button>
+      <button id="smartShut" type="button">Kapat</button>
     </div>
   </dialog>
 
@@ -476,5 +605,7 @@
 <script src="js/15-gorunum-modu-baslatma.js"></script>
 <script src="js/16-botlar.js"></script>
 <script src="js/17-nesne-tasarimci.js"></script>
+<script src="js/18-nesne-kutuphanesi.js"></script>
+<script src="js/19-akilli-nesneler.js"></script>
 </body>
 </html>

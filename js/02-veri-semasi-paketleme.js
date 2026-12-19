@@ -55,6 +55,11 @@ function unpackMap(d,fallbackName=''){
   if(d.o&&typeof d.o==='object')for(const i in d.o){
     const idx=+i;if(idx>=0&&idx<size*size&&d.o[i])o[idx]=d.o[i];
   }
+  const or={};
+  if(d.or&&typeof d.or==='object')for(const i in d.or){
+    const idx=+i,v=Math.round(+d.or[i])&3;
+    if(idx>=0&&idx<size*size&&o[idx]!=null)or[idx]=v;
+  }
   const places=Array.isArray(d.places)?d.places.map(p=>{
     const col=validHex(p.color)||'#2f6fd0';
     const pk=normPlaceK(p.k);
@@ -63,7 +68,7 @@ function unpackMap(d,fallbackName=''){
     return out;
   }):[];
   const customObjs=normCustomObjs(d.customObjs);
-  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,k,places,customObjs};
+  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,k,places,customObjs};
   ensureIds(out);
   return out;
 }
@@ -75,7 +80,7 @@ function packMap(s){
     n++;
   }
   const size=Math.sqrt(s.h.length);
-  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
+  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
 }
 function unpackStory(d,curN,fallbackName=''){
   if(!d||typeof d!=='object'||!Array.isArray(d.events))return null;

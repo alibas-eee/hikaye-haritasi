@@ -3,17 +3,19 @@ const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
 const TERR=[['Su','#3f8fb0'],['Kum','#d9c48a'],['Çimen','#7ba45a'],['Orman','#477a4c'],['Kaya','#8b8f91'],['Kar','#eef3f4'],['Toprak','#a07a52'],['Yol','#c7b899'],['Demiryolu','#595d62']];
 const OBJ={tree:'Ağaç',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
 const G_KINDS=new Set(['box','cyl','cone','pyr','dome','ball','rock','gem']);
+const SMART_TYPES=new Set(['spin','bob','sway','flicker','pulse','nightGlow','nearOpen','nearGlow','dayHide','dayShow']);
 function customObjById(id){return (S?.customObjs||[]).find(o=>o.id===id)||null}
 function isObjTool(id){return !!(OBJ[id]||customObjById(id))}
 function normCustomObj(o,idx=0){
   if(!o||typeof o!=='object')return null;
   const rawId=String(o.id||'').trim().replace(/[^a-zA-Z0-9_-]/g,'');
-  const id=rawId&&!OBJ[rawId]&&rawId!=='erase'?rawId:('co_'+Date.now().toString(36)+idx);
+  const id=rawId&&!OBJ[rawId]&&rawId!=='erase'&&rawId!=='rot'?rawId:('co_'+Date.now().toString(36)+idx);
   const parts=(Array.isArray(o.parts)?o.parts:[]).map(p=>{
     if(!p||typeof p!=='object')return null;
     const g=G_KINDS.has(p.g)?p.g:'box';
     const c=validHex(p.c)||'#d8cfc0';
-    return {
+    const tag=String(p.tag||'').trim().slice(0,20);
+    const out={
       g,c,
       x:clamp(Number(p.x)||0,-2,2),
       y:clamp(Number(p.y)||0,-1,6),
@@ -26,8 +28,25 @@ function normCustomObj(o,idx=0){
       rz:clamp(Number(p.rz)||0,-180,180),
       em:!!p.em
     };
+    if(tag)out.tag=tag;
+    return out;
   }).filter(Boolean).slice(0,48);
-  return {
+  const behaviors=(Array.isArray(o.behaviors)?o.behaviors:[]).map(b=>{
+    if(!b||typeof b!=='object'||!SMART_TYPES.has(b.type))return null;
+    const axis=['x','y','z'].includes(b.axis)?b.axis:'z';
+    return {
+      part:String(b.part||'*').trim().slice(0,20)||'*',
+      type:b.type,
+      axis,
+      speed:clamp(Number(b.speed)||60,-720,720),
+      amp:clamp(Number(b.amp)||.18,0,180),
+      radius:clamp(Number(b.radius)||5,1,60),
+      day:clamp(Math.round(Number(b.day)||30),1,36500)
+    };
+  }).filter(Boolean).slice(0,16);
+  const script=typeof o.script==='string'?o.script.slice(0,4000):'';
+  const smart=!!(o.smart||behaviors.length||script.trim());
+  const res={
     id,
     name:String(o.name||'Özel nesne').trim().slice(0,32)||'Özel nesne',
     flat:o.flat!==false,
@@ -36,6 +55,10 @@ function normCustomObj(o,idx=0){
     randRot:!!o.randRot,
     parts:parts.length?parts:[{g:'box',c:'#dfd7c6',x:0,y:.25,z:0,sx:.6,sy:.5,sz:.6,rx:0,ry:0,rz:0,em:false}]
   };
+  if(smart)res.smart=true;
+  if(behaviors.length)res.behaviors=behaviors;
+  if(script.trim())res.script=script;
+  return res;
 }
 function normCustomObjs(arr){
   if(!Array.isArray(arr))return [];
@@ -94,7 +117,7 @@ const VIA_MAX={foot:25,cart:36,horse:60,ship:110,plane:320,fly:320};
 const normVia=v=>v==='fly'?'plane':(VIA[v]?v:'foot');
 const NAV_TOOLS=[['look','Kuşbakışı'],['walk','Gez']];
 const MAP_PAINT_TOOLS=[['up','Yükselt'],['down','Alçalt'],...TERR.map((t,i)=>['t'+i,t[0],t[1]])];
-const MAP_OBJ_TOOLS=[...Object.entries(OBJ),['erase','Nesne sil']];
+const MAP_OBJ_TOOLS=[...Object.entries(OBJ),['rot','↻ Döndür'],['erase','Nesne sil']];
 const MAP_TOOLS=[...MAP_PAINT_TOOLS,...MAP_OBJ_TOOLS];
 const STORY_TOOLS=[['char','Karakter'],['item','Emanet'],['place','Yerler']];
 const MAP_PAINT_IDS=new Set(MAP_PAINT_TOOLS.map(x=>x[0]));
@@ -102,12 +125,12 @@ const MAP_OBJ_IDS=new Set(MAP_OBJ_TOOLS.map(x=>x[0]));
 const MAP_TOOL_IDS=new Set(MAP_TOOLS.map(x=>x[0]));
 const STORY_TOOL_IDS=new Set(STORY_TOOLS.map(x=>x[0]));
 function fresh(){
-  const M=64,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},k={};
+  const M=64,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},or={},k={};
   t.fill(2);
   h.fill(1);
   return {
     v:3,at:0,mapAt:0,storyAt:0,mapName:'Düz Zemin',storyName:'Yeni Hikâye',
-    h,t,o,k,places:[],customObjs:[],
+    h,t,o,or,k,places:[],customObjs:[],
     events:[],
     characters:[],items:[],secrets:[],lore:[],day:1,maxDay:360
   };

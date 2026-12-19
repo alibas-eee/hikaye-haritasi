@@ -142,7 +142,7 @@ function build(){
   draw();
 }
 let yaw=.6,pitch=.85,dist=62;const target=new THREE.Vector3(0,0,0);
-const av=new THREE.Group();av.visible=false;scene.add(av);
+const av=new THREE.Group();av.visible=false;av.scale.setScalar(.58);scene.add(av);
 mesh('box','#2b3550',-.1,.14,0,.13,.28,.15,av);mesh('box','#2b3550',.1,.14,0,.13,.28,.15,av);
 mesh('box','#c23b57',0,.47,0,.4,.4,.25,av);mesh('ball','#e8bd96',0,.85,0,.65,.65,.65,av);
 mesh('box','#4a2f22',0,.99,.03,.3,.1,.3,av);mesh('box','#e8bd96',0,.83,-.18,.06,.06,.08,av);

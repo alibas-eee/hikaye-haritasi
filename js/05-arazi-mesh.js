@@ -62,6 +62,7 @@ function disposeGroup(grp){
 }
 let chunkBuildRaf=0;
 function drop(k){
+  if(typeof unregisterChunkSmartObjs==='function')unregisterChunkSmartObjs(k);
   const g=chunks.get(k);if(!g)return;
   world.remove(g);
   g.userData.geo.dispose();
@@ -71,6 +72,7 @@ function drop(k){
 function wipe(){
   if(chunkBuildRaf){cancelAnimationFrame(chunkBuildRaf);chunkBuildRaf=0}
   [...chunks.keys()].forEach(drop);
+  if(typeof clearAllSmartObjs==='function')clearAllSmartObjs();
   dirty.clear();
   N=Math.sqrt(S.h.length);
 }
@@ -254,67 +256,83 @@ function chunk(cx,cz,s){
       const i=cz2*N+cx2,o=S.o[i];if(!o)continue;
       const [x,z]=pos(i),y=surfY(x,z);
       const r1=hash2(cx2,cz2),r2=hash2(cx2+71,cz2+133),r3=hash2(cx2+19,cz2+251);
+      const explicitRot=S.or&&S.or[i]!=null?((S.or[i]&3)*Math.PI/2):null;
       if(o==='tree'){
-        const sc=.82+r1*.55,rot=r2*Math.PI*2;
+        const sc=.82+r1*.55,rot=explicitRot??r2*Math.PI*2;
         if(S.t[i]===3||S.h[i]>=6)pineTrees.push({x,y,z,sc,rot,r3});
         else leafTrees.push({x,y,z,sc,rot,r3});
         continue;
       }
       if(o==='rock'){
-        boulders.push({x,y,z,sc:.8+r1*.5,rot:r2*Math.PI*2,r3});
+        boulders.push({x,y,z,sc:.8+r1*.5,rot:explicitRot??r2*Math.PI*2,r3});
         continue;
       }
-      const put=(k,c,px,py,pz,sx,sy,sz,opts)=>mesh(k,c,px,py,pz,sx,sy,sz,g,opts);
+      const makeObjGrp=rot=>{const og=new THREE.Group();og.position.set(x,y,z);og.rotation.y=rot;g.add(og);return og};
       if(o==='house'){
-        const rot=(Math.floor(r1*4)*Math.PI)/2;
-        const hg=new THREE.Group();hg.position.set(x,y,z);hg.rotation.y=rot;g.add(hg);
+        const hg=makeObjGrp(explicitRot??(Math.floor(r1*4)*Math.PI)/2);
         mesh('box','#7d7a74',0,.05,0,.74,.1,.74,hg);
         mesh('box','#ece2cc',0,.28,0,.66,.38,.64,hg);
         mesh('pyr','#a64338',0,.63,0,.98,.38,.96,hg).rotation.y=Math.PI/4;
         mesh('box','#877f77',.18,.68,-.14,.13,.34,.13,hg);
         mesh('box','#ffbe55',0,.3,.325,.14,.14,.02,hg,{em:'#ff9d2e',ei:0,cast:false});
       }else if(o==='tower'){
-        mesh('cyl','#8a8780',x,y+.08,z,.68,.16,.68,g);
-        mesh('cyl','#b8b3a8',x,y+.82,z,.52,1.4,.52,g);
-        mesh('cyl','#9c978d',x,y+1.56,z,.6,.14,.6,g);
-        mesh('cone','#394b74',x,y+1.94,z,.74,.64,.74,g);
-        mesh('box','#ffbe55',x,y+1.25,z+.26,.09,.2,.03,g,{em:'#ff9d2e',ei:0,cast:false});
+        const og=makeObjGrp(explicitRot??0);
+        mesh('cyl','#8a8780',0,.08,0,.68,.16,.68,og);
+        mesh('cyl','#b8b3a8',0,.82,0,.52,1.4,.52,og);
+        mesh('cyl','#9c978d',0,1.56,0,.6,.14,.6,og);
+        mesh('cone','#394b74',0,1.94,0,.74,.64,.74,og);
+        mesh('box','#ffbe55',0,1.25,.26,.09,.2,.03,og,{em:'#ff9d2e',ei:0,cast:false});
       }else if(o==='port'){
-        put('box','#6e4d2e',x-.28,y+.06,z-.28,.1,.32,.1);
-        put('box','#6e4d2e',x+.28,y+.06,z-.28,.1,.32,.1);
-        put('box','#6e4d2e',x-.28,y+.06,z+.28,.1,.32,.1);
-        put('box','#6e4d2e',x+.28,y+.06,z+.28,.1,.32,.1);
-        put('box','#94683d',x,y+.16,z,.96,.1,.96);
-        put('box','#dfd7c6',x+.12,y+.38,z+.16,.46,.34,.38);
-        put('pyr','#3b5973',x+.12,y+.66,z+.16,.68,.26,.58).rotation.y=Math.PI/4;
-        put('box','#6b4728',x-.26,y+.18,z-.2,.22,.1,.48);
-        put('cyl','#f4efe4',x-.26,y+.36,z-.2,.03,.32,.03);
+        const og=makeObjGrp(explicitRot??0);
+        const put=(k,c,px,py,pz,sx,sy,sz,opts)=>mesh(k,c,px,py,pz,sx,sy,sz,og,opts);
+        put('box','#6e4d2e',-.28,.06,-.28,.1,.32,.1);
+        put('box','#6e4d2e',.28,.06,-.28,.1,.32,.1);
+        put('box','#6e4d2e',-.28,.06,.28,.1,.32,.1);
+        put('box','#6e4d2e',.28,.06,.28,.1,.32,.1);
+        put('box','#94683d',0,.16,0,.96,.1,.96);
+        put('box','#dfd7c6',.12,.38,.16,.46,.34,.38);
+        put('pyr','#3b5973',.12,.66,.16,.68,.26,.58).rotation.y=Math.PI/4;
+        put('box','#6b4728',-.26,.18,-.2,.22,.1,.48);
+        put('cyl','#f4efe4',-.26,.36,-.2,.03,.32,.03);
       }else if(o==='camp'){
-        const p1=put('pyr','#f0e8d5',x,y+.38,z,.88,.72,.88);p1.rotation.y=Math.PI/4;
-        put('cyl','#4a3525',x,y+.78,z,.04,.46,.04);
-        put('box','#a8324a',x+.14,y+.92,z,.26,.14,.03);
-        const p2=put('pyr','#e0d5be',x-.32,y+.22,z+.24,.46,.42,.46);p2.rotation.y=Math.PI/4+.3;
-        put('box','#ff922b',x+.28,y+.08,z+.26,.12,.09,.12,{em:'#ff7b1c',ei:.4,cast:false});
+        const og=makeObjGrp(explicitRot??0);
+        const put=(k,c,px,py,pz,sx,sy,sz,opts)=>mesh(k,c,px,py,pz,sx,sy,sz,og,opts);
+        const p1=put('pyr','#f0e8d5',0,.38,0,.88,.72,.88);p1.rotation.y=Math.PI/4;
+        put('cyl','#4a3525',0,.78,0,.04,.46,.04);
+        put('box','#a8324a',.14,.92,0,.26,.14,.03);
+        const p2=put('pyr','#e0d5be',-.32,.22,.24,.46,.42,.46);p2.rotation.y=Math.PI/4+.3;
+        put('box','#ff922b',.28,.08,.26,.12,.09,.12,{em:'#ff7b1c',ei:.4,cast:false});
       }else if(o==='bridge'){
-        put('box','#a3a7aa',x,y+.22,z,.98,.11,.88);
-        put('box','#777b7e',x,y+.32,z-.39,.98,.13,.09);
-        put('box','#777b7e',x,y+.32,z+.39,.98,.13,.09);
-        put('cyl','#63676a',x-.3,y+.08,z-.26,.16,.24,.16);
-        put('cyl','#63676a',x-.3,y+.08,z+.26,.16,.24,.16);
-        put('cyl','#63676a',x+.3,y+.08,z-.26,.16,.24,.16);
-        put('cyl','#63676a',x+.3,y+.08,z+.26,.16,.24,.16);
+        const og=makeObjGrp(explicitRot??0);
+        const put=(k,c,px,py,pz,sx,sy,sz,opts)=>mesh(k,c,px,py,pz,sx,sy,sz,og,opts);
+        put('box','#a3a7aa',0,.22,0,.98,.11,.88);
+        put('box','#777b7e',0,.32,-.39,.98,.13,.09);
+        put('box','#777b7e',0,.32,.39,.98,.13,.09);
+        put('cyl','#63676a',-.3,.08,-.26,.16,.24,.16);
+        put('cyl','#63676a',-.3,.08,.26,.16,.24,.16);
+        put('cyl','#63676a',.3,.08,-.26,.16,.24,.16);
+        put('cyl','#63676a',.3,.08,.26,.16,.24,.16);
       }else{
         const co=customObjById(o);
         if(co&&co.parts.length){
-          const cg=new THREE.Group();
-          cg.position.set(x,y,z);
-          if(co.randRot)cg.rotation.y=(Math.floor(r1*4)*Math.PI)/2;
-          g.add(cg);
+          const rot=explicitRot??(co.randRot?(Math.floor(r1*4)*Math.PI)/2:0);
+          const cg=makeObjGrp(rot);
+          const smart=typeof isSmartObj==='function'&&isSmartObj(co);
+          const needOwnGlow=smart&&(co.behaviors||[]).some(b=>b.type==='nearGlow'||b.type==='nightGlow');
+          const pEntries=smart?[]:null;
           co.parts.forEach(p=>{
             const opts=p.em?{em:p.c,ei:.45,cast:false}:{};
             const m=mesh(p.g,p.c,p.x,p.y,p.z,p.sx,p.sy,p.sz,cg,opts);
-            if(p.rx||p.ry||p.rz)m.rotation.set((p.rx||0)*Math.PI/180,(p.ry||0)*Math.PI/180,(p.rz||0)*Math.PI/180);
+            let ownMat=false;
+            if(needOwnGlow&&p.em&&m.material&&typeof m.material.clone==='function'){
+              m.material=m.material.clone();
+              ownMat=true;
+            }
+            const rx=(p.rx||0)*Math.PI/180,ry=(p.ry||0)*Math.PI/180,rz=(p.rz||0)*Math.PI/180;
+            if(rx||ry||rz)m.rotation.set(rx,ry,rz);
+            if(pEntries)pEntries.push({mesh:m,tag:p.tag||'',ownMat,bx:p.x,by:p.y,bz:p.z,bsx:p.sx,bsy:p.sy,bsz:p.sz,brx:rx,bry:ry,brz:rz});
           });
+          if(pEntries&&typeof registerSmartObj==='function')registerSmartObj(cz*100+cx,co,x,y,z,pEntries);
         }
       }
     }

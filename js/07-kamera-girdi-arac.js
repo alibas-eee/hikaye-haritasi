@@ -41,7 +41,7 @@ function draw(){
   routePreview.visible=showStoryLayers;
   placesGroup.visible=true;
   applyAtmosphere(false);
-  if(walk)target.set(av.position.x,av.position.y+.8,av.position.z);
+  if(walk)target.set(av.position.x,av.position.y+.52,av.position.z);
   cam.position.set(target.x+dist*Math.cos(pitch)*Math.sin(yaw),target.y+dist*Math.sin(pitch),target.z+dist*Math.cos(pitch)*Math.cos(yaw));
   const under=cellAt(cam.position.x,cam.position.z);
   if(walk&&under!=null)cam.position.y=Math.max(cam.position.y,surfY(cam.position.x,cam.position.z)+(S.o[under]&&S.o[under]!=='tree'&&S.o[under]!=='bridge'?2.4:.6));
@@ -62,8 +62,8 @@ function draw(){
   }
   refresh();
   const ps=walk?1:Math.max(1,dist/40);
-  const cs=walk?1:(dist<=22?1:clamp(Math.pow(dist/22,.48),1,8.5));
-  const lblBoost=walk?1:(dist<=22?1:clamp(Math.pow(dist/22,.42),1,5.2));
+  const cs=walk?.58:(dist<=22?.56:clamp(Math.pow(dist/22,.42)*.56,.56,3.1));
+  const lblBoost=walk?1.45:(dist<=22?1.55:clamp(Math.pow(dist/22,.44)*1.55,1.55,6.8));
   pins.children.forEach(g=>g.scale.setScalar(ps));
   cast.children.forEach(g=>{
     g.scale.setScalar(cs);
@@ -129,20 +129,30 @@ function pick(e){
 function snapshot(){hist.push(new Map());if(hist.length>40)hist.shift()}
 function apply(i){
   if(i==null||stroke.has(i))return;stroke.add(i);
-  const r=isObjTool(tool)?0:+$('brush').value,cx=i%N,cz=Math.floor(i/N),before=hist[hist.length-1];
+  const singleCell=isObjTool(tool)||tool==='rot';
+  const r=singleCell?0:+$('brush').value,cx=i%N,cz=Math.floor(i/N),before=hist[hist.length-1];
   for(let z=Math.max(0,cz-r);z<=Math.min(N-1,cz+r);z++)for(let x=Math.max(0,cx-r);x<=Math.min(N-1,cx+r);x++){
     if((x-cx)**2+(z-cz)**2>r*r+r)continue;
     const j=z*N+x;
     const seen=before.has(j);
-    if(!seen)before.set(j,[S.h[j],S.t[j],S.o[j],S.k[j]&&S.k[j].map(a=>[...a])]);
+    if(!seen)before.set(j,[S.h[j],S.t[j],S.o[j],S.k[j]&&S.k[j].map(a=>[...a]),S.or&&S.or[j]]);
     if(seen&&(tool==='up'||tool==='down'))continue;
-    const old=S.t[j]*HS+S.h[j],oldObj=S.o[j]||0;
+    const old=S.t[j]*HS+S.h[j],oldObj=S.o[j]||0,oldRot=S.or&&S.or[j]!=null?S.or[j]:null;
     if(tool==='up')S.h[j]=Math.min(HMAX,S.h[j]+1);
     else if(tool==='down')S.h[j]=Math.max(0,S.h[j]-1);
-    else if(tool==='erase')delete S.o[j];
-    else if(isObjTool(tool))S.o[j]=tool;
+    else if(tool==='rot'){
+      if(S.o[j]){S.or=S.or||{};S.or[j]=((S.or[j]!=null?S.or[j]:0)+1)&3}
+    }
+    else if(tool==='erase'){delete S.o[j];if(S.or)delete S.or[j]}
+    else if(isObjTool(tool)){
+      S.or=S.or||{};
+      if(S.o[j]===tool){S.or[j]=((S.or[j]!=null?S.or[j]:0)+1)&3}
+      else{S.o[j]=tool;delete S.or[j]}
+    }
     else S.t[j]=+tool.slice(1);
+    const newRot=S.or&&S.or[j]!=null?S.or[j]:null;
     if(old!==S.t[j]*HS+S.h[j]||oldObj!==(S.o[j]||0)){record(j,old,oldObj);mark(j)}
+    else if(oldRot!==newRot)mark(j);
   }
   build();
 }
@@ -327,8 +337,22 @@ function rebuildMapObjTools(sync=true){
   MAP_OBJ_TOOLS.forEach(t=>makeToolBtn(t,host));
   (S.customObjs||[]).forEach(co=>{
     const col=co.parts?.[0]?.c||'#a8324a';
-    makeToolBtn([co.id,co.name,col],host);
+    makeToolBtn([co.id,(co.smart?'⚡ ':'')+co.name,col],host);
   });
+  const libBtn=document.createElement('button');
+  libBtn.id='openObjLibBtn';
+  libBtn.type='button';
+  libBtn.textContent='📚 Nesne kütüphanesi';
+  libBtn.title='Hazır 3D nesne kütüphanesini aç ve haritada kullan';
+  libBtn.onclick=()=>{if(typeof openObjLibrary==='function')openObjLibrary()};
+  host.appendChild(libBtn);
+  const smartBtn=document.createElement('button');
+  smartBtn.id='openSmartLibBtn';
+  smartBtn.type='button';
+  smartBtn.textContent='⚡ Akıllı kütüphane';
+  smartBtn.title='Hareketli ve etkileşimli akıllı 3D nesne kütüphanesini aç';
+  smartBtn.onclick=()=>{if(typeof openSmartLibrary==='function')openSmartLibrary()};
+  host.appendChild(smartBtn);
   const btn=document.createElement('button');
   btn.id='openObjDesignerBtn';
   btn.type='button';
@@ -394,9 +418,9 @@ function setMode(next){
   draw();
 }
 $('modeMap').onclick=()=>setMode('map');
-if($('modePng'))$('modePng').onclick=()=>setMode(mode==='png'?'map':'png');
+if($('modePng'))$('modePng').onclick=()=>{if($('loadDlg')?.open)$('loadDlg').close();setMode('png')};
 if($('pngCloseBtn'))$('pngCloseBtn').onclick=()=>setMode('map');
 $('modeStory').onclick=()=>setMode('story');
 $('mapDayBtn').onclick=()=>setMode('story');
-$('undo').onclick=()=>{if(!ready||!hist.length)return;for(const [j,[h,t,o,k]] of hist.pop()){if(k)S.k[j]=k;else delete S.k[j];const e=k&&at(j,S.day);put(j,e?e[1]:t*HS+h,e?e[2]:o||0)}timeUI();build();save('map')};
+$('undo').onclick=()=>{if(!ready||!hist.length)return;for(const [j,[h,t,o,k,rot]] of hist.pop()){if(k)S.k[j]=k;else delete S.k[j];S.or=S.or||{};if(rot!=null)S.or[j]=rot;else delete S.or[j];const e=k&&at(j,S.day);put(j,e?e[1]:t*HS+h,e?e[2]:o||0);mark(j)}timeUI();build();save('map')};
 

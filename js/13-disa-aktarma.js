@@ -161,9 +161,15 @@ if($('saveLocalBtn'))$('saveLocalBtn').onclick=()=>{
 if($('saveMapBtn'))$('saveMapBtn').onclick=()=>{$('expMap').click();$('saveDlg').close()};
 if($('saveStoryBtn'))$('saveStoryBtn').onclick=()=>{$('expStory').click();$('saveDlg').close()};
 if($('saveMdBtn'))$('saveMdBtn').onclick=()=>{$('saveDlg').close();$('mdExp').click()};
-$('impMap').onclick=()=>{if(ready)$('fileMap').click()};
-$('impStory').onclick=()=>{if(ready)$('fileStory').click()};
-if($('impBundle'))$('impBundle').onclick=()=>{if(ready)$('fileBundle').click()};
+function openLoadMenu(){
+  if(!ready)return;
+  if($('loadDlg')&&!$('loadDlg').open)$('loadDlg').showModal();
+}
+if($('loadMenuBtn'))$('loadMenuBtn').onclick=openLoadMenu;
+if($('loadShut'))$('loadShut').onclick=()=>$('loadDlg').close();
+$('impMap').onclick=()=>{if(!ready)return;if($('loadDlg')?.open)$('loadDlg').close();$('fileMap').click()};
+$('impStory').onclick=()=>{if(!ready)return;if($('loadDlg')?.open)$('loadDlg').close();$('fileStory').click()};
+if($('impBundle'))$('impBundle').onclick=()=>{if(!ready)return;if($('loadDlg')?.open)$('loadDlg').close();$('fileBundle').click()};
 $('fileMap').onchange=async()=>{await handleFiles($('fileMap').files,'map');$('fileMap').value=''};
 $('fileStory').onchange=async()=>{await handleFiles($('fileStory').files,'story');$('fileStory').value=''};
 if($('fileBundle'))$('fileBundle').onchange=async()=>{await handleFiles($('fileBundle').files,'bundle');$('fileBundle').value=''};
@@ -183,23 +189,24 @@ if($('plainReset'))$('plainReset').onclick=()=>{
   plainArmed=false;$('plainReset').textContent='Düz zemin';
   stop();
   const f=fresh();
-  applyMapData({kind:'harita',v:3,at:Date.now(),name:'Düz Zemin',size:64,h:f.h,t:f.t,o:{},k:{},places:[]},{clearCells:false,silent:true});
+  applyMapData({kind:'harita',v:3,at:Date.now(),name:'Düz Zemin',size:64,h:f.h,t:f.t,o:{},or:{},k:{},places:[]},{clearCells:false,silent:true});
   $('status').textContent='Harita temiz düz zemine sıfırlandı (64×64)';
 };
 $('grow').onclick=()=>{
   if(!ready)return;
   const M=[64,128,256,512,1028].find(v=>v>N);
   if(!M){$('status').textContent='Harita en büyük boyutta (1028×1028)';return}
-  const p=(M-N)/2,move=i=>(Math.floor(i/N)+p)*M+i%N+p,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={};
+  const p=(M-N)/2,move=i=>(Math.floor(i/N)+p)*M+i%N+p,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},or={};
   S.h.forEach((v,i)=>{h[move(i)]=v;t[move(i)]=S.t[i]});
   for(const i in S.o)o[move(+i)]=S.o[i];
+  for(const i in (S.or||{}))or[move(+i)]=S.or[i];
   S.events.forEach(e=>{if(e.cell!=null)e.cell=move(e.cell)});
   const f=M/N;
   const k={};for(const i in S.k)k[move(+i)]=S.k[i];
   S.characters.forEach(c=>c.k.forEach(x=>{x[1]=move(x[1])}));
   S.items.forEach(it=>it.k.forEach(x=>{if(typeof x[1]==='string'&&x[1].startsWith('g:'))x[1]='g:'+move(+x[1].slice(2))}));
   S.places.forEach(pl=>{if(pl.cell!=null)pl.cell=move(pl.cell);});
-  Object.assign(S,{h,t,o,k});hist=[];wipe();
+  Object.assign(S,{h,t,o,or,k});hist=[];wipe();
   if(!walk)zoom(f);
   build();
   save('both');

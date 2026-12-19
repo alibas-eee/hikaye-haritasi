@@ -114,3 +114,17 @@ body.playing #news:not(.big) div{display:none}
 .coFieldHeader{display:flex;justify-content:space-between;align-items:center;gap:4px}
 .coFieldHeader input[type="number"]{width:58px;padding:1px 4px;font-size:12px;text-align:right}
 .coField input[type="range"]{width:100%;margin:0;padding:0;accent-color:var(--acc)}
+#objLibDlg,#smartLibDlg{width:min(820px,96vw);max-height:90vh}
+.libGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px;max-height:62vh;overflow-y:auto;padding:2px}
+.libCard{display:flex;flex-direction:column;gap:5px;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);transition:border-color .15s ease}
+.libCard:hover,.libCard.inMap{border-color:var(--acc)}
+.libThumb{width:100%;height:112px;border-radius:6px;background:var(--sky);border:1px solid var(--line);object-fit:cover;display:block;cursor:pointer}
+.libCard b{font-family:Alegreya,Georgia,serif;font-size:14px;line-height:1.2}
+.libMeta{font-size:11px;color:var(--mute);display:flex;gap:4px;flex-wrap:wrap}
+.libActs{display:flex;gap:4px;margin-top:auto}
+.libActs button{font-size:12px;padding:3px 7px;flex:1}
+.coBehAdd{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.coBehAdd select,.coBehAdd input,.coBehAdd button{font-size:12px;padding:3px 6px}
+.coScriptBox{border:1px solid var(--line);border-radius:6px;padding:4px 7px;background:var(--panel)}
+.coScriptBox summary{cursor:pointer;font-size:12px;font-weight:500}
+.coScriptBox textarea{width:100%;margin-top:5px;font:12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}

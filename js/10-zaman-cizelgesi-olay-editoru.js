@@ -582,6 +582,7 @@ function syncPlacesBtnUI(){
   const b=$('togglePlacesBtn');if(!b)return;
   b.classList.toggle('on',showPlaceLabels);
   b.setAttribute('aria-pressed',showPlaceLabels);
+  b.textContent=showPlaceLabels?'Açık':'Kapalı';
 }
 if($('togglePlacesBtn'))$('togglePlacesBtn').onclick=()=>{
   showPlaceLabels=!showPlaceLabels;

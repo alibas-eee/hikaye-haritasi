@@ -27,6 +27,8 @@ Orijinal tek dosya (v43) davranışı değiştirilmeden bölündü. Derlenen ç�
 | js/15-gorunum-modu-baslatma | Görüntü modu ve uygulamanın başlatılması (`load()` çağrısı) |
 | js/16-botlar | Canlı dünya botları (şehir insanları, orman hayvanları) ve Ayarlar menüsü |
 | js/17-nesne-tasarimci | Uygulama içi 3D Nesne Tasarımcısı, hazır şablonlar ve JSON içe/dışa aktarma |
+| js/18-nesne-kutuphanesi | Ayrı dosya olarak hazır 3D nesne kütüphanesi (`OBJECT_LIBRARY`) ve kütüphane penceresi |
+| js/19-akilli-nesneler | Akıllı Nesne Kütüphanesi (`SMART_OBJECT_LIBRARY`), canlı davranış/script motoru ve animasyon döngüsü |
 
 ## Önemli not
 Dosyalar klasik `<script>` olarak yüklenir ve global kapsamı paylaşır; bu yüzden sıra değiştirilmemeli.

@@ -24,6 +24,7 @@ function applyMapData(m,opts={}){
   S.h=Uint8Array.from(m.h);
   S.t=Uint8Array.from(m.t);
   S.o={...(m.o||{})};
+  S.or={...(m.or||{})};
   S.k={...(m.k||{})};
   S.places=Array.isArray(m.places)?m.places.map(p=>({...p})):[];
   if(Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
