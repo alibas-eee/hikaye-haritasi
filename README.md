@@ -1,6 +1,5 @@
 # Hikâye Haritası — proje yapısı
 
-Orijinal tek dosya (v43) davranışı değiştirilmeden bölündü. Derlenen çıktı orijinalle bayt bayt aynıdır.
 
 ## Çalıştırma
 - Geliştirme: `index.html` dosyasını doğrudan tarayıcıda aç (modül/sunucu gerekmez).
