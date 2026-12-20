@@ -152,3 +152,44 @@ body.playing #news:not(.big) div{display:none}
 #gameHint{align-self:center;padding:3px 10px;font-size:12px;color:var(--mute);pointer-events:none}
 .gIc{display:inline-flex;width:16px;height:16px;flex:none;align-items:center;justify-content:center}
 .gIc svg{width:16px;height:16px;display:block}
+#housePrompt{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:7px 16px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-color:var(--acc);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5;cursor:pointer}
+#housePrompt:hover{background:var(--panel)}
+#houseHud{position:absolute;top:10px;right:10px;z-index:5;pointer-events:none}
+#houseHudTop{display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap}
+#houseTitleBadge{font-family:Alegreya,Georgia,serif;font-size:15px;padding-right:4px}
+#houseDlg{width:min(960px,96vw);max-height:92vh}
+.hsTopBar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.hsLayout{display:grid;grid-template-columns:1.25fr 1fr;gap:10px;align-items:start}
+@media (max-width:780px){.hsLayout{grid-template-columns:1fr}}
+.hsStage{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:start}
+@media (max-width:600px){.hsStage{grid-template-columns:1fr}}
+.hsStageCol{display:flex;flex-direction:column;gap:5px}
+.hsSubBar{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+#hsGridWrap{display:flex;align-items:center;justify-content:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);min-height:244px}
+#hsGrid{display:grid;gap:2px;user-select:none}
+.hsCell{position:relative;width:24px;height:24px;border-radius:4px;border:1px solid rgba(0,0,0,.16);display:flex;align-items:center;justify-content:center;font-size:13px;cursor:pointer;transition:transform .08s,border-color .1s}
+.hsCell:hover{border-color:var(--acc);transform:scale(1.06);z-index:2}
+.hsCell.doorN{border-top:4px solid #c93b4b}
+.hsCell.doorS{border-bottom:4px solid #c93b4b}
+.hsCell.doorE{border-right:4px solid #c93b4b}
+.hsCell.doorW{border-left:4px solid #c93b4b}
+.hsCell.winN{box-shadow:inset 0 4px 0 #5bbce8}
+.hsCell.winS{box-shadow:inset 0 -4px 0 #5bbce8}
+.hsCell.winE{box-shadow:inset -4px 0 0 #5bbce8}
+.hsCell.winW{box-shadow:inset 4px 0 0 #5bbce8}
+.hsFloorSw{display:inline-flex;gap:2px;padding:1px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.hsFloorSw button{border:0;background:transparent}
+.hsFloorSw button.on{background:var(--panel);color:var(--acc);box-shadow:inset 0 -2px var(--acc)}
+.hsCell.stairHole{outline:2px dashed #d4a024;outline-offset:-2px}
+.hsCell .hsRotDot{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--acc)}
+#hsPrev{height:244px;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#1e1915;cursor:grab;position:relative}
+#hsPrev canvas{width:100%;height:100%;display:block}
+#hsPrev:active{cursor:grabbing}
+.hsSide{display:flex;flex-direction:column;gap:8px}
+.hsTabs{display:flex;gap:4px}
+.hsTabs button{flex:1;padding:5px 8px;font-size:13px}
+.hsPanel{display:flex;flex-direction:column;gap:7px;max-height:300px;overflow-y:auto;padding-right:2px}
+.hsRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px}
+.hsPalette{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:5px}
+.hsPalette button{display:flex;align-items:center;gap:5px;padding:5px 7px;font-size:12px;text-align:left}
+.hsPalette button.on{border-color:var(--acc);background:var(--bg);box-shadow:inset 3px 0 var(--acc)}

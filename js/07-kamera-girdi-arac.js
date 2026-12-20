@@ -9,6 +9,7 @@ function isInCaveAt(cell,y){
   return !!(cav&&cav[1]>cav[0]&&cav[1]<S.h[cell]&&y<cav[1]*.4+.4-.12);
 }
 function step(x,z){
+  if(typeof isInsideHouse==='function'&&isInsideHouse())return stepInsideHouse(x,z);
   const p=av.position,from=cellAt(p.x,p.z),to=cellAt(x,z);
   if(to==null)return false;
   if(to!==from){
@@ -36,13 +37,16 @@ function tick(now){
     if(!a&&!b)goal=null;
     av.rotation.y=Math.atan2(-vx,-vz);
   }
-  const i=cellAt(p.x,p.z),dy=i!=null?walkSurfY(p.x,p.z,p.y)-p.y:0;p.y+=dy*Math.min(1,dt*12);
-  if(len&&typeof checkWalkPortal==='function')checkWalkPortal();
+  const inH=typeof isInsideHouse==='function'&&isInsideHouse();
+  const hFloorY=inH&&typeof getHouseFloorY==='function'?getHouseFloorY():.02;
+  const i=inH?null:cellAt(p.x,p.z),dy=inH?(hFloorY-p.y):(i!=null?walkSurfY(p.x,p.z,p.y)-p.y:0);p.y+=dy*Math.min(1,dt*12);
+  if(len&&!inH&&typeof checkWalkPortal==='function')checkWalkPortal();
   if(len||turn||Math.abs(dy)>.005)draw(mode==='game'&&typeof isGameLoopRunning==='function'&&isGameLoopRunning());
 }
 function draw(skipRender=false){
   if(!R)return;
-  const showStoryLayers=mode==='story';
+  const inH=typeof isInsideHouse==='function'&&isInsideHouse();
+  const showStoryLayers=mode==='story'&&!inH;
   pins.visible=showStoryLayers&&!playing;
   arcs.visible=showStoryLayers;
   lettersGroup.visible=showStoryLayers;
@@ -50,14 +54,22 @@ function draw(skipRender=false){
   trails.visible=showStoryLayers;
   relics.visible=showStoryLayers;
   routePreview.visible=showStoryLayers;
-  placesGroup.visible=true;
-  applyAtmosphere(false);
+  placesGroup.visible=!inH;
+  if(!inH)applyAtmosphere(false);
   if(walk)target.set(av.position.x,av.position.y+.52,av.position.z);
-  const avCell=walk?cellAt(av.position.x,av.position.z):null;
+  const avCell=!inH&&walk?cellAt(av.position.x,av.position.z):null;
   const avCav=avCell!=null&&S.cav&&S.cav[avCell]&&S.cav[avCell][1]>S.cav[avCell][0]&&S.cav[avCell][1]<S.h[avCell]?S.cav[avCell]:null;
   const inCave=!!(avCav&&av.position.y<avCav[1]*.4+.4-.12);
-  const effDist=inCave?Math.min(dist,2.2):dist;
-  cam.position.set(target.x+effDist*Math.cos(pitch)*Math.sin(yaw),target.y+effDist*Math.sin(pitch),target.z+effDist*Math.cos(pitch)*Math.cos(yaw));
+  const effDist=inH?clamp(dist,3.2,8.5):(inCave?Math.min(dist,2.2):dist);
+  const effPitch=inH?clamp(pitch,.25,1.15):pitch;
+  cam.position.set(target.x+effDist*Math.cos(effPitch)*Math.sin(yaw),target.y+effDist*Math.sin(effPitch),target.z+effDist*Math.cos(effPitch)*Math.cos(yaw));
+  if(inH){
+    const hBaseY=typeof getHouseFloorY==='function'?getHouseFloorY():.02;
+    cam.position.y=Math.max(cam.position.y,hBaseY+1.05);
+    cam.lookAt(target);
+    if(!skipRender)R.render(scene,cam);
+    return;
+  }
   const under=cellAt(cam.position.x,cam.position.z);
   if(inCave){
     const ceilY=avCav[1]*.4+.4;
@@ -169,6 +181,57 @@ function pickHit(e){
 }
 function pick(e){const h=pickHit(e);return h?h.cell:null}
 function snapshot(){hist.push(new Map());if(hist.length>40)hist.shift()}
+function snapCell(before,j){
+  if(before&&!before.has(j))before.set(j,[S.h[j],S.t[j],S.o[j],S.k[j]&&S.k[j].map(a=>[...a]),S.or&&S.or[j]]);
+}
+function clearFootprintAt(cell,before){
+  const anchor=footprintAnchor(cell);
+  if(anchor==null)return;
+  const ancObj=S.o[anchor];
+  const fp=houseFootprint(ancObj);
+  const refTag='@:'+anchor;
+  const cells=fp>1?(footprintCells(anchor,fp)||[anchor]):[anchor];
+  const touched=new Set(cells);
+  /* her ihtimale karşı çevredeki @:anchor artıklarını da temizle */
+  const ax=anchor%N,az=Math.floor(anchor/N);
+  for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
+    const ux=ax+dx,uz=az+dz;
+    if(ux<0||uz<0||ux>=N||uz>=N)continue;
+    const ci=uz*N+ux;
+    if(S.o[ci]===refTag)touched.add(ci);
+  }
+  touched.forEach(ci=>{
+    snapCell(before,ci);
+    const old=S.t[ci]*HS+S.h[ci],oldObj=S.o[ci]||0;
+    delete S.o[ci];if(S.or)delete S.or[ci];
+    if(oldObj){record(ci,old,oldObj);mark(ci)}
+  });
+}
+function placeMultiTileHouse(center,objId,before){
+  const fp=houseFootprint(objId);
+  const cells=footprintCells(center,fp);
+  if(!cells){
+    if($('status'))$('status').textContent=`Bu ${fp}×${fp} yapı harita kenarına sığmıyor`;
+    return false;
+  }
+  /* üzerine geldiği eski büyük yapıları temizle */
+  cells.forEach(ci=>{
+    if(S.o[ci]&&(isFootprintRef(S.o[ci])||houseFootprint(S.o[ci])>1))clearFootprintAt(ci,before);
+  });
+  const baseH=S.h[center];
+  S.or=S.or||{};
+  cells.forEach(ci=>{
+    snapCell(before,ci);
+    const old=S.t[ci]*HS+S.h[ci],oldObj=S.o[ci]||0;
+    S.h[ci]=baseH;
+    if(S.t[ci]===0)S.t[ci]=2;
+    S.o[ci]=ci===center?objId:('@:'+center);
+    delete S.or[ci];
+    record(ci,old,oldObj);
+    mark(ci);
+  });
+  return true;
+}
 function apply(i){
   if(i==null||stroke.has(i))return;stroke.add(i);
   const singleCell=isObjTool(tool)||tool==='rot';
@@ -177,19 +240,38 @@ function apply(i){
     if((x-cx)**2+(z-cz)**2>r*r+r)continue;
     const j=z*N+x;
     const seen=before.has(j);
-    if(!seen)before.set(j,[S.h[j],S.t[j],S.o[j],S.k[j]&&S.k[j].map(a=>[...a]),S.or&&S.or[j]]);
+    snapCell(before,j);
     if(seen&&(tool==='up'||tool==='down'))continue;
     const old=S.t[j]*HS+S.h[j],oldObj=S.o[j]||0,oldRot=S.or&&S.or[j]!=null?S.or[j]:null;
     if(tool==='up')S.h[j]=Math.min(HMAX,S.h[j]+1);
     else if(tool==='down')S.h[j]=Math.max(0,S.h[j]-1);
     else if(tool==='rot'){
-      if(S.o[j]){S.or=S.or||{};S.or[j]=((S.or[j]!=null?S.or[j]:0)+1)&3}
+      const anc=footprintAnchor(j);
+      if(anc!=null&&S.o[anc]){
+        snapCell(before,anc);
+        S.or=S.or||{};S.or[anc]=((S.or[anc]!=null?S.or[anc]:0)+1)&3;
+        mark(anc);
+      }
+      continue;
     }
-    else if(tool==='erase'){delete S.o[j];if(S.or)delete S.or[j]}
+    else if(tool==='erase'){
+      if(S.o[j]&&(isFootprintRef(S.o[j])||houseFootprint(S.o[j])>1)){clearFootprintAt(j,before);continue}
+      delete S.o[j];if(S.or)delete S.or[j];
+    }
     else if(isObjTool(tool)){
-      S.or=S.or||{};
-      if(S.o[j]===tool){S.or[j]=((S.or[j]!=null?S.or[j]:0)+1)&3}
-      else{S.o[j]=tool;delete S.or[j]}
+      const anc=footprintAnchor(j);
+      if(anc!=null&&S.o[anc]===tool){
+        snapCell(before,anc);
+        S.or=S.or||{};S.or[anc]=((S.or[anc]!=null?S.or[anc]:0)+1)&3;
+        mark(anc);
+        continue;
+      }
+      if(houseFootprint(tool)>1){
+        placeMultiTileHouse(j,tool,before);
+        continue;
+      }
+      if(S.o[j]&&(isFootprintRef(S.o[j])||houseFootprint(S.o[j])>1))clearFootprintAt(j,before);
+      S.or=S.or||{};S.o[j]=tool;delete S.or[j];
     }
     else S.t[j]=+tool.slice(1);
     const newRot=S.or&&S.or[j]!=null?S.or[j]:null;
@@ -318,8 +400,15 @@ addEventListener('keydown',e=>{
   }
   if(k==='escape'&&playing){e.preventDefault();stop();return}
   if(mode==='game'){
-    if(k>='1'&&k<='8'&&typeof selectGameToolIdx==='function'){e.preventDefault();selectGameToolIdx(Number(k)-1);return}
-    if((k===' '||k==='f')&&typeof triggerGameAction==='function'){e.preventDefault();triggerGameAction();return}
+    const inH=typeof isInsideHouse==='function'&&isInsideHouse();
+    if(k==='escape'&&inH){e.preventDefault();exitHouse();return}
+    if(k==='e'&&!e.repeat&&typeof isHouseInteractReady==='function'&&isHouseInteractReady()){e.preventDefault();triggerHouseInteract();return}
+    if(inH){
+      if((k===' '||k==='f')&&typeof triggerHouseInteract==='function'){e.preventDefault();triggerHouseInteract();return}
+    }else{
+      if(k>='1'&&k<='8'&&typeof selectGameToolIdx==='function'){e.preventDefault();selectGameToolIdx(Number(k)-1);return}
+      if((k===' '||k==='f')&&typeof triggerGameAction==='function'){e.preventDefault();triggerGameAction();return}
+    }
   }
   if(k===' '&&mode==='story'){e.preventDefault();$('play').click();return}
   if((k==='['||k===']')&&mode==='story'){
@@ -398,7 +487,7 @@ function setMapSubTab(tab){
   if($('brush'))$('brush').hidden=!isPaint;
   if($('mapTabPaint')){$('mapTabPaint').classList.toggle('on',isPaint);$('mapTabPaint').setAttribute('aria-pressed',isPaint)}
   if($('mapTabObj')){$('mapTabObj').classList.toggle('on',!isPaint);$('mapTabObj').setAttribute('aria-pressed',!isPaint)}
-  if(isPaint&&(MAP_OBJ_IDS.has(tool)||customObjById(tool)))selectTool('look');
+  if(isPaint&&(MAP_OBJ_IDS.has(tool)||customObjById(tool)||houseById(tool)))selectTool('look');
   if(!isPaint&&MAP_PAINT_IDS.has(tool))selectTool('look');
 }
 if($('mapTabPaint'))$('mapTabPaint').onclick=()=>setMapSubTab('paint');
@@ -411,6 +500,10 @@ function rebuildMapObjTools(sync=true){
   (S.customObjs||[]).forEach(co=>{
     const col=co.parts?.[0]?.c||'#a8324a';
     makeToolBtn([co.id,(co.smart?'⚡ ':'')+co.name,col],host);
+  });
+  (S.houses||[]).forEach(hs=>{
+    const fp=hs.footprint||1,isC=hs.style?.roofType==='castle'||fp>=3;
+    makeToolBtn([hs.id,`${isC?'🏰':'🏠'} ${fp>1?`[${fp}×${fp}] `:''}${hs.name}`,hs.style?.extRoof||'#7a3b2e'],host);
   });
   const libBtn=document.createElement('button');
   libBtn.id='openObjLibBtn';
@@ -433,6 +526,13 @@ function rebuildMapObjTools(sync=true){
   btn.title='Kendi 3D harita nesneni tasarla veya düzenle';
   btn.onclick=()=>{if(typeof openObjDesigner==='function')openObjDesigner()};
   host.appendChild(btn);
+  const hBtn=document.createElement('button');
+  hBtn.id='openHouseDesignerBtn';
+  hBtn.type='button';
+  hBtn.textContent='🏰 Ev / Kale tasarla';
+  hBtn.title='İçine girilebilen 3D Orta Çağ evi veya çoklu kare kale tasarla';
+  hBtn.onclick=()=>{if(typeof openHouseDesigner==='function')openHouseDesigner()};
+  host.appendChild(hBtn);
   if(sync)syncToolUI();
 }
 NAV_TOOLS.forEach(t=>makeToolBtn(t,$('mapNav')));
@@ -500,7 +600,7 @@ function setMode(next){
   $('modeStory').setAttribute('aria-pressed',isStory);
   if($('modeGame')){$('modeGame').classList.toggle('on',isGame);$('modeGame').setAttribute('aria-pressed',isGame)}
   if(!isStory&&STORY_TOOL_IDS.has(tool)){tool='look';pinning=false}
-  if(!isMap&&(MAP_TOOL_IDS.has(tool)||customObjById(tool))){tool='look';pinning=false}
+  if(!isMap&&(MAP_TOOL_IDS.has(tool)||customObjById(tool)||houseById(tool))){tool='look';pinning=false}
   if(isGame){
     gameHdrOpen=false;
     pinning=false;

@@ -149,7 +149,7 @@ mesh('box','#c23b57',0,.47,0,.4,.4,.25,av);mesh('ball','#e8bd96',0,.85,0,.65,.65
 mesh('box','#4a2f22',0,.99,.03,.3,.1,.3,av);mesh('box','#e8bd96',0,.83,-.18,.06,.06,.08,av);
 let walk=false,goal=null,over=null,last=0;const held=new Set();
 const cellAt=(x,z)=>Math.abs(x)<N/2&&Math.abs(z)<N/2?Math.floor(z+N/2)*N+Math.floor(x+N/2):null;
-const open=i=>{if(i==null)return false;const o=S.o[i];if(!o||o==='tree'||o==='bridge')return true;const co=customObjById(o);return !!(co&&!co.solid)};
+const open=i=>{if(i==null)return false;const o=S.o[i];if(!o||o==='tree'||o==='bridge')return true;const co=customObjById(o);return !!(co&&(!co.solid||(co.behaviors||[]).some(b=>b.type==='nearOpen')))};
 function place(i){
   if(open(i)){const [a,b]=pos(i);av.position.set(a,surfY(a,b),b);goal=null;return}
   const [x,z]=i!=null?pos(i):[0,0];let best=i??0,d=1e9;

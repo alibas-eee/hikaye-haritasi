@@ -29,6 +29,7 @@ function applyMapData(m,opts={}){
   S.k={...(m.k||{})};
   S.places=Array.isArray(m.places)?m.places.map(p=>({...p})):[];
   if(Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
+  if(Array.isArray(m.houses))S.houses=normHouses(m.houses);
   S.mapName=m.name||'Harita';
   if(typeof rebuildMapObjTools==='function')rebuildMapObjTools();
   pathCache.clear();
@@ -113,6 +114,7 @@ function importJsonObject(d,hint,fileName=''){
     if(!m&&!st&&!unpackedWorlds.length){$('status').textContent='Geçersiz hikâye paketi';return false}
     if(unpackedWorlds.length){
       if(m&&Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
+      if(m&&Array.isArray(m.houses))S.houses=normHouses(m.houses);
       S.worlds=unpackedWorlds;
       S.portals=normPortals(d.portals,S.worlds);
       const actId=S.worlds.some(w=>w.id===d.activeWorld)?d.activeWorld:S.worlds[0].id;

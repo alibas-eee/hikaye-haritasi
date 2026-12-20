@@ -71,7 +71,7 @@ const SMART_OBJECT_LIBRARY=[
   /* ─── Savunma & Olay ─── */
   {
     id:'smart_gate',name:'Otomatik Kale Kapısı',cat:'Savunma & Olay',smart:true,
-    flat:true,solid:true,city:true,randRot:false,
+    flat:true,solid:false,city:true,randRot:false,
     parts:[
       {g:'cyl',c:'#8a8780',x:-.34,y:.64,z:0,sx:.32,sy:1.28,sz:.32,rx:0,ry:0,rz:0,em:false},
       {g:'cyl',c:'#8a8780',x:.34,y:.64,z:0,sx:.32,sy:1.28,sz:.32,rx:0,ry:0,rz:0,em:false},
@@ -82,7 +82,7 @@ const SMART_OBJECT_LIBRARY=[
       {tag:'sancak',g:'box',c:'#a8324a',x:0,y:1.12,z:.16,sx:.18,sy:.26,sz:.04,rx:0,ry:0,rz:0,em:false}
     ],
     behaviors:[
-      {part:'kapi',type:'nearOpen',axis:'z',speed:4,amp:.46,radius:5,day:1},
+      {part:'kapi',type:'nearOpen',axis:'z',speed:4,amp:.56,radius:5,day:1},
       {part:'sancak',type:'sway',axis:'x',speed:2.5,amp:10,radius:5,day:1}
     ]
   },

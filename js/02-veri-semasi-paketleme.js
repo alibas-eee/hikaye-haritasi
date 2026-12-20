@@ -77,7 +77,8 @@ function unpackMap(d,fallbackName=''){
     return out;
   }):[];
   const customObjs=normCustomObjs(d.customObjs);
-  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,cav,k,places,customObjs};
+  const houses=normHouses(d.houses);
+  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,cav,k,places,customObjs,houses};
   ensureIds(out);
   return out;
 }
@@ -89,7 +90,7 @@ function packMap(s){
     n++;
   }
   const size=Math.sqrt(s.h.length);
-  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},cav:s.cav||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
+  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},cav:s.cav||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[],houses:s.houses||[]};
 }
 function unpackStory(d,curN,fallbackName='',worldSizes=null){
   if(!d||typeof d!=='object'||!Array.isArray(d.events))return null;

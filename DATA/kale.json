@@ -1,0 +1,1088 @@
+{
+  "kind": "hikaye",
+  "v": 3,
+  "at": 1797773369801,
+  "name": "Yeni Hikâye",
+  "map": {
+    "kind": "harita",
+    "v": 3,
+    "at": 1797773369801,
+    "name": "Ana Dünya",
+    "size": 64,
+    "c": "1t.ij,1w.1,1t.1m,1w.1,1t.n3,1w.1,1t.d,1x.1,1t.1y3",
+    "o": {
+      "668": "lib_wall",
+      "669": "lib_wall",
+      "670": "lib_gate",
+      "671": "lib_wall",
+      "672": "lib_wall",
+      "673": "lib_wall",
+      "674": "lib_wall",
+      "726": "lib_wall",
+      "727": "lib_wall",
+      "728": "lib_wall",
+      "729": "lib_wall",
+      "730": "lib_wall",
+      "731": "lib_wall",
+      "738": "lib_wall",
+      "739": "lib_wall",
+      "740": "lib_wall",
+      "790": "lib_wall",
+      "804": "lib_wall",
+      "805": "lib_wall",
+      "854": "lib_wall",
+      "869": "lib_wall",
+      "918": "lib_wall",
+      "933": "lib_wall",
+      "982": "lib_wall",
+      "986": "@:1116",
+      "987": "@:1116",
+      "988": "@:1116",
+      "989": "@:1116",
+      "990": "@:1116",
+      "997": "lib_wall",
+      "1046": "lib_wall",
+      "1050": "@:1116",
+      "1051": "@:1116",
+      "1052": "@:1116",
+      "1053": "@:1116",
+      "1054": "@:1116",
+      "1061": "lib_wall",
+      "1110": "lib_wall",
+      "1114": "@:1116",
+      "1115": "@:1116",
+      "1116": "hs_mxvvnuwg2",
+      "1117": "@:1116",
+      "1118": "@:1116",
+      "1125": "lib_wall",
+      "1174": "lib_wall",
+      "1178": "@:1116",
+      "1179": "@:1116",
+      "1180": "@:1116",
+      "1181": "@:1116",
+      "1182": "@:1116",
+      "1189": "lib_wall",
+      "1238": "lib_wall",
+      "1242": "@:1116",
+      "1243": "@:1116",
+      "1244": "@:1116",
+      "1245": "@:1116",
+      "1246": "@:1116",
+      "1253": "lib_wall",
+      "1302": "lib_wall",
+      "1317": "lib_wall",
+      "1366": "lib_wall",
+      "1381": "lib_wall",
+      "1430": "lib_wall",
+      "1444": "lib_wall",
+      "1445": "lib_wall",
+      "1494": "lib_wall",
+      "1495": "lib_wall",
+      "1508": "lib_wall",
+      "1559": "lib_wall",
+      "1560": "lib_wall",
+      "1561": "lib_wall",
+      "1562": "lib_wall",
+      "1563": "lib_wall",
+      "1564": "smart_gate",
+      "1565": "lib_wall",
+      "1566": "lib_wall",
+      "1567": "lib_wall",
+      "1568": "lib_wall",
+      "1569": "lib_wall",
+      "1570": "lib_wall",
+      "1571": "lib_wall"
+    },
+    "or": {
+      "726": 1,
+      "790": 1,
+      "805": 1,
+      "854": 1,
+      "869": 1,
+      "918": 1,
+      "933": 1,
+      "982": 3,
+      "997": 1,
+      "1046": 1,
+      "1061": 1,
+      "1110": 3,
+      "1125": 1,
+      "1174": 1,
+      "1189": 1,
+      "1238": 1,
+      "1253": 1,
+      "1302": 1,
+      "1317": 1,
+      "1366": 1,
+      "1381": 1,
+      "1430": 1,
+      "1494": 1,
+      "1508": 1
+    },
+    "cav": {},
+    "k": {},
+    "places": [],
+    "customObjs": [
+      {
+        "id": "lib_wall",
+        "name": "Kale Suru",
+        "flat": true,
+        "solid": true,
+        "city": true,
+        "randRot": false,
+        "parts": [
+          {
+            "g": "box",
+            "c": "#8a8780",
+            "x": 0,
+            "y": 0.42,
+            "z": 0,
+            "sx": 0.98,
+            "sy": 0.84,
+            "sz": 0.38,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#75726b",
+            "x": -0.34,
+            "y": 0.92,
+            "z": 0,
+            "sx": 0.2,
+            "sy": 0.18,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#75726b",
+            "x": 0,
+            "y": 0.92,
+            "z": 0,
+            "sx": 0.2,
+            "sy": 0.18,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#75726b",
+            "x": 0.34,
+            "y": 0.92,
+            "z": 0,
+            "sx": 0.2,
+            "sy": 0.18,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          }
+        ]
+      },
+      {
+        "id": "lib_gate",
+        "name": "Kale Kapısı",
+        "flat": true,
+        "solid": true,
+        "city": true,
+        "randRot": false,
+        "parts": [
+          {
+            "g": "cyl",
+            "c": "#8a8780",
+            "x": -0.34,
+            "y": 0.64,
+            "z": 0,
+            "sx": 0.32,
+            "sy": 1.28,
+            "sz": 0.32,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "cyl",
+            "c": "#8a8780",
+            "x": 0.34,
+            "y": 0.64,
+            "z": 0,
+            "sx": 0.32,
+            "sy": 1.28,
+            "sz": 0.32,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "cone",
+            "c": "#394b74",
+            "x": -0.34,
+            "y": 1.44,
+            "z": 0,
+            "sx": 0.4,
+            "sy": 0.36,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "cone",
+            "c": "#394b74",
+            "x": 0.34,
+            "y": 1.44,
+            "z": 0,
+            "sx": 0.4,
+            "sy": 0.36,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#99958d",
+            "x": 0,
+            "y": 0.74,
+            "z": 0,
+            "sx": 0.52,
+            "sy": 0.42,
+            "sz": 0.3,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#4a3525",
+            "x": 0,
+            "y": 0.28,
+            "z": 0,
+            "sx": 0.34,
+            "sy": 0.56,
+            "sz": 0.22,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#a8324a",
+            "x": 0,
+            "y": 1.06,
+            "z": 0.16,
+            "sx": 0.18,
+            "sy": 0.26,
+            "sz": 0.04,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          }
+        ]
+      },
+      {
+        "id": "smart_gate",
+        "name": "Otomatik Kale Kapısı",
+        "flat": true,
+        "solid": true,
+        "city": true,
+        "randRot": false,
+        "parts": [
+          {
+            "g": "cyl",
+            "c": "#8a8780",
+            "x": -0.34,
+            "y": 0.64,
+            "z": 0,
+            "sx": 0.32,
+            "sy": 1.28,
+            "sz": 0.32,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "cyl",
+            "c": "#8a8780",
+            "x": 0.34,
+            "y": 0.64,
+            "z": 0,
+            "sx": 0.32,
+            "sy": 1.28,
+            "sz": 0.32,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "cone",
+            "c": "#394b74",
+            "x": -0.34,
+            "y": 1.44,
+            "z": 0,
+            "sx": 0.4,
+            "sy": 0.36,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "cone",
+            "c": "#394b74",
+            "x": 0.34,
+            "y": 1.44,
+            "z": 0,
+            "sx": 0.4,
+            "sy": 0.36,
+            "sz": 0.4,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#99958d",
+            "x": 0,
+            "y": 0.84,
+            "z": 0,
+            "sx": 0.52,
+            "sy": 0.36,
+            "sz": 0.3,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false
+          },
+          {
+            "g": "box",
+            "c": "#4a3525",
+            "x": 0,
+            "y": 0.32,
+            "z": 0,
+            "sx": 0.36,
+            "sy": 0.62,
+            "sz": 0.14,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false,
+            "tag": "kapi"
+          },
+          {
+            "g": "box",
+            "c": "#a8324a",
+            "x": 0,
+            "y": 1.12,
+            "z": 0.16,
+            "sx": 0.18,
+            "sy": 0.26,
+            "sz": 0.04,
+            "rx": 0,
+            "ry": 0,
+            "rz": 0,
+            "em": false,
+            "tag": "sancak"
+          }
+        ],
+        "smart": true,
+        "behaviors": [
+          {
+            "part": "kapi",
+            "type": "nearOpen",
+            "axis": "z",
+            "speed": 4,
+            "amp": 0.46,
+            "radius": 5,
+            "day": 1
+          },
+          {
+            "part": "sancak",
+            "type": "sway",
+            "axis": "x",
+            "speed": 2.5,
+            "amp": 10,
+            "radius": 5,
+            "day": 1
+          }
+        ]
+      }
+    ],
+    "houses": [
+      {
+        "id": "hs_mxvvmp4w1",
+        "name": "Orta Çağ Köy Evi",
+        "w": 8,
+        "d": 8,
+        "stories": 1,
+        "basement": false,
+        "footprint": 1,
+        "wallH": 3.1,
+        "style": {
+          "extWall": "#d8cab0",
+          "extRoof": "#7a3b2e",
+          "roofType": "gable",
+          "intWall": "#d8cab0",
+          "floor": "wood",
+          "trim": "#4a321e",
+          "warmLight": true
+        },
+        "floors": {
+          "3,0": "stone",
+          "4,0": "stone",
+          "3,1": "stone",
+          "4,1": "stone"
+        },
+        "items": [
+          {
+            "id": "i1",
+            "kind": "fireplace",
+            "gx": 3,
+            "gz": 0,
+            "rot": 0
+          },
+          {
+            "id": "i2",
+            "kind": "bed",
+            "gx": 0,
+            "gz": 0,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "i3",
+            "kind": "chest",
+            "gx": 0,
+            "gz": 2,
+            "rot": 1
+          },
+          {
+            "id": "i4",
+            "kind": "bookshelf",
+            "gx": 6,
+            "gz": 0,
+            "rot": 0
+          },
+          {
+            "id": "i5",
+            "kind": "plant",
+            "gx": 7,
+            "gz": 0,
+            "rot": 0
+          },
+          {
+            "id": "i6",
+            "kind": "rug",
+            "gx": 3,
+            "gz": 3,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "i7",
+            "kind": "rug",
+            "gx": 4,
+            "gz": 3,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "i8",
+            "kind": "rug",
+            "gx": 3,
+            "gz": 4,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "i9",
+            "kind": "rug",
+            "gx": 4,
+            "gz": 4,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "i10",
+            "kind": "table",
+            "gx": 5,
+            "gz": 3,
+            "rot": 0
+          },
+          {
+            "id": "i11",
+            "kind": "chair",
+            "gx": 6,
+            "gz": 3,
+            "rot": 3
+          },
+          {
+            "id": "i12",
+            "kind": "chair",
+            "gx": 5,
+            "gz": 2,
+            "rot": 0
+          },
+          {
+            "id": "i13",
+            "kind": "sofa",
+            "gx": 1,
+            "gz": 4,
+            "rot": 1,
+            "color": "#355946"
+          },
+          {
+            "id": "i14",
+            "kind": "lamp",
+            "gx": 1,
+            "gz": 0,
+            "rot": 0
+          },
+          {
+            "id": "i15",
+            "kind": "stove",
+            "gx": 7,
+            "gz": 5,
+            "rot": 3
+          },
+          {
+            "id": "i16",
+            "kind": "barrel",
+            "gx": 7,
+            "gz": 6,
+            "rot": 0
+          }
+        ],
+        "door": {
+          "wall": "S",
+          "pos": 4
+        },
+        "doorX": 4,
+        "winSlots": [
+          "N:2",
+          "N:5",
+          "E:3",
+          "W:3",
+          "S:1",
+          "S:6"
+        ]
+      },
+      {
+        "id": "hs_mxvvnuwg2",
+        "name": "Büyük Şato 2",
+        "w": 12,
+        "d": 10,
+        "stories": 3,
+        "basement": true,
+        "footprint": 5,
+        "wallH": 3.2,
+        "style": {
+          "extWall": "#8a8d91",
+          "extRoof": "#7c2836",
+          "roofType": "castle",
+          "intWall": "#8f9296",
+          "floor": "stone",
+          "trim": "#4a321e",
+          "warmLight": true
+        },
+        "floors": {
+          "5,1": "carpet",
+          "6,1": "carpet",
+          "5,2": "carpet",
+          "6,2": "carpet",
+          "5,3": "carpet",
+          "6,3": "carpet",
+          "5,4": "carpet",
+          "6,4": "carpet",
+          "5,5": "carpet",
+          "6,5": "carpet",
+          "5,6": "carpet",
+          "6,6": "carpet",
+          "5,7": "carpet",
+          "6,7": "carpet",
+          "5,8": "carpet",
+          "6,8": "carpet",
+          "1:1,1": "carpet",
+          "1:2,1": "carpet",
+          "1:1,2": "carpet",
+          "1:2,2": "carpet"
+        },
+        "items": [
+          {
+            "id": "c_b1",
+            "kind": "cellBars",
+            "gx": 0,
+            "gz": 2,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b2",
+            "kind": "cellBars",
+            "gx": 1,
+            "gz": 2,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b3",
+            "kind": "cellBars",
+            "gx": 2,
+            "gz": 2,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b4",
+            "kind": "wall",
+            "gx": 3,
+            "gz": 0,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b5",
+            "kind": "wall",
+            "gx": 3,
+            "gz": 1,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b6",
+            "kind": "wall",
+            "gx": 3,
+            "gz": 2,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b7",
+            "kind": "chest",
+            "gx": 10,
+            "gz": 0,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b8",
+            "kind": "chest",
+            "gx": 11,
+            "gz": 0,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b9",
+            "kind": "barrel",
+            "gx": 10,
+            "gz": 2,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b10",
+            "kind": "barrel",
+            "gx": 11,
+            "gz": 2,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b11",
+            "kind": "brazier",
+            "gx": 5,
+            "gz": 4,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b12",
+            "kind": "brazier",
+            "gx": 8,
+            "gz": 4,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_b13",
+            "kind": "weaponRack",
+            "gx": 0,
+            "gz": 7,
+            "rot": 1,
+            "fl": -1
+          },
+          {
+            "id": "c_b14",
+            "kind": "stairs",
+            "gx": 10,
+            "gz": 8,
+            "rot": 0,
+            "fl": -1
+          },
+          {
+            "id": "c_01",
+            "kind": "throne",
+            "gx": 6,
+            "gz": 1,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "c_02",
+            "kind": "banner",
+            "gx": 4,
+            "gz": 0,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "c_03",
+            "kind": "banner",
+            "gx": 8,
+            "gz": 0,
+            "rot": 0,
+            "color": "#7c2836"
+          },
+          {
+            "id": "c_04",
+            "kind": "brazier",
+            "gx": 4,
+            "gz": 2,
+            "rot": 0
+          },
+          {
+            "id": "c_05",
+            "kind": "brazier",
+            "gx": 8,
+            "gz": 2,
+            "rot": 0
+          },
+          {
+            "id": "c_06",
+            "kind": "armor",
+            "gx": 3,
+            "gz": 4,
+            "rot": 1
+          },
+          {
+            "id": "c_07",
+            "kind": "armor",
+            "gx": 9,
+            "gz": 4,
+            "rot": 3
+          },
+          {
+            "id": "c_08",
+            "kind": "armor",
+            "gx": 3,
+            "gz": 7,
+            "rot": 1
+          },
+          {
+            "id": "c_09",
+            "kind": "armor",
+            "gx": 9,
+            "gz": 7,
+            "rot": 3
+          },
+          {
+            "id": "c_10",
+            "kind": "warTable",
+            "gx": 1,
+            "gz": 5,
+            "rot": 0
+          },
+          {
+            "id": "c_11",
+            "kind": "weaponRack",
+            "gx": 0,
+            "gz": 3,
+            "rot": 1
+          },
+          {
+            "id": "c_12",
+            "kind": "fireplace",
+            "gx": 1,
+            "gz": 0,
+            "rot": 0
+          },
+          {
+            "id": "c_13",
+            "kind": "table",
+            "gx": 10,
+            "gz": 4,
+            "rot": 0
+          },
+          {
+            "id": "c_14",
+            "kind": "chair",
+            "gx": 10,
+            "gz": 3,
+            "rot": 0
+          },
+          {
+            "id": "c_15",
+            "kind": "chair",
+            "gx": 10,
+            "gz": 5,
+            "rot": 2
+          },
+          {
+            "id": "c_16",
+            "kind": "stairs",
+            "gx": 1,
+            "gz": 8,
+            "rot": 0
+          },
+          {
+            "id": "c_20",
+            "kind": "wall",
+            "gx": 5,
+            "gz": 0,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_21",
+            "kind": "wall",
+            "gx": 5,
+            "gz": 1,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_22",
+            "kind": "arch",
+            "gx": 5,
+            "gz": 2,
+            "rot": 1,
+            "fl": 1
+          },
+          {
+            "id": "c_23",
+            "kind": "wall",
+            "gx": 5,
+            "gz": 3,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_24",
+            "kind": "wall",
+            "gx": 5,
+            "gz": 4,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_25",
+            "kind": "bed",
+            "gx": 1,
+            "gz": 0,
+            "rot": 0,
+            "fl": 1,
+            "color": "#7c2836"
+          },
+          {
+            "id": "c_26",
+            "kind": "fireplace",
+            "gx": 3,
+            "gz": 0,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_27",
+            "kind": "chest",
+            "gx": 0,
+            "gz": 3,
+            "rot": 1,
+            "fl": 1
+          },
+          {
+            "id": "c_28",
+            "kind": "bookshelf",
+            "gx": 8,
+            "gz": 0,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_29",
+            "kind": "bookshelf",
+            "gx": 9,
+            "gz": 0,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_30",
+            "kind": "bookshelf",
+            "gx": 10,
+            "gz": 0,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_31",
+            "kind": "desk",
+            "gx": 8,
+            "gz": 3,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_32",
+            "kind": "chair",
+            "gx": 8,
+            "gz": 4,
+            "rot": 2,
+            "fl": 1
+          },
+          {
+            "id": "c_33",
+            "kind": "lamp",
+            "gx": 4,
+            "gz": 2,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_34",
+            "kind": "lamp",
+            "gx": 7,
+            "gz": 2,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_35",
+            "kind": "stairs",
+            "gx": 10,
+            "gz": 8,
+            "rot": 0,
+            "fl": 1
+          },
+          {
+            "id": "c_40",
+            "kind": "brazier",
+            "gx": 1,
+            "gz": 1,
+            "rot": 0,
+            "fl": 2
+          },
+          {
+            "id": "c_41",
+            "kind": "brazier",
+            "gx": 10,
+            "gz": 1,
+            "rot": 0,
+            "fl": 2
+          },
+          {
+            "id": "c_42",
+            "kind": "brazier",
+            "gx": 1,
+            "gz": 8,
+            "rot": 0,
+            "fl": 2
+          },
+          {
+            "id": "c_43",
+            "kind": "banner",
+            "gx": 5,
+            "gz": 0,
+            "rot": 0,
+            "fl": 2,
+            "color": "#7c2836"
+          },
+          {
+            "id": "c_44",
+            "kind": "banner",
+            "gx": 6,
+            "gz": 0,
+            "rot": 0,
+            "fl": 2,
+            "color": "#7c2836"
+          },
+          {
+            "id": "c_45",
+            "kind": "weaponRack",
+            "gx": 5,
+            "gz": 5,
+            "rot": 0,
+            "fl": 2
+          },
+          {
+            "id": "c_46",
+            "kind": "warTable",
+            "gx": 6,
+            "gz": 5,
+            "rot": 0,
+            "fl": 2
+          }
+        ],
+        "door": {
+          "wall": "S",
+          "pos": 6
+        },
+        "doorX": 6,
+        "winSlots": [
+          "N:2",
+          "N:9",
+          "E:2",
+          "E:7",
+          "W:2",
+          "W:7",
+          "S:2",
+          "S:9",
+          "1:N:2",
+          "1:N:6",
+          "1:N:9",
+          "1:E:3",
+          "1:E:7",
+          "1:W:3",
+          "1:W:7",
+          "1:S:3",
+          "1:S:8"
+        ]
+      }
+    ]
+  },
+  "story": {
+    "kind": "olay",
+    "v": 3,
+    "at": 1797773369801,
+    "name": "Yeni Hikâye",
+    "mapSize": 64,
+    "day": 1,
+    "maxDay": 360,
+    "events": [],
+    "characters": [],
+    "items": [],
+    "secrets": [],
+    "lore": []
+  }
+}

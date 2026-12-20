@@ -147,6 +147,12 @@
 
   function allRecipes(){
     const list=[...BASE_RECIPES];
+    (S.houses||[]).forEach(hs=>{
+      const fp=hs.footprint||1;
+      const isC=hs.style?.roofType==='castle'||fp>=3;
+      const costs={1:[4,3],2:[8,6],3:[12,12],5:[20,20]}[fp]||[4,3];
+      list.push({id:hs.id,icon:isC?'🏰':'🏠',name:(fp>1?`[${fp}×${fp}] `:'')+hs.name,wood:costs[0],stone:costs[1]});
+    });
     (S.customObjs||[]).forEach(co=>{
       list.push({id:co.id,icon:co.smart?'⚡':'✦',name:co.name,wood:3,stone:2});
     });
@@ -193,6 +199,11 @@
       b.onclick=()=>{activeBuild=rc.id;renderBuildBar()};
       bar.appendChild(b);
     });
+    const newHs=document.createElement('button');
+    newHs.type='button';newHs.style.justifyContent='center';newHs.style.marginTop='2px';
+    newHs.textContent='🏰 + Ev / Kale Tasarla';
+    newHs.onclick=()=>{if(typeof openHouseDesigner==='function')openHouseDesigner()};
+    bar.appendChild(newHs);
   }
 
   function renderHotbar(){
@@ -212,6 +223,13 @@
     act.type='button';act.className='on';act.style.justifyContent='center';act.style.marginTop='2px';act.textContent='▶ Kullan (F)';
     act.onclick=()=>triggerGameAction();
     bar.appendChild(act);
+    const hsBtn=document.createElement('button');
+    hsBtn.id='gameHouseDesignBtn';
+    hsBtn.type='button';hsBtn.style.justifyContent='center';
+    hsBtn.textContent='🏰 Ev / Kale';
+    hsBtn.title='İçine girilebilen 3D Orta Çağ evi veya çoklu kare kale tasarla';
+    hsBtn.onclick=()=>{if(typeof openHouseDesigner==='function')openHouseDesigner()};
+    bar.appendChild(hsBtn);
     const cur=TOOLS.find(t=>t.id===activeTool);
     if($('gameHint')&&cur)$('gameHint').textContent=`${cur.name}: ${cur.hint}`;
   }
@@ -510,17 +528,42 @@
       showToast(`Yetersiz malzeme — Gerekli: ${rc.wood} Odun, ${rc.stone} Taş`);
       return false;
     }
+    const fp=typeof houseFootprint==='function'?houseFootprint(rc.id):1;
     let ci=preferCell;
     if(ci==null){
       const [fx,fz]=avatarForward();
-      ci=cellAt(av.position.x+fx*1.4,av.position.z+fz*1.4);
+      const ahead=fp>=5?3.6:fp>=3?2.6:fp>=2?1.9:1.4;
+      ci=cellAt(av.position.x+fx*ahead,av.position.z+fz*ahead);
     }
     if(ci==null||ci<0||ci>=N*N){showToast('🔨 Geçerli bir zemin seç');return false}
     const [tx,tz]=pos(ci);
-    if(Math.hypot(tx-av.position.x,tz-av.position.z)>4.6){
+    if(Math.hypot(tx-av.position.x,tz-av.position.z)>4.6+fp*.8){
       goal=[tx,tz];
       showToast('🔨 İnşa etmek için biraz daha yaklaş');
       return false;
+    }
+    if(fp>1){
+      const cells=footprintCells(ci,fp);
+      if(!cells){showToast(`🔨 ${fp}×${fp} yapı harita kenarına sığmıyor`);return false}
+      if(cells.some(c=>S.t[c]===0)){showToast(`🔨 ${fp}×${fp} alanın tamamı kara olmalı (suya kurulamaz)`);return false}
+      if(cells.some(c=>S.o[c])){showToast(`🔨 ${fp}×${fp} alanda başka nesneler var, boş yer seç`);return false}
+      const avCell=cellAt(av.position.x,av.position.z);
+      if(cells.includes(avCell)){showToast(`🔨 ${fp}×${fp} yapının kaplayacağı alandan biraz geri çekil`);return false}
+      facePoint(tx,tz);
+      swingT=1;
+      inv.wood-=rc.wood;inv.stone-=rc.stone;saveInv();renderInvUI();
+      const baseH=S.h[ci];
+      S.or=S.or||{};
+      cells.forEach(c=>{
+        S.h[c]=baseH;
+        S.o[c]=c===ci?rc.id:('@:'+ci);
+        delete S.or[c];
+        mark(c);
+      });
+      build();save('map');
+      spawnBurst(tx,surfY(tx,tz)+.8,tz,'#d8cbb0',18,3.2);
+      showToast(`🏰 ${rc.name} inşa edildi!`);
+      return true;
     }
     if(rc.id!=='bridge'&&rc.id!=='port'&&S.t[ci]===0){
       showToast('🔨 Bu yapı suya inşa edilemez');return false;
@@ -614,18 +657,21 @@
 
   function handleGameTap(e){
     if(!gameActive)return false;
+    if(typeof isInsideHouse==='function'&&isInsideHouse())return true;
     const hit=typeof pickHit==='function'?pickHit(e):null;
     const ci=hit?hit.cell:pick(e);
     if(ci==null)return false;
     const pt=pos(ci);
+    const d=Math.hypot(pt[0]-av.position.x,pt[1]-av.position.z);
+    if(S.o[ci]&&typeof resolveHouseForObject==='function'&&resolveHouseForObject(S.o[ci])&&d<=3.6){
+      return enterHouse(S.o[ci],typeof footprintAnchor==='function'?footprintAnchor(ci):ci);
+    }
     const opts={cell:ci,pt,hitY:hit?hit.y:null,topY:hit?hit.topY:null,hitFace:hit?hit.face:null};
     if(activeTool==='bow')return triggerGameAction(opts);
     if(activeTool==='hammer'){
-      const d=Math.hypot(pt[0]-av.position.x,pt[1]-av.position.z);
       if(d<=4.6)return triggerGameAction(opts);
       return false;
     }
-    const d=Math.hypot(pt[0]-av.position.x,pt[1]-av.position.z);
     if(activeTool==='axe'&&TREE_IDS.has(S.o[ci])&&d<=3.4)return triggerGameAction(opts);
     if((activeTool==='pick'||activeTool==='shovel')&&d<=4.4)return triggerGameAction(opts);
     if(activeTool==='rod'&&S.t[ci]===0&&d<=4.2)return triggerGameAction(opts);
@@ -728,6 +774,7 @@
         dirtyDraw=true;
       }
     }
+    if(typeof stepHouseInterior==='function')stepHouseInterior(dt);
     if(typeof stepWaterFlow==='function')stepWaterFlow(dt);
     if(renderMode==='rich'&&typeof waterBumpTex!=='undefined'&&waterBumpTex){
       waterBumpTex.offset.x=(waterBumpTex.offset.x+dt*.039)%1;
@@ -768,6 +815,7 @@
   }
 
   function exitGameMode(){
+    if(typeof isInsideHouse==='function'&&isInsideHouse())exitHouse({silent:true});
     gameActive=false;
     stopGameLoop();
     cancelFishing();
@@ -802,6 +850,9 @@
   window.onGameWorldChanged=onGameWorldChanged;
   window.getGameInv=()=>({...inv});
   window.isGameLoopRunning=()=>!!(gameActive&&gameRaf);
+  window.renderGameBuildBar=renderBuildBar;
+  window.renderGameHotbar=renderHotbar;
+  window.selectGameBuild=id=>{activeBuild=id;selectGameTool('hammer')};
 
   if(mode==='game')enterGameMode();
 })();

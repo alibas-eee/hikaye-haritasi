@@ -132,6 +132,14 @@
     <div id="gameHotbar" class="gGlass" role="toolbar" aria-label="Oyun araçları"></div>
     <div id="gameBuildBar" class="gGlass" hidden></div>
   </div>
+  <button id="housePrompt" class="gGlass" type="button" hidden></button>
+  <div id="houseHud" hidden>
+    <div id="houseHudTop" class="gGlass">
+      <strong id="houseTitleBadge">🏠 Ev</strong>
+      <button id="houseEditInsideBtn" type="button">🛋 İçeriyi Düzenle</button>
+      <button id="houseExitBtn" type="button" class="on">🚪 Dışarı Çık (E)</button>
+    </div>
+  </div>
   <div id="gameHint" class="gGlass">WASD: Yürü · Boşluk / F / Tıkla: Kullan · 1–8: Araç · Sürükle: Kamera</div>
 </div></main>
 <section id="story">
@@ -640,6 +648,140 @@
     </div>
     <div class="dlgFoot"><button id="searchShut" type="button">Kapat</button></div>
   </dialog>
+  <dialog id="houseDlg" aria-label="3D Ev Tasarımcısı">
+    <div class="wBox">
+      <div class="hsTopBar">
+        <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">🏰 Ev & Kale Tasarımcısı</strong>
+        <select id="hsSel" aria-label="Tasarlanan yapı" style="min-width:136px"></select>
+        <button id="hsNewBtn" type="button">+ Yeni</button>
+        <select id="hsTplSel" aria-label="Hazır yapı şablonu">
+          <option value="cottage">🏡 Orta Çağ Köy Evi (1×1 · 1 Kat)</option>
+          <option value="tavern">🍺 Orta Çağ Hanı (2×2 · 2 Kat)</option>
+          <option value="manor">🏛 Derebeyi Konağı (2×2 · 2 Kat)</option>
+          <option value="wizard">🧙 Simyacı Kulesi (1×1 · 2 Kat)</option>
+          <option value="castle3">🏰 Orta Çağ Kalesi (3×3 · Zindan + 3 Kat)</option>
+          <option value="castle5">👑 Büyük Şato (5×5 · Zindan + 3 Kat)</option>
+          <option value="empty">✨ Boş Oda</option>
+        </select>
+        <button id="hsTplApply" type="button" title="Seçili şablonu bu yapıya uygula">Şablonu Uygula</button>
+        <button id="hsDelBtn" type="button" style="margin-left:auto">Sil</button>
+      </div>
+      <div class="hsLayout">
+        <div class="hsStage">
+          <div class="hsStageCol">
+            <div class="hsSubBar">
+              <div class="hsFloorSw" role="group" aria-label="Düzenlenen kat">
+                <button id="hsFlBBtn" type="button" style="padding:2px 6px;font-size:11.5px" title="Zindan / Bodrum (-1. Kat)">Zindan</button>
+                <button id="hsFl0Btn" type="button" class="on" style="padding:2px 6px;font-size:11.5px">1. Kat</button>
+                <button id="hsFl1Btn" type="button" style="padding:2px 6px;font-size:11.5px" title="2. Katı aç ve düzenle">2. Kat</button>
+                <button id="hsFl2Btn" type="button" style="padding:2px 6px;font-size:11.5px" title="3. Kat / Mazgallı Kale Terası">3. Kat</button>
+              </div>
+              <button id="hsDoorToolBtn" type="button" style="padding:2px 6px;font-size:12px" title="Dış duvar kenarına tıklayarak kapının yerini seç">🚪 Kapı</button>
+              <button id="hsWinToolBtn" type="button" style="padding:2px 6px;font-size:12px" title="Dış duvar kenarına tıklayarak pencere ekle / kaldır">🪟 Pencere</button>
+              <button id="hsRotBtn" type="button" style="margin-left:auto;padding:2px 6px;font-size:12px" title="Yerleştirme yönünü 90° döndür (R)">↻ 0°</button>
+              <button id="hsEraseBtn" type="button" style="padding:2px 6px;font-size:12px" title="Karedeki eşyayı sil">Silgi</button>
+            </div>
+            <div id="hsGridWrap"><div id="hsGrid" aria-label="Ev kat planı ızgarası"></div></div>
+            <div id="hsPlanHint" class="mute" style="font-size:11px">Sol tık: Koy/Döndür · Sağ tık: Sil · Kenar karelere Kapı / Pencere koyabilirsin</div>
+          </div>
+          <div class="hsStageCol">
+            <div class="hsSubBar">
+              <strong style="font-size:13px">Canlı 3D Önizleme</strong>
+              <button id="hsViewMode" type="button" style="margin-left:auto;padding:2px 8px;font-size:12px">İç Mekân</button>
+              <button id="hsNight" type="button" style="padding:2px 8px;font-size:12px">🌙 Gece</button>
+            </div>
+            <div id="hsPrev"></div>
+            <div id="hsMeta" class="mute" style="font-size:12px"></div>
+          </div>
+        </div>
+        <div class="hsSide">
+          <div class="hsTabs" role="tablist">
+            <button id="hsTabBtnFurn" type="button" class="on" role="tab">🛋 Mobilya</button>
+            <button id="hsTabBtnStruct" type="button" role="tab">📐 Oda & Zemin</button>
+            <button id="hsTabBtnExt" type="button" role="tab">🏡 Dış Cephe</button>
+          </div>
+          <div id="hsTabFurn" class="hsPanel">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="mute" style="font-size:12px">Renk tonu:</span>
+              <input id="hsItemCol" type="color" value="#a64338" aria-label="Eşya rengi" style="width:32px;height:26px;padding:1px">
+              <button id="hsItemColReset" type="button" style="padding:2px 7px;font-size:11px" title="Varsayılan doğal rengi kullan">Doğal renk</button>
+              <button id="hsClearItems" type="button" style="margin-left:auto;padding:2px 7px;font-size:11px">Eşyaları temizle</button>
+            </div>
+            <div id="hsFurnGrid" class="hsPalette"></div>
+            <div id="hsCustomWrap" hidden>
+              <div class="mute" style="font-size:12px;margin:4px 0">Özel Nesnelerim</div>
+              <div id="hsCustomGrid" class="hsPalette"></div>
+            </div>
+          </div>
+          <div id="hsTabStruct" class="hsPanel" hidden>
+            <div class="hsRow"><label for="hsName">Ev adı</label><input id="hsName" placeholder="Ör. Göl Kenarı Kulübe" style="flex:1"></div>
+            <div class="hsRow">
+              <label for="hsSize">İç oda</label>
+              <select id="hsSize">
+                <option value="6x6">6×6 (Kulübe)</option>
+                <option value="8x8">8×8 (Standart)</option>
+                <option value="10x8">10×8 (Han)</option>
+                <option value="10x10">10×10 (Konak)</option>
+                <option value="12x10">12×10 (Kale Salonu)</option>
+              </select>
+              <label for="hsStories">Kat</label>
+              <select id="hsStories" aria-label="Kat sayısı">
+                <option value="1">1 Kat</option>
+                <option value="2">2 Kat</option>
+                <option value="3">3 Kat + Teras</option>
+              </select>
+              <label class="chip" style="cursor:pointer"><input id="hsBasement" type="checkbox"> Zindan (-1)</label>
+            </div>
+            <div class="hsRow">
+              <label for="hsIntWall">Sıva duvar</label><input id="hsIntWall" type="color" value="#d8cab0" style="width:36px;height:28px;padding:2px">
+              <label for="hsTrim">Meşe kiriş</label><input id="hsTrim" type="color" value="#4a321e" style="width:36px;height:28px;padding:2px">
+            </div>
+            <div class="hsRow">
+              <label class="chip" style="cursor:pointer"><input id="hsWarmLight" type="checkbox" checked> Sıcak şömine / mum ışığı</label>
+              <button id="hsClearWins" type="button" style="padding:3px 8px;font-size:12px" title="Tüm pencereleri kaldır">Pencereleri temizle</button>
+            </div>
+            <div class="mute" style="font-size:11.5px">💡 <strong>Kapı ve Pencere:</strong> Sol üstteki <strong>🚪 Kapı</strong> veya <strong>🪟 Pencere</strong> düğmesini seçip 2D kat planının herhangi bir dış kenarına tıkla!</div>
+            <div class="mute" style="font-size:12px;margin-top:4px">Zemin fırçası (seçip kat planında boya veya tüm odaya uygula):</div>
+            <div id="hsFloorBtns" class="hsRow"></div>
+          </div>
+          <div id="hsTabExt" class="hsPanel" hidden>
+            <div class="hsRow">
+              <label for="hsExtWall">Dış duvar</label><input id="hsExtWall" type="color" value="#d8cab0" style="width:38px;height:28px;padding:2px">
+              <label for="hsExtRoof">Çatı rengi</label><input id="hsExtRoof" type="color" value="#7a3b2e" style="width:38px;height:28px;padding:2px">
+            </div>
+            <div class="hsRow">
+              <label for="hsFootprint">Haritada kapladığı alan</label>
+              <select id="hsFootprint" aria-label="Haritada kapladığı alan">
+                <option value="1">1×1 Kare (Ev / Kule)</option>
+                <option value="2">2×2 Kare (Han / Konak)</option>
+                <option value="3">3×3 Kare (Kale / Hisar)</option>
+                <option value="5">5×5 Kare (Büyük Şato)</option>
+              </select>
+            </div>
+            <div class="hsRow">
+              <label for="hsRoofType">Mimari / Çatı tipi</label>
+              <select id="hsRoofType">
+                <option value="gable">Beşik / Kırma Çatı</option>
+                <option value="flat">Düz Teras Çatı</option>
+                <option value="dome">Kubbeli Çatı</option>
+                <option value="castle">🏰 Burçlu Kale / Mazgallı</option>
+              </select>
+            </div>
+            <div class="wItem mute" style="font-size:12px;line-height:1.45">
+              <strong>Çoklu Kare Ayak İzi:</strong> 2×2, 3×3 veya 5×5 seçtiğinde haritada otomatik o kadar kareyi kaplar ve altındaki zemini düzleştirir.<br><br>
+              <strong>Oyun modunda Çekiç maliyeti:</strong> 1×1 (4 Odun, 3 Taş) · 2×2 (8 Odun, 6 Taş) · 3×3 Kale (12 Odun, 12 Taş) · 5×5 Büyük Şato (20 Odun, 20 Taş).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dlgFoot">
+      <button id="hsEnterBtn" type="button" class="on">🚪 İçine Gir ve Gez</button>
+      <button id="hsBuildGameBtn" type="button">🔨 Oyunda İnşa Et</button>
+      <button id="hsPlaceMapBtn" type="button">🗺 Haritaya Koy</button>
+      <button id="hsShut" type="button" style="margin-left:auto">Kapat</button>
+    </div>
+  </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/01-sabitler-yardimcilar.js"></script>
 <script src="js/02-veri-semasi-paketleme.js"></script>
@@ -662,5 +804,6 @@
 <script src="js/19-akilli-nesneler.js"></script>
 <script src="js/20-dunyalar-portallar.js"></script>
 <script src="js/21-oyun-modu.js"></script>
+<script src="js/22-ev-tasarimci.js"></script>
 </body>
 </html>

@@ -5,7 +5,8 @@ const OBJ={tree:'Ağaç',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',ca
 const G_KINDS=new Set(['box','cyl','cone','pyr','dome','ball','rock','gem']);
 const SMART_TYPES=new Set(['spin','bob','sway','flicker','pulse','nightGlow','nearOpen','nearGlow','dayHide','dayShow']);
 function customObjById(id){return (S?.customObjs||[]).find(o=>o.id===id)||null}
-function isObjTool(id){return !!(OBJ[id]||customObjById(id))}
+function houseById(id){return (S?.houses||[]).find(h=>h.id===id)||null}
+function isObjTool(id){return !!(OBJ[id]||customObjById(id)||houseById(id))}
 function normCustomObj(o,idx=0){
   if(!o||typeof o!=='object')return null;
   const rawId=String(o.id||'').trim().replace(/[^a-zA-Z0-9_-]/g,'');
@@ -65,6 +66,126 @@ function normCustomObjs(arr){
   const seen=new Set(),out=[];
   arr.forEach((o,i)=>{
     const n=normCustomObj(o,i);
+    if(n&&!seen.has(n.id)){seen.add(n.id);out.push(n)}
+  });
+  return out;
+}
+const HOUSE_FLOORS=new Set(['wood','stone','tile','carpet']);
+const HOUSE_ROOFS=new Set(['gable','flat','dome','castle']);
+const HOUSE_FOOTPRINTS=new Set([1,2,3,5]);
+const isFootprintRef=o=>typeof o==='string'&&o.startsWith('@:');
+function footprintAnchor(i){
+  if(i==null)return null;
+  const o=S?.o?.[i];
+  if(isFootprintRef(o)){
+    const a=Number(o.slice(2));
+    return Number.isInteger(a)&&a>=0&&a<N*N?a:i;
+  }
+  return i;
+}
+function houseFootprint(objId){
+  const h=houseById(objId);
+  return h&&HOUSE_FOOTPRINTS.has(h.footprint)?h.footprint:1;
+}
+function footprintCells(center,fp=1,gridN=N){
+  if(center==null||center<0||center>=gridN*gridN)return null;
+  if(fp<=1)return [center];
+  const cx=center%gridN,cz=Math.floor(center/gridN);
+  const start=fp===2?0:-Math.floor(fp/2);
+  const end=start+fp-1;
+  if(cx+start<0||cz+start<0||cx+end>=gridN||cz+end>=gridN)return null;
+  const out=[];
+  for(let dz=start;dz<=end;dz++)for(let dx=start;dx<=end;dx++){
+    out.push((cz+dz)*gridN+(cx+dx));
+  }
+  return out;
+}
+function normHouse(h,idx=0){
+  if(!h||typeof h!=='object')return null;
+  const rawId=String(h.id||'').trim().replace(/[^a-zA-Z0-9_-]/g,'');
+  const id=rawId&&!OBJ[rawId]&&rawId!=='erase'&&rawId!=='rot'?rawId:('hs_'+Date.now().toString(36)+idx);
+  const w=clamp(Math.round(Number(h.w)||8),6,12);
+  const d=clamp(Math.round(Number(h.d)||8),6,12);
+  const stories=clamp(Math.round(Number(h.stories)||1),1,3);
+  const basement=!!h.basement;
+  const rawFp=Math.round(Number(h.footprint)||1);
+  const footprint=HOUSE_FOOTPRINTS.has(rawFp)?rawFp:1;
+  const minFl=basement?-1:0,maxFl=stories-1;
+  const st=h.style&&typeof h.style==='object'?h.style:{};
+  const style={
+    extWall:validHex(st.extWall)||'#d8cab0',
+    extRoof:validHex(st.extRoof)||'#7a3b2e',
+    roofType:HOUSE_ROOFS.has(st.roofType)?st.roofType:'gable',
+    intWall:validHex(st.intWall)||'#d8cab0',
+    floor:HOUSE_FLOORS.has(st.floor)?st.floor:'wood',
+    trim:validHex(st.trim)||'#4a321e',
+    warmLight:st.warmLight!==false
+  };
+  const floors={};
+  if(h.floors&&typeof h.floors==='object'){
+    for(const key in h.floors){
+      const m=key.match(/^(?:(-?\d+):)?(\d+),(\d+)$/);
+      if(!m)continue;
+      const fl=m[1]!=null?+m[1]:0,gx=+m[2],gz=+m[3];
+      if(fl>=minFl&&fl<=maxFl&&gx<w&&gz<d&&HOUSE_FLOORS.has(h.floors[key])){
+        floors[fl!==0?`${fl}:${gx},${gz}`:`${gx},${gz}`]=h.floors[key];
+      }
+    }
+  }
+  const items=(Array.isArray(h.items)?h.items:[]).map((it,ii)=>{
+    if(!it||typeof it!=='object'||!it.kind)return null;
+    const fl=it.fl!=null?Math.round(Number(it.fl)):0;
+    if(fl<minFl||fl>maxFl)return null;
+    const gx=clamp(Math.round(Number(it.gx)||0),0,w-1);
+    const gz=clamp(Math.round(Number(it.gz)||0),0,d-1);
+    const out={
+      id:String(it.id||('fi_'+ii+'_'+fl+'_'+gx+'_'+gz)),
+      kind:String(it.kind).slice(0,40),
+      gx,gz,
+      rot:Math.round(Number(it.rot)||0)&3
+    };
+    if(fl!==0)out.fl=fl;
+    const col=validHex(it.color);
+    if(col)out.color=col;
+    return out;
+  }).filter(Boolean).slice(0,420);
+  const dWall=h.door&&['N','S','E','W'].includes(h.door.wall)?h.door.wall:'S';
+  const dMax=(dWall==='N'||dWall==='S')?w-2:d-2;
+  const rawDPos=h.door&&h.door.pos!=null?Number(h.door.pos):(h.doorX!=null?Number(h.doorX):Math.floor(((dWall==='N'||dWall==='S')?w:d)/2));
+  const door={wall:dWall,pos:clamp(Math.round(rawDPos),1,Math.max(1,dMax))};
+  const doorKey=`${door.wall}:${door.pos}`;
+  let winSlots=[];
+  if(Array.isArray(h.winSlots)){
+    const seenW=new Set();
+    h.winSlots.forEach(s=>{
+      const m=String(s||'').match(/^(?:(-?\d+):)?([NSEW]):(\d+)$/);
+      if(!m)return;
+      const fl=m[1]!=null?+m[1]:0,wl=m[2],p=+m[3],lim=(wl==='N'||wl==='S')?w:d;
+      if(fl<minFl||fl>maxFl||p<0||p>=lim)return;
+      const normK=fl!==0?`${fl}:${wl}:${p}`:`${wl}:${p}`;
+      if((fl===0&&normK===doorKey)||seenW.has(normK))return;
+      seenW.add(normK);winSlots.push(normK);
+    });
+  }else{
+    const oldW=Array.isArray(h.windows)?h.windows:['N','E','W'];
+    if(oldW.includes('N')){winSlots.push(`N:${Math.max(1,Math.floor(w/3))}`,`N:${Math.min(w-2,Math.floor(w*2/3))}`)}
+    if(oldW.includes('E'))winSlots.push(`E:${Math.floor(d/2)}`);
+    if(oldW.includes('W'))winSlots.push(`W:${Math.floor(d/2)}`);
+    winSlots=[...new Set(winSlots)].filter(k=>k!==doorKey);
+  }
+  return {
+    id,
+    name:String(h.name||'Orta Çağ Evi').trim().slice(0,32)||'Orta Çağ Evi',
+    w,d,stories,basement,footprint,
+    wallH:clamp(Number(h.wallH)||3.1,2.4,4.2),
+    style,floors,items,door,doorX:door.pos,winSlots
+  };
+}
+function normHouses(arr){
+  if(!Array.isArray(arr))return [];
+  const seen=new Set(),out=[];
+  arr.forEach((h,i)=>{
+    const n=normHouse(h,i);
     if(n&&!seen.has(n.id)){seen.add(n.id);out.push(n)}
   });
   return out;
@@ -130,7 +251,7 @@ function fresh(){
   h.fill(1);
   return {
     v:3,at:0,mapAt:0,storyAt:0,mapName:'Ana Dünya',storyName:'Yeni Hikâye',
-    h,t,o,or,cav,k,places:[],customObjs:[],
+    h,t,o,or,cav,k,places:[],customObjs:[],houses:[],
     activeWorld:'w_main',
     worlds:[{id:'w_main',name:'Ana Dünya',atmo:'',size:M,h,t,o,or,cav,k,places:[]}],
     portals:[],

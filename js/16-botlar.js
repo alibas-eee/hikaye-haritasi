@@ -33,8 +33,8 @@
   let bots=[],botSig='',cityCount=0,forestCount=0;
   let botRaf=0,botLast=0,lastIdleRender=0;
 
-  const isSolidObj=o=>!!o&&(SOLID_OBJS.has(o)||!!customObjById(o)?.solid);
-  const isCityObj=o=>!!o&&(CITY_STRUCTS.has(o)||!!customObjById(o)?.city);
+  const isSolidObj=o=>{if(!o)return false;if(SOLID_OBJS.has(o)||houseById(o)||isFootprintRef(o))return true;const co=customObjById(o);return !!(co&&co.solid&&!(co.behaviors||[]).some(b=>b.type==='nearOpen'))};
+  const isCityObj=o=>!!o&&(CITY_STRUCTS.has(o)||!!customObjById(o)?.city||!!houseById(o)||isFootprintRef(o));
   const isWalkableLand=ci=>ci!=null&&ci>=0&&ci<N*N&&S.t[ci]!==0&&!isSolidObj(S.o[ci]);
   const isForestCell=ci=>ci!=null&&ci>=0&&ci<N*N&&S.t[ci]!==0&&!isSolidObj(S.o[ci])&&(S.t[ci]===3||S.o[ci]==='tree');
   const shortAngleDiff=(a,b)=>{

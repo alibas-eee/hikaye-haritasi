@@ -7,7 +7,7 @@ const noise2=(x,z)=>{
   return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
 };
 const FLAT_OBJ=new Set(['house','tower','port','camp','bridge']);
-const isFlatObj=o=>!!o&&(FLAT_OBJ.has(o)||!!customObjById(o)?.flat);
+const isFlatObj=o=>!!o&&(FLAT_OBJ.has(o)||!!customObjById(o)?.flat||!!houseById(o)||isFootprintRef(o));
 const top_=i=>i==null||i<0||i>=S.h.length?.4:(S.t[i]===0?S.h[i]*.4+.25:S.h[i]*.4+.4);
 const pos=i=>{const c=i==null?0:clamp(Math.floor(i),0,N*N-1);return [c%N-N/2+.5,Math.floor(c/N)-N/2+.5]};
 
@@ -535,27 +535,150 @@ function chunk(cx,cz,s){
         put('cyl','#63676a',-.3,.08,.26,.16,.24,.16);
         put('cyl','#63676a',.3,.08,-.26,.16,.24,.16);
         put('cyl','#63676a',.3,.08,.26,.16,.24,.16);
+      }else if(isFootprintRef(o)){
+        continue;
       }else{
-        const co=customObjById(o);
-        if(co&&co.parts.length){
-          const rot=explicitRot??(co.randRot?(Math.floor(r1*4)*Math.PI)/2:0);
-          const cg=makeObjGrp(rot);
-          const smart=typeof isSmartObj==='function'&&isSmartObj(co);
-          const needOwnGlow=smart&&(co.behaviors||[]).some(b=>b.type==='nearGlow'||b.type==='nightGlow');
-          const pEntries=smart?[]:null;
-          co.parts.forEach(p=>{
-            const opts=p.em?{em:p.c,ei:.45,cast:false}:{};
-            const m=mesh(p.g,p.c,p.x,p.y,p.z,p.sx,p.sy,p.sz,cg,opts);
-            let ownMat=false;
-            if(needOwnGlow&&p.em&&m.material&&typeof m.material.clone==='function'){
-              m.material=m.material.clone();
-              ownMat=true;
+        const hs=houseById(o);
+        if(hs){
+          const fp=hs.footprint||1;
+          const hg=makeObjGrp(explicitRot??0);
+          if(fp===2){hg.position.x+=.5;hg.position.z+=.5}
+          const st=hs.style||{};
+          const wc=st.extWall||'#d8cab0',rc=st.extRoof||'#7a3b2e',tc=st.trim||'#4a321e';
+          const two=(hs.stories||1)>=2,three=(hs.stories||1)>=3;
+          const isCastle=st.roofType==='castle'||fp>=3;
+          const wOpts=st.warmLight!==false?{em:'#ff9d2e',ei:.42,cast:false}:{};
+
+          if(isCastle){
+            /* 🏰 Gerçek çoklu kare Orta Çağ Kalesi (1×1, 2×2, 3×3, 5×5): köşe burçları, mazgallı surlar, kemerli kapı, bayraklar ve iç kule! */
+            const span=fp===1?.86:fp-.24;
+            const half=span/2;
+            const wallCol=wc==='#d8cab0'?'#8a8d91':wc;
+            const stoneDk='#65686c',iron='#2c2f34';
+            const wallH=fp>=5?1.55:fp>=3?1.22:fp>=2?.95:.68;
+            const wallT=fp>=3?.32:fp>=2?.22:.14;
+            /* taş avlu tabanı */
+            mesh('box','#777a7e',0,.06,0,span+.14,.12,span+.14,hg);
+            /* 4 çevre sur duvarı (güneyde kapı boşluklu) */
+            mesh('box',wallCol,0,wallH/2+.08,-half+wallT/2,span,wallH,wallT,hg);
+            mesh('box',wallCol,-half+wallT/2,wallH/2+.08,0,wallT,wallH,span,hg);
+            mesh('box',wallCol,half-wallT/2,wallH/2+.08,0,wallT,wallH,span,hg);
+            const gateW=fp>=5?1.15:fp>=3?.86:fp>=2?.62:.34;
+            const sideW=Math.max(.1,(span-gateW)/2);
+            mesh('box',wallCol,-half+sideW/2,wallH/2+.08,half-wallT/2,sideW,wallH,wallT,hg);
+            mesh('box',wallCol,half-sideW/2,wallH/2+.08,half-wallT/2,sideW,wallH,wallT,hg);
+            /* kemerli kapı evi + demir parmaklık */
+            mesh('box',stoneDk,0,wallH+.14,half-wallT/2,gateW+.36,.42,wallT+.18,hg);
+            mesh('box',iron,0,wallH*.44+.08,half-.02,gateW*.78,wallH*.72,.06,hg);
+            /* üst mazgal dişleri */
+            const mCnt=fp>=5?7:fp>=3?5:3;
+            const mSz=span/(mCnt*2.1);
+            for(let mi=0;mi<mCnt;mi++){
+              const p=-half+.25+(mi/(Math.max(1,mCnt-1)))*(span-.5);
+              mesh('box',stoneDk,p,wallH+.16,-half+wallT/2,mSz,.18,wallT+.04,hg);
+              mesh('box',stoneDk,p,wallH+.16,half-wallT/2,mSz,.18,wallT+.04,hg);
+              mesh('box',stoneDk,-half+wallT/2,wallH+.16,p,wallT+.04,.18,mSz,hg);
+              mesh('box',stoneDk,half-wallT/2,wallH+.16,p,wallT+.04,.18,mSz,hg);
             }
-            const rx=(p.rx||0)*Math.PI/180,ry=(p.ry||0)*Math.PI/180,rz=(p.rz||0)*Math.PI/180;
-            if(rx||ry||rz)m.rotation.set(rx,ry,rz);
-            if(pEntries)pEntries.push({mesh:m,tag:p.tag||'',ownMat,bx:p.x,by:p.y,bz:p.z,bsx:p.sx,bsy:p.sy,bsz:p.sz,brx:rx,bry:ry,brz:rz});
-          });
-          if(pEntries&&typeof registerSmartObj==='function')registerSmartObj(cz*100+cx,co,x,y,z,pEntries);
+            /* 4 köşe yuvarlak taş burç kulesi + koni çatı veya mazgal + sancak */
+            const tRad=fp>=5?.62:fp>=3?.44:fp>=2?.3:.18;
+            const tH=wallH+(fp>=5?.95:fp>=3?.65:fp>=2?.42:.28);
+            for(const [cx,cz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){
+              const tx=cx*(half-.04),tz=cz*(half-.04);
+              mesh('cyl',wallCol,tx,tH/2+.08,tz,tRad*2,tH,tRad*2,hg);
+              mesh('cyl',stoneDk,tx,tH+.14,tz,tRad*2.22,.16,tRad*2.22,hg);
+              if(st.roofType==='castle'){
+                mesh('cone',rc,tx,tH+.22+tRad*.95,tz,tRad*2.35,tRad*1.9,tRad*2.35,hg);
+                mesh('cyl','#4a321e',tx,tH+.22+tRad*2.1,tz,.03,.42,.03,hg);
+                mesh('box',rc,tx+.13,tH+.22+tRad*2.2,tz,.24,.13,.03,hg);
+              }
+            }
+            /* İç Kale (Keep) — 2×2, 3×3 ve 5×5 kalelerin ortasında yükselen ana şato kulesi */
+            if(fp>=2){
+              const kW=fp>=5?2.1:fp>=3?1.28:.86;
+              const kH=wallH+(three?1.55:two?1.05:.65);
+              mesh('box',wallCol,0,kH/2+.08,-span*.06,kW,kH,kW*.92,hg);
+              mesh('box',stoneDk,0,kH+.14,-span*.06,kW+.16,.16,kW*.92+.16,hg);
+              /* ana kule çatısı veya bayraklı teras */
+              mesh('cyl','#4a321e',0,kH+.55,-span*.06,.045,.75,.045,hg);
+              mesh('box',rc,.24,kH+.78,-span*.06,.46,.24,.04,hg);
+              /* iç kale ışıklı pencereleri */
+              const wY1=wallH*.72+.2,wY2=kH-.32;
+              mesh('box','#ffbe55',-kW*.24,wY2,kW*.46-span*.06+.02,.16,.22,.03,hg,wOpts);
+              mesh('box','#ffbe55',kW*.24,wY2,kW*.46-span*.06+.02,.16,.22,.03,hg,wOpts);
+              if(two){
+                mesh('box','#ffbe55',-kW*.24,wY1,kW*.46-span*.06+.02,.15,.2,.03,hg,wOpts);
+                mesh('box','#ffbe55',kW*.24,wY1,kW*.46-span*.06+.02,.15,.2,.03,hg,wOpts);
+              }
+              if((hs.items||[]).some(it=>it.kind==='fireplace'||it.kind==='stove')){
+                mesh('box',stoneDk,kW*.3,kH+.36,-kW*.25-span*.06,.22,.56,.22,hg);
+              }
+            }
+          }else{
+            /* 1×1 veya 2×2 Orta Çağ Evi / Han / Konak */
+            const scaleM=fp===2?2.05:1;
+            const sx=clamp(.64+(hs.w-6)*.04,.64,.88)*scaleM;
+            const sz=clamp(.62+(hs.d-6)*.04,.62,.86)*scaleM;
+            const h1=.4*scaleM,h2=.34*scaleM;
+            mesh('box','#6e7073',0,.06*scaleM,0,sx+.1*scaleM,.12*scaleM,sz+.1*scaleM,hg);
+            mesh('box',wc,0,.12*scaleM+h1/2,0,sx,h1,sz,hg);
+            let roofBase=.12*scaleM+h1;
+            if(two){
+              mesh('box',tc,0,roofBase,0,sx+.08*scaleM,.05*scaleM,sz+.08*scaleM,hg);
+              mesh('box',wc,0,roofBase+h2/2,0,sx+.05*scaleM,h2,sz+.05*scaleM,hg);
+              roofBase+=h2;
+              mesh('box',tc,0,roofBase,0,sx+.08*scaleM,.04*scaleM,sz+.08*scaleM,hg);
+              const wy2=roofBase-h2*.48;
+              mesh('box','#ffbe55',-sx*.26,wy2,sz/2+.038*scaleM,.1*scaleM,.12*scaleM,.02*scaleM,hg,wOpts);
+              mesh('box','#ffbe55',sx*.26,wy2,sz/2+.038*scaleM,.1*scaleM,.12*scaleM,.02*scaleM,hg,wOpts);
+              mesh('box','#ffbe55',sx/2+.038*scaleM,wy2,0,.02*scaleM,.12*scaleM,.14*scaleM,hg,wOpts);
+              mesh('box','#ffbe55',-sx/2-.038*scaleM,wy2,0,.02*scaleM,.12*scaleM,.14*scaleM,hg,wOpts);
+            }
+            if(three){
+              mesh('box',wc,0,roofBase+h2*.45,0,sx+.04*scaleM,h2*.9,sz+.04*scaleM,hg);
+              roofBase+=h2*.9;
+            }
+            if(st.roofType==='flat'){
+              mesh('box',rc,0,roofBase+.04*scaleM,0,sx+.1*scaleM,.07*scaleM,sz+.1*scaleM,hg);
+              mesh('box',tc,0,roofBase+.08*scaleM,0,sx+.05*scaleM,.04*scaleM,sz+.05*scaleM,hg);
+            }else if(st.roofType==='dome'){
+              mesh('dome',rc,0,roofBase,0,sx+.14*scaleM,.52*scaleM,sz+.14*scaleM,hg);
+            }else{
+              mesh('pyr',rc,0,roofBase+.2*scaleM,0,sx*1.42,.44*scaleM,sz*1.42,hg).rotation.y=Math.PI/4;
+            }
+            mesh('box',tc,0,.22*scaleM,sz/2+.015*scaleM,.18*scaleM,.32*scaleM,.03*scaleM,hg);
+            mesh('ball','#c99a2e',.05*scaleM,.21*scaleM,sz/2+.035*scaleM,.04*scaleM,.04*scaleM,.04*scaleM,hg);
+            const wy1=.12*scaleM+h1*.52;
+            mesh('box','#ffbe55',-sx*.28,wy1,sz/2+.012*scaleM,.11*scaleM,.13*scaleM,.02*scaleM,hg,wOpts);
+            mesh('box','#ffbe55',sx*.28,wy1,sz/2+.012*scaleM,.11*scaleM,.13*scaleM,.02*scaleM,hg,wOpts);
+            mesh('box','#ffbe55',sx/2+.012*scaleM,wy1,0,.02*scaleM,.13*scaleM,.14*scaleM,hg,wOpts);
+            mesh('box','#ffbe55',-sx/2-.012*scaleM,wy1,0,.02*scaleM,.13*scaleM,.14*scaleM,hg,wOpts);
+            if((hs.items||[]).some(it=>it.kind==='fireplace'||it.kind==='stove')){
+              mesh('box','#777a7d',sx*.24,roofBase+.24*scaleM,-sz*.2,.13*scaleM,.42*scaleM,.13*scaleM,hg);
+            }
+          }
+        }else{
+          const co=customObjById(o);
+          if(co&&co.parts.length){
+            const rot=explicitRot??(co.randRot?(Math.floor(r1*4)*Math.PI)/2:0);
+            const cg=makeObjGrp(rot);
+            const smart=typeof isSmartObj==='function'&&isSmartObj(co);
+            const needOwnGlow=smart&&(co.behaviors||[]).some(b=>b.type==='nearGlow'||b.type==='nightGlow');
+            const pEntries=smart?[]:null;
+            co.parts.forEach(p=>{
+              const opts=p.em?{em:p.c,ei:.45,cast:false}:{};
+              const m=mesh(p.g,p.c,p.x,p.y,p.z,p.sx,p.sy,p.sz,cg,opts);
+              let ownMat=false;
+              if(needOwnGlow&&p.em&&m.material&&typeof m.material.clone==='function'){
+                m.material=m.material.clone();
+                ownMat=true;
+              }
+              const rx=(p.rx||0)*Math.PI/180,ry=(p.ry||0)*Math.PI/180,rz=(p.rz||0)*Math.PI/180;
+              if(rx||ry||rz)m.rotation.set(rx,ry,rz);
+              if(pEntries)pEntries.push({mesh:m,tag:p.tag||'',ownMat,bx:p.x,by:p.y,bz:p.z,bsx:p.sx,bsy:p.sy,bsz:p.sz,brx:rx,bry:ry,brz:rz});
+            });
+            if(pEntries&&typeof registerSmartObj==='function')registerSmartObj(cz*100+cx,co,x,y,z,pEntries);
+          }
         }
       }
     }
