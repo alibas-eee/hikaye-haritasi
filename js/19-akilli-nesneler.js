@@ -464,7 +464,7 @@ const SMART_OBJECT_LIBRARY=[
       if(!smartEnabled||!liveList.length){smartRaf=0;return}
       smartRaf=requestAnimationFrame(tick);
       if(document.hidden){smartLast=now;return}
-      const busy=playing||mode==='game'||!!camGoal;
+      const busy=playing||mode==='game'||(mode==='mod'&&typeof isWarLoopRunning==='function'&&isWarLoopRunning())||!!camGoal;
       if(!busy&&now-smartIdleRender<33)return;
       const dt=Math.min(.08,Math.max(0,(now-smartLast)/1000));
       smartLast=now;

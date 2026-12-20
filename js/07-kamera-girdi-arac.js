@@ -280,8 +280,13 @@ function apply(i){
   }
   build();
 }
-view.addEventListener('contextmenu',e=>e.preventDefault());
-let downPt=null,hoverPinIdx=-1;
+let downPt=null,rDownPt=null,hoverPinIdx=-1;
+view.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  const moved=rDownPt&&Math.hypot(e.clientX-rDownPt[0],e.clientY-rDownPt[1])>=6;
+  rDownPt=null;
+  if(!moved&&mode==='mod'&&typeof handleModRightClick==='function')handleModRightClick(e);
+});
 function findPinAt(clientX,clientY){
   if(!R||walk||playing||mode!=='story'||!pins.visible||!pins.children.length)return null;
   const r=view.getBoundingClientRect();
@@ -343,6 +348,7 @@ view.addEventListener('pointerleave',hidePinTip);
 view.addEventListener('pointerdown',e=>{
   hidePinTip();
   downPt=e.button===0?[e.clientX,e.clientY]:null;
+  rDownPt=e.button===2?[e.clientX,e.clientY]:null;
   view.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
   if(ptr.size>1){stroke=null;pinch=0;tap=null;downPt=null;return}
   tap=walk&&e.button===0&&!pinning?[e.clientX,e.clientY]:null;
@@ -410,6 +416,7 @@ addEventListener('keydown',e=>{
       if((k===' '||k==='f')&&typeof triggerGameAction==='function'){e.preventDefault();triggerGameAction();return}
     }
   }
+  if(mode==='mod'&&typeof handleModKeydown==='function'&&handleModKeydown(k,e))return;
   if(k===' '&&mode==='story'){e.preventDefault();$('play').click();return}
   if((k==='['||k===']')&&mode==='story'){
     const list=orderedEvents().filter(x=>vis(x.e));
@@ -437,14 +444,18 @@ const end=e=>{
     const handled=mode==='game'&&typeof handleGameTap==='function'&&handleGameTap(e);
     if(!handled){const i=pick(e);if(i!=null)goal=pos(i)}
   }
-  else if(!walk&&tool==='look'&&!pinning&&downPt&&e.type==='pointerup'&&Math.hypot(e.clientX-downPt[0],e.clientY-downPt[1])<5){
-    const hit=findPinAt(e.clientX,e.clientY);
-    if(hit!=null&&S.events[hit.evIndex]){
-      const ev=S.events[hit.evIndex];
-      sel=hit.evIndex;stop();seek(ev.day||1,{camDur:480});story();build();
-    }else if(typeof findPortalAt==='function'){
-      const pHit=findPortalAt(e.clientX,e.clientY);
-      if(pHit&&pHit.isOpen)enterPortal(pHit.portal,pHit.dir);
+  else if(!walk&&tool==='look'&&!pinning&&downPt&&e.type==='pointerup'&&Math.hypot(e.clientX-downPt[0],e.clientY-downPt[1])<6){
+    if(mode==='mod'&&typeof handleModMapClick==='function'){
+      if(e.button===0)handleModMapClick(e);
+    }else{
+      const hit=findPinAt(e.clientX,e.clientY);
+      if(hit!=null&&S.events[hit.evIndex]){
+        const ev=S.events[hit.evIndex];
+        sel=hit.evIndex;stop();seek(ev.day||1,{camDur:480});story();build();
+      }else if(typeof findPortalAt==='function'){
+        const pHit=findPortalAt(e.clientX,e.clientY);
+        if(pHit&&pHit.isOpen)enterPortal(pHit.portal,pHit.dir);
+      }
     }
   }
   downPt=null;tap=null;ptr.delete(e.pointerId);pinch=0;if(stroke){stroke=null;timeUI();save('map');if(typeof rebuildBots==='function'){rebuildBots();draw()}}};
@@ -547,20 +558,22 @@ function syncToolUI(){
   $('itemsBar').hidden=playing||mode!=='story'||tool!=='item';
   $('placesBar').hidden=playing||mode!=='story'||tool!=='place';
 }
-let gameHdrOpen=false;
+let gameHdrOpen=false,modHdrOpen=true;
 function syncPlayChrome(){
   document.body.classList.toggle('playing',playing);
-  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game';
+  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game',isMod=mode==='mod';
   const hdr=document.querySelector('header');
-  if(hdr)hdr.hidden=playing||(isGame&&!gameHdrOpen);
+  if(hdr)hdr.hidden=playing||(isGame&&!gameHdrOpen)||(isMod&&!modHdrOpen);
   const notch=$('gameMenuNotch');
   if(notch){
-    notch.hidden=!isGame;
-    notch.textContent=gameHdrOpen?'▴ Menü':'▾ Menü';
-    notch.setAttribute('aria-expanded',gameHdrOpen);
+    notch.hidden=playing||(!isGame&&!isMod);
+    const isOpen=isGame?gameHdrOpen:modHdrOpen;
+    notch.textContent=isOpen?(isMod?'▴ Gizle':'▴ Menü'):'▾ Menü';
+    notch.setAttribute('aria-expanded',isOpen);
   }
   $('mapDock').hidden=playing||!isMap;
   if($('pngDock'))$('pngDock').hidden=playing||!isPng;
+  if($('modDock'))$('modDock').hidden=playing||!isMod||!modHdrOpen;
   $('storyDock').hidden=playing||!isStory;
   if($('line'))$('line').hidden=playing;
   for(const id of ['dayText','maxDay','speed','autoCamBtn','cinePlayBtn']){
@@ -572,7 +585,11 @@ function syncPlayChrome(){
 }
 if($('gameMenuNotch')){
   $('gameMenuNotch').addEventListener('pointerdown',e=>e.stopPropagation());
-  $('gameMenuNotch').onclick=()=>{gameHdrOpen=!gameHdrOpen;syncPlayChrome()};
+  $('gameMenuNotch').onclick=()=>{
+    if(mode==='mod')modHdrOpen=!modHdrOpen;
+    else gameHdrOpen=!gameHdrOpen;
+    syncPlayChrome();
+  };
 }
 function selectTool(id){
   tool=id;pinning=false;setWalk(id==='walk');
@@ -581,10 +598,11 @@ function selectTool(id){
 }
 function setMode(next){
   const prevMode=mode;
-  mode=(next==='map'||next==='png'||next==='game')?next:'story';
+  mode=(next==='map'||next==='png'||next==='game'||next==='mod')?next:'story';
   try{localStorage.setItem('harita_mode',mode)}catch(e){}
-  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game';
+  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game',isMod=mode==='mod';
   if(prevMode==='game'&&!isGame&&typeof exitGameMode==='function')exitGameMode();
+  if(prevMode==='mod'&&!isMod&&typeof exitModMode==='function')exitModMode();
   if(!isStory){
     if(playing)stop();
     if($('news'))$('news').hidden=true;
@@ -599,6 +617,7 @@ function setMode(next){
   $('modeStory').classList.toggle('on',isStory);
   $('modeStory').setAttribute('aria-pressed',isStory);
   if($('modeGame')){$('modeGame').classList.toggle('on',isGame);$('modeGame').setAttribute('aria-pressed',isGame)}
+  if($('modeMod')){$('modeMod').classList.toggle('on',isMod);$('modeMod').setAttribute('aria-pressed',isMod)}
   if(!isStory&&STORY_TOOL_IDS.has(tool)){tool='look';pinning=false}
   if(!isMap&&(MAP_TOOL_IDS.has(tool)||customObjById(tool)||houseById(tool))){tool='look';pinning=false}
   if(isGame){
@@ -606,6 +625,13 @@ function setMode(next){
     pinning=false;
     setWalk(true);
     if(typeof enterGameMode==='function')enterGameMode();
+  }else if(isMod){
+    gameHdrOpen=false;
+    modHdrOpen=true;
+    pinning=false;
+    tool='look';
+    setWalk(false);
+    if(typeof enterModMode==='function')enterModMode();
   }else{
     gameHdrOpen=false;
     if(prevMode==='game'&&tool!=='walk')setWalk(false);
@@ -618,6 +644,7 @@ if($('modePng'))$('modePng').onclick=()=>{if($('loadDlg')?.open)$('loadDlg').clo
 if($('pngCloseBtn'))$('pngCloseBtn').onclick=()=>setMode('map');
 $('modeStory').onclick=()=>setMode('story');
 if($('modeGame'))$('modeGame').onclick=()=>setMode('game');
+if($('modeMod'))$('modeMod').onclick=()=>setMode('mod');
 $('mapDayBtn').onclick=()=>setMode('story');
 $('undo').onclick=()=>{if(!ready||!hist.length)return;for(const [j,[h,t,o,k,rot]] of hist.pop()){if(k)S.k[j]=k;else delete S.k[j];S.or=S.or||{};if(rot!=null)S.or[j]=rot;else delete S.or[j];const e=k&&at(j,S.day);put(j,e?e[1]:t*HS+h,e?e[2]:o||0);mark(j)}timeUI();build();save('map')};
 

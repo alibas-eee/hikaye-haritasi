@@ -15,6 +15,7 @@
     <button id="modeMap" type="button" aria-pressed="false">Harita</button>
     <button id="modeStory" type="button" class="on" aria-pressed="true">Hikâye</button>
     <button id="modeGame" type="button" aria-pressed="false">Oyun</button>
+    <button id="modeMod" type="button" aria-pressed="false">Mod</button>
   </div>
   <select id="worldSel" aria-label="Aktif dünya" title="Aktif dünyayı değiştir" style="max-width:140px"></select>
   <button id="worldMgrBtn" type="button" title="Dünyalar ve Portallar yönetimi">🌍 Dünyalar</button>
@@ -85,6 +86,18 @@
     <button id="pngCloseBtn" type="button" title="PNG panelini kapat">Kapat</button>
   </div>
 </section>
+<nav id="modDock" class="dock" aria-label="Mod yöneticisi" hidden>
+  <div class="grp">
+    <label class="mute" for="modSel" style="font-size:13px">Mod:</label>
+    <select id="modSel" aria-label="Aktif mod"></select>
+    <button id="modLoadBtn" type="button" class="on" title="Bilgisayardan harici mod (.js) veya birim paketi (.json) yükle">📂 Mod Yükle</button>
+    <button id="modUrlBtn" type="button" title="URL veya mods/ klasöründen harici mod yükle">🌐 URL</button>
+    <button id="modUnloadBtn" type="button" title="Seçili modu kaldır" hidden>✕ Kaldır</button>
+    <input id="modFile" type="file" accept=".js,.json,application/javascript,application/json,text/javascript" multiple hidden>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div id="modCustomDock" class="grp"></div>
+</nav>
 <nav id="storyDock" class="dock" aria-label="Hikâye araçları">
   <div id="storyNav" class="grp"></div>
   <span class="sep" aria-hidden="true"></span>
@@ -141,6 +154,18 @@
     </div>
   </div>
   <div id="gameHint" class="gGlass">WASD: Yürü · Boşluk / F / Tıkla: Kullan · 1–8: Araç · Sürükle: Kamera</div>
+</div><div id="modHudHost" hidden>
+  <div id="modEmptyCard" class="gGlass">
+    <strong style="font-family:Alegreya,Georgia,serif;font-size:18px">🧩 Harici Mod Yükleyici</strong>
+    <p class="mute" style="margin:6px 0 10px;font-size:13px;line-height:1.45">
+      Modlar çekirdek uygulamadan bağımsız olarak dışarıdan yüklenir.<br>
+      <code>mods/savas-modu.js</code> (veya başka bir <code>.js</code> mod dosyasını) seçerek ya da pencereye sürükleyip bırakarak hemen çalıştırabilirsin.
+    </p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button id="modEmptyPickBtn" type="button" class="on">📂 Mod Dosyası Seç (.js)</button>
+      <button id="modEmptyFetchWarBtn" type="button">⚔ mods/savas-modu.js Yükle</button>
+    </div>
+  </div>
 </div></main>
 <section id="story">
   <div id="time">
@@ -782,6 +807,7 @@
       <button id="hsShut" type="button" style="margin-left:auto">Kapat</button>
     </div>
   </dialog>
+  <div id="modDlgHost"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/01-sabitler-yardimcilar.js"></script>
 <script src="js/02-veri-semasi-paketleme.js"></script>
@@ -805,5 +831,6 @@
 <script src="js/20-dunyalar-portallar.js"></script>
 <script src="js/21-oyun-modu.js"></script>
 <script src="js/22-ev-tasarimci.js"></script>
+<script src="js/23-mod-yukleyici.js"></script>
 </body>
 </html>

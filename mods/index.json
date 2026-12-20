@@ -1,0 +1,10 @@
+{
+  "mods": [
+    {
+      "id": "war",
+      "name": "Savaş Modu",
+      "file": "mods/savas-modu.js",
+      "description": "6 Orta Çağ asker sınıfı, savaş düzeni yerleştirme ve 4 taktik muharebe komutu."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 let S=fresh();ensureIds(S);
 let sel=0,tool='look',mode='story',ready=false,docMap=null,docStory=null,hist=[],timerMap,timerStory,pinning=false;
-try{const m=localStorage.getItem('harita_mode');if(m==='map'||m==='story'||m==='png'||m==='game')mode=m}catch(e){}
+try{const m=localStorage.getItem('harita_mode');if(m==='map'||m==='story'||m==='png'||m==='game'||m==='mod')mode=m}catch(e){}
 const fmtDay=(d,long=false)=>{
   d=Math.round(d||1);
   if((S?.maxDay||360)<=360&&d<=360)return 'Gün '+d;

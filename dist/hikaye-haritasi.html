@@ -202,6 +202,8 @@ body.playing #news:not(.big) div{display:none}
 .hsPalette{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:5px}
 .hsPalette button{display:flex;align-items:center;gap:5px;padding:5px 7px;font-size:12px;text-align:left}
 .hsPalette button.on{border-color:var(--acc);background:var(--bg);box-shadow:inset 3px 0 var(--acc)}
+#modHudHost{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;padding:30px 10px 10px;gap:8px}
+#modEmptyCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:min(440px,92vw);padding:16px 20px;text-align:center}
 </style>
 </head>
 <body>
@@ -211,6 +213,7 @@ body.playing #news:not(.big) div{display:none}
     <button id="modeMap" type="button" aria-pressed="false">Harita</button>
     <button id="modeStory" type="button" class="on" aria-pressed="true">Hikâye</button>
     <button id="modeGame" type="button" aria-pressed="false">Oyun</button>
+    <button id="modeMod" type="button" aria-pressed="false">Mod</button>
   </div>
   <select id="worldSel" aria-label="Aktif dünya" title="Aktif dünyayı değiştir" style="max-width:140px"></select>
   <button id="worldMgrBtn" type="button" title="Dünyalar ve Portallar yönetimi">🌍 Dünyalar</button>
@@ -281,6 +284,18 @@ body.playing #news:not(.big) div{display:none}
     <button id="pngCloseBtn" type="button" title="PNG panelini kapat">Kapat</button>
   </div>
 </section>
+<nav id="modDock" class="dock" aria-label="Mod yöneticisi" hidden>
+  <div class="grp">
+    <label class="mute" for="modSel" style="font-size:13px">Mod:</label>
+    <select id="modSel" aria-label="Aktif mod"></select>
+    <button id="modLoadBtn" type="button" class="on" title="Bilgisayardan harici mod (.js) veya birim paketi (.json) yükle">📂 Mod Yükle</button>
+    <button id="modUrlBtn" type="button" title="URL veya mods/ klasöründen harici mod yükle">🌐 URL</button>
+    <button id="modUnloadBtn" type="button" title="Seçili modu kaldır" hidden>✕ Kaldır</button>
+    <input id="modFile" type="file" accept=".js,.json,application/javascript,application/json,text/javascript" multiple hidden>
+  </div>
+  <span class="sep" aria-hidden="true"></span>
+  <div id="modCustomDock" class="grp"></div>
+</nav>
 <nav id="storyDock" class="dock" aria-label="Hikâye araçları">
   <div id="storyNav" class="grp"></div>
   <span class="sep" aria-hidden="true"></span>
@@ -337,6 +352,18 @@ body.playing #news:not(.big) div{display:none}
     </div>
   </div>
   <div id="gameHint" class="gGlass">WASD: Yürü · Boşluk / F / Tıkla: Kullan · 1–8: Araç · Sürükle: Kamera</div>
+</div><div id="modHudHost" hidden>
+  <div id="modEmptyCard" class="gGlass">
+    <strong style="font-family:Alegreya,Georgia,serif;font-size:18px">🧩 Harici Mod Yükleyici</strong>
+    <p class="mute" style="margin:6px 0 10px;font-size:13px;line-height:1.45">
+      Modlar çekirdek uygulamadan bağımsız olarak dışarıdan yüklenir.<br>
+      <code>mods/savas-modu.js</code> (veya başka bir <code>.js</code> mod dosyasını) seçerek ya da pencereye sürükleyip bırakarak hemen çalıştırabilirsin.
+    </p>
+    <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+      <button id="modEmptyPickBtn" type="button" class="on">📂 Mod Dosyası Seç (.js)</button>
+      <button id="modEmptyFetchWarBtn" type="button">⚔ mods/savas-modu.js Yükle</button>
+    </div>
+  </div>
 </div></main>
 <section id="story">
   <div id="time">
@@ -978,6 +1005,7 @@ body.playing #news:not(.big) div{display:none}
       <button id="hsShut" type="button" style="margin-left:auto">Kapat</button>
     </div>
   </dialog>
+  <div id="modDlgHost"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 let N=64,seq=1;const HMAX=20,HB=5,HS=32,HM=31,$=id=>document.getElementById(id);
@@ -1448,7 +1476,7 @@ function packStory(s){
 }
 let S=fresh();ensureIds(S);
 let sel=0,tool='look',mode='story',ready=false,docMap=null,docStory=null,hist=[],timerMap,timerStory,pinning=false;
-try{const m=localStorage.getItem('harita_mode');if(m==='map'||m==='story'||m==='png'||m==='game')mode=m}catch(e){}
+try{const m=localStorage.getItem('harita_mode');if(m==='map'||m==='story'||m==='png'||m==='game'||m==='mod')mode=m}catch(e){}
 const fmtDay=(d,long=false)=>{
   d=Math.round(d||1);
   if((S?.maxDay||360)<=360&&d<=360)return 'Gün '+d;
@@ -2984,8 +3012,13 @@ function apply(i){
   }
   build();
 }
-view.addEventListener('contextmenu',e=>e.preventDefault());
-let downPt=null,hoverPinIdx=-1;
+let downPt=null,rDownPt=null,hoverPinIdx=-1;
+view.addEventListener('contextmenu',e=>{
+  e.preventDefault();
+  const moved=rDownPt&&Math.hypot(e.clientX-rDownPt[0],e.clientY-rDownPt[1])>=6;
+  rDownPt=null;
+  if(!moved&&mode==='mod'&&typeof handleModRightClick==='function')handleModRightClick(e);
+});
 function findPinAt(clientX,clientY){
   if(!R||walk||playing||mode!=='story'||!pins.visible||!pins.children.length)return null;
   const r=view.getBoundingClientRect();
@@ -3047,6 +3080,7 @@ view.addEventListener('pointerleave',hidePinTip);
 view.addEventListener('pointerdown',e=>{
   hidePinTip();
   downPt=e.button===0?[e.clientX,e.clientY]:null;
+  rDownPt=e.button===2?[e.clientX,e.clientY]:null;
   view.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);
   if(ptr.size>1){stroke=null;pinch=0;tap=null;downPt=null;return}
   tap=walk&&e.button===0&&!pinning?[e.clientX,e.clientY]:null;
@@ -3114,6 +3148,7 @@ addEventListener('keydown',e=>{
       if((k===' '||k==='f')&&typeof triggerGameAction==='function'){e.preventDefault();triggerGameAction();return}
     }
   }
+  if(mode==='mod'&&typeof handleModKeydown==='function'&&handleModKeydown(k,e))return;
   if(k===' '&&mode==='story'){e.preventDefault();$('play').click();return}
   if((k==='['||k===']')&&mode==='story'){
     const list=orderedEvents().filter(x=>vis(x.e));
@@ -3141,14 +3176,18 @@ const end=e=>{
     const handled=mode==='game'&&typeof handleGameTap==='function'&&handleGameTap(e);
     if(!handled){const i=pick(e);if(i!=null)goal=pos(i)}
   }
-  else if(!walk&&tool==='look'&&!pinning&&downPt&&e.type==='pointerup'&&Math.hypot(e.clientX-downPt[0],e.clientY-downPt[1])<5){
-    const hit=findPinAt(e.clientX,e.clientY);
-    if(hit!=null&&S.events[hit.evIndex]){
-      const ev=S.events[hit.evIndex];
-      sel=hit.evIndex;stop();seek(ev.day||1,{camDur:480});story();build();
-    }else if(typeof findPortalAt==='function'){
-      const pHit=findPortalAt(e.clientX,e.clientY);
-      if(pHit&&pHit.isOpen)enterPortal(pHit.portal,pHit.dir);
+  else if(!walk&&tool==='look'&&!pinning&&downPt&&e.type==='pointerup'&&Math.hypot(e.clientX-downPt[0],e.clientY-downPt[1])<6){
+    if(mode==='mod'&&typeof handleModMapClick==='function'){
+      if(e.button===0)handleModMapClick(e);
+    }else{
+      const hit=findPinAt(e.clientX,e.clientY);
+      if(hit!=null&&S.events[hit.evIndex]){
+        const ev=S.events[hit.evIndex];
+        sel=hit.evIndex;stop();seek(ev.day||1,{camDur:480});story();build();
+      }else if(typeof findPortalAt==='function'){
+        const pHit=findPortalAt(e.clientX,e.clientY);
+        if(pHit&&pHit.isOpen)enterPortal(pHit.portal,pHit.dir);
+      }
     }
   }
   downPt=null;tap=null;ptr.delete(e.pointerId);pinch=0;if(stroke){stroke=null;timeUI();save('map');if(typeof rebuildBots==='function'){rebuildBots();draw()}}};
@@ -3251,20 +3290,22 @@ function syncToolUI(){
   $('itemsBar').hidden=playing||mode!=='story'||tool!=='item';
   $('placesBar').hidden=playing||mode!=='story'||tool!=='place';
 }
-let gameHdrOpen=false;
+let gameHdrOpen=false,modHdrOpen=true;
 function syncPlayChrome(){
   document.body.classList.toggle('playing',playing);
-  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game';
+  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game',isMod=mode==='mod';
   const hdr=document.querySelector('header');
-  if(hdr)hdr.hidden=playing||(isGame&&!gameHdrOpen);
+  if(hdr)hdr.hidden=playing||(isGame&&!gameHdrOpen)||(isMod&&!modHdrOpen);
   const notch=$('gameMenuNotch');
   if(notch){
-    notch.hidden=!isGame;
-    notch.textContent=gameHdrOpen?'▴ Menü':'▾ Menü';
-    notch.setAttribute('aria-expanded',gameHdrOpen);
+    notch.hidden=playing||(!isGame&&!isMod);
+    const isOpen=isGame?gameHdrOpen:modHdrOpen;
+    notch.textContent=isOpen?(isMod?'▴ Gizle':'▴ Menü'):'▾ Menü';
+    notch.setAttribute('aria-expanded',isOpen);
   }
   $('mapDock').hidden=playing||!isMap;
   if($('pngDock'))$('pngDock').hidden=playing||!isPng;
+  if($('modDock'))$('modDock').hidden=playing||!isMod||!modHdrOpen;
   $('storyDock').hidden=playing||!isStory;
   if($('line'))$('line').hidden=playing;
   for(const id of ['dayText','maxDay','speed','autoCamBtn','cinePlayBtn']){
@@ -3276,7 +3317,11 @@ function syncPlayChrome(){
 }
 if($('gameMenuNotch')){
   $('gameMenuNotch').addEventListener('pointerdown',e=>e.stopPropagation());
-  $('gameMenuNotch').onclick=()=>{gameHdrOpen=!gameHdrOpen;syncPlayChrome()};
+  $('gameMenuNotch').onclick=()=>{
+    if(mode==='mod')modHdrOpen=!modHdrOpen;
+    else gameHdrOpen=!gameHdrOpen;
+    syncPlayChrome();
+  };
 }
 function selectTool(id){
   tool=id;pinning=false;setWalk(id==='walk');
@@ -3285,10 +3330,11 @@ function selectTool(id){
 }
 function setMode(next){
   const prevMode=mode;
-  mode=(next==='map'||next==='png'||next==='game')?next:'story';
+  mode=(next==='map'||next==='png'||next==='game'||next==='mod')?next:'story';
   try{localStorage.setItem('harita_mode',mode)}catch(e){}
-  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game';
+  const isMap=mode==='map',isPng=mode==='png',isStory=mode==='story',isGame=mode==='game',isMod=mode==='mod';
   if(prevMode==='game'&&!isGame&&typeof exitGameMode==='function')exitGameMode();
+  if(prevMode==='mod'&&!isMod&&typeof exitModMode==='function')exitModMode();
   if(!isStory){
     if(playing)stop();
     if($('news'))$('news').hidden=true;
@@ -3303,6 +3349,7 @@ function setMode(next){
   $('modeStory').classList.toggle('on',isStory);
   $('modeStory').setAttribute('aria-pressed',isStory);
   if($('modeGame')){$('modeGame').classList.toggle('on',isGame);$('modeGame').setAttribute('aria-pressed',isGame)}
+  if($('modeMod')){$('modeMod').classList.toggle('on',isMod);$('modeMod').setAttribute('aria-pressed',isMod)}
   if(!isStory&&STORY_TOOL_IDS.has(tool)){tool='look';pinning=false}
   if(!isMap&&(MAP_TOOL_IDS.has(tool)||customObjById(tool)||houseById(tool))){tool='look';pinning=false}
   if(isGame){
@@ -3310,6 +3357,13 @@ function setMode(next){
     pinning=false;
     setWalk(true);
     if(typeof enterGameMode==='function')enterGameMode();
+  }else if(isMod){
+    gameHdrOpen=false;
+    modHdrOpen=true;
+    pinning=false;
+    tool='look';
+    setWalk(false);
+    if(typeof enterModMode==='function')enterModMode();
   }else{
     gameHdrOpen=false;
     if(prevMode==='game'&&tool!=='walk')setWalk(false);
@@ -3322,6 +3376,7 @@ if($('modePng'))$('modePng').onclick=()=>{if($('loadDlg')?.open)$('loadDlg').clo
 if($('pngCloseBtn'))$('pngCloseBtn').onclick=()=>setMode('map');
 $('modeStory').onclick=()=>setMode('story');
 if($('modeGame'))$('modeGame').onclick=()=>setMode('game');
+if($('modeMod'))$('modeMod').onclick=()=>setMode('mod');
 $('mapDayBtn').onclick=()=>setMode('story');
 $('undo').onclick=()=>{if(!ready||!hist.length)return;for(const [j,[h,t,o,k,rot]] of hist.pop()){if(k)S.k[j]=k;else delete S.k[j];S.or=S.or||{};if(rot!=null)S.or[j]=rot;else delete S.or[j];const e=k&&at(j,S.day);put(j,e?e[1]:t*HS+h,e?e[2]:o||0);mark(j)}timeUI();build();save('map')};
 
@@ -6189,7 +6244,7 @@ if($('atmoSel'))$('atmoSel').onchange=()=>{
 let lastShimmer=0,lastWaterFlow=0;
 function shimmerLoop(now){
   requestAnimationFrame(shimmerLoop);
-  if(!R||document.hidden||mode==='game'){lastWaterFlow=now;return}
+  if(!R||document.hidden||mode==='game'||(mode==='mod'&&typeof isWarLoopRunning==='function'&&isWarLoopRunning())){lastWaterFlow=now;return}
   let needRender=false;
   const hasFlow=typeof flowingChunks!=='undefined'&&flowingChunks.size>0;
   if(hasFlow){
@@ -6496,7 +6551,7 @@ setMode(mode);story();build();load();
       if(!botCfg.enabled||!bots.length){botRaf=0;return}
       botRaf=requestAnimationFrame(tickBots);
       if(document.hidden){botLast=now;return}
-      const busyLoop=playing||mode==='game'||!!camGoal;
+      const busyLoop=playing||mode==='game'||(mode==='mod'&&typeof isWarLoopRunning==='function'&&isWarLoopRunning())||!!camGoal;
       if(!busyLoop&&now-lastIdleRender<33)return;
       const dt=Math.min(.08,Math.max(0,(now-botLast)/1000));
       botLast=now;
@@ -8319,7 +8374,7 @@ const SMART_OBJECT_LIBRARY=[
       if(!smartEnabled||!liveList.length){smartRaf=0;return}
       smartRaf=requestAnimationFrame(tick);
       if(document.hidden){smartLast=now;return}
-      const busy=playing||mode==='game'||!!camGoal;
+      const busy=playing||mode==='game'||(mode==='mod'&&typeof isWarLoopRunning==='function'&&isWarLoopRunning())||!!camGoal;
       if(!busy&&now-smartIdleRender<33)return;
       const dt=Math.min(.08,Math.max(0,(now-smartLast)/1000));
       smartLast=now;
@@ -11774,6 +11829,339 @@ const SMART_OBJECT_LIBRARY=[
   window.isHouseInteractReady=()=>!!(nearbyDoorInfo||nearbyFurnInfo);
   window.resolveHouseForObject=resolveHouseForObject;
 })();
+/* Harici Mod Yükleyici ve Eklenti Motoru (HaritaMods API) */
+(function(){
+  const STORE_KEY='harita_ext_mods_v1';
+  const registry=new Map(); /* id -> { def, source, code, styleEl, mounted, state } */
+  let modTabActive=false,activeModId='',autoTried=false,lastRegisteredId='';
+
+  function getApi(){
+    return {
+      THREE,scene,cam,R,view,S,G,mat,mesh,
+      getN:()=>N,
+      getRenderMode:()=>renderMode,
+      getWaterBumpTex:()=>typeof waterBumpTex!=='undefined'?waterBumpTex:null,
+      stepWaterFlow:dt=>typeof stepWaterFlow==='function'?stepWaterFlow(dt):false,
+      pos,cellAt,surfY,open,pick,pickHit,mark,refresh,draw,build,clamp,target,
+      footprintAnchor,footprintCells,houseById,customObjById,
+      $:id=>document.getElementById(id),
+      hudHost:$('modHudHost'),
+      dockHost:$('modCustomDock'),
+      dlgHost:$('modDlgHost'),
+      notify(msg){if($('status'))$('status').textContent=msg}
+    };
+  }
+
+  function saveStoredMods(){
+    const list=[];
+    registry.forEach(entry=>{
+      if(entry.code)list.push({id:entry.def.id,source:entry.source||'',code:entry.code});
+    });
+    try{localStorage.setItem(STORE_KEY,JSON.stringify(list))}catch(e){}
+  }
+
+  function unmountActive(){
+    const entry=registry.get(activeModId);
+    if(!entry||!entry.mounted)return;
+    try{entry.def.unmount&&entry.def.unmount(getApi())}catch(e){console.error('Mod unmount error:',e)}
+    entry.mounted=false;
+    if(entry.styleEl){entry.styleEl.remove();entry.styleEl=null}
+    if($('modCustomDock'))$('modCustomDock').textContent='';
+    if($('modDlgHost'))$('modDlgHost').textContent='';
+    const host=$('modHudHost');
+    if(host){
+      [...host.children].forEach(ch=>{if(ch.id!=='modEmptyCard')ch.remove()});
+    }
+  }
+
+  function mountMod(id){
+    if(activeModId&&activeModId!==id)unmountActive();
+    const entry=registry.get(id);
+    if(!entry){activeModId='';syncModUI();return false}
+    activeModId=id;
+    if(!modTabActive){syncModUI();return true}
+    if(entry.mounted){syncModUI();return true}
+    if(entry.def.styles){
+      const st=document.createElement('style');
+      st.dataset.modId=id;
+      st.textContent=entry.def.styles;
+      document.head.appendChild(st);
+      entry.styleEl=st;
+    }
+    if($('modEmptyCard'))$('modEmptyCard').hidden=true;
+    try{
+      entry.def.mount&&entry.def.mount(getApi());
+      entry.mounted=true;
+    }catch(e){
+      console.error('Mod mount error:',e);
+      if($('status'))$('status').textContent='Mod başlatılamadı: '+(e.message||e);
+    }
+    syncModUI();
+    return entry.mounted;
+  }
+
+  function syncModUI(){
+    const sel=$('modSel'),unBtn=$('modUnloadBtn'),empty=$('modEmptyCard');
+    const mods=[...registry.values()];
+    if(sel){
+      sel.textContent='';
+      if(!mods.length){
+        sel.add(new Option('Yüklü mod yok — 📂 Mod Yükle','',true,true));
+      }else{
+        mods.forEach(m=>{
+          const label=`${m.def.icon||'🧩'} ${m.def.name||m.def.id}${m.def.version?' v'+m.def.version:''}`;
+          sel.add(new Option(label,m.def.id,false,m.def.id===activeModId));
+        });
+      }
+    }
+    if(unBtn)unBtn.hidden=!mods.length;
+    if(empty)empty.hidden=mods.length>0;
+  }
+
+  function register(def){
+    if(!def||typeof def!=='object'||!def.id){
+      throw new Error('Geçersiz mod tanımı (id gerekli)');
+    }
+    const id=String(def.id).trim();
+    if(registry.has(id)&&activeModId===id)unmountActive();
+    const prev=registry.get(id);
+    registry.set(id,{
+      def:{...def,id},
+      source:prev?.source||'',
+      code:prev?.code||'',
+      styleEl:null,
+      mounted:false
+    });
+    lastRegisteredId=id;
+    if(!activeModId||activeModId===id||modTabActive){
+      mountMod(id);
+    }else{
+      syncModUI();
+    }
+    return registry.get(id).def;
+  }
+
+  function loadFromCode(code,sourceLabel='',persist=true){
+    if(typeof code!=='string'||!code.trim())return null;
+    lastRegisteredId='';
+    try{
+      const fn=new Function('HaritaMods','api',code);
+      fn(window.HaritaMods,getApi());
+    }catch(e){
+      console.error('Mod load error:',e);
+      if($('status'))$('status').textContent='Mod yükleme hatası: '+(e.message||e);
+      return null;
+    }
+    const id=lastRegisteredId;
+    if(!id||!registry.has(id)){
+      if($('status'))$('status').textContent='Dosya HaritaMods.register(...) çağrısı içermiyor';
+      return null;
+    }
+    const entry=registry.get(id);
+    entry.source=sourceLabel||id+'.js';
+    entry.code=code;
+    if(persist)saveStoredMods();
+    if(modTabActive)mountMod(id);
+    else{activeModId=id;syncModUI()}
+    if($('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
+    return entry.def;
+  }
+
+  async function loadFromUrl(url,opts={}){
+    const clean=String(url||'').trim();
+    if(!clean)return null;
+    try{
+      const res=await fetch(clean,{cache:'no-store'});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const text=await res.text();
+      if(clean.toLowerCase().endsWith('.json')){
+        return loadDataJson(text,clean);
+      }
+      return loadFromCode(text,clean,opts.persist!==false);
+    }catch(e){
+      if(!opts.silent&&$('status')){
+        $('status').textContent=location.protocol==='file:'
+          ?'Yerel dosyadan (file://) tarayıcı URL okumayı engeller — lütfen "📂 Mod Yükle" ile mods/savas-modu.js dosyasını seç.'
+          :`Mod indirilemedi (${clean}): ${e.message||e}`;
+      }
+      return null;
+    }
+  }
+
+  function loadDataJson(text,fileName=''){
+    let parsed=null;
+    try{parsed=JSON.parse(text)}catch(e){
+      if($('status'))$('status').textContent='Geçersiz JSON dosyası';
+      return false;
+    }
+    const entry=registry.get(activeModId);
+    if(entry&&entry.mounted&&typeof entry.def.onDataFile==='function'){
+      const ok=entry.def.onDataFile(parsed,fileName);
+      if(ok)return true;
+    }
+    if($('status'))$('status').textContent='Bu JSON verisini işleyecek aktif bir mod yüklü değil.';
+    return false;
+  }
+
+  function loadFromFile(file){
+    if(!file)return Promise.resolve(null);
+    return file.text().then(text=>{
+      if(file.name.toLowerCase().endsWith('.json'))return loadDataJson(text,file.name);
+      return loadFromCode(text,file.name,true);
+    });
+  }
+
+  function unload(id=activeModId){
+    if(!id||!registry.has(id))return false;
+    if(activeModId===id)unmountActive();
+    registry.delete(id);
+    const next=[...registry.keys()][0]||'';
+    activeModId=next;
+    saveStoredMods();
+    if(next&&modTabActive)mountMod(next);
+    else syncModUI();
+    if($('status'))$('status').textContent='Mod kaldırıldı';
+    return true;
+  }
+
+  function restoreStoredMods(){
+    let raw=null;
+    try{raw=localStorage.getItem(STORE_KEY)}catch(e){}
+    if(!raw)return;
+    try{
+      const arr=JSON.parse(raw);
+      if(Array.isArray(arr)){
+        arr.forEach(item=>{
+          if(item&&typeof item.code==='string'&&item.code.trim()){
+            loadFromCode(item.code,item.source||item.id||'',false);
+          }
+        });
+      }
+    }catch(e){}
+  }
+
+  async function tryAutoDiscoverMods(){
+    if(autoTried||registry.size>0)return;
+    autoTried=true;
+    if(typeof location!=='undefined'&&location.protocol==='file:')return;
+    try{
+      const res=await fetch('mods/index.json',{cache:'no-store'});
+      if(!res.ok)return;
+      const idx=await res.json();
+      const list=Array.isArray(idx?.mods)?idx.mods:[];
+      for(const item of list){
+        const path=typeof item==='string'?item:item?.file;
+        if(path)await loadFromUrl(path,{persist:false,silent:true});
+      }
+    }catch(e){}
+  }
+
+  function enterModMode(){
+    modTabActive=true;
+    if($('modHudHost'))$('modHudHost').hidden=false;
+    if(!registry.size)tryAutoDiscoverMods();
+    if(activeModId&&registry.has(activeModId))mountMod(activeModId);
+    else if(registry.size)mountMod([...registry.keys()][0]);
+    else syncModUI();
+  }
+
+  function exitModMode(){
+    modTabActive=false;
+    unmountActive();
+    if($('modHudHost'))$('modHudHost').hidden=true;
+  }
+
+  function handleModMapClick(e){
+    const entry=registry.get(activeModId);
+    return !!(modTabActive&&entry&&entry.mounted&&entry.def.onMapClick&&entry.def.onMapClick(e));
+  }
+  function handleModRightClick(e){
+    const entry=registry.get(activeModId);
+    return !!(modTabActive&&entry&&entry.mounted&&entry.def.onRightClick&&entry.def.onRightClick(e));
+  }
+  function handleModKeydown(k,e){
+    const entry=registry.get(activeModId);
+    return !!(modTabActive&&entry&&entry.mounted&&entry.def.onKeydown&&entry.def.onKeydown(k,e));
+  }
+  function isWarLoopRunning(){
+    const entry=registry.get(activeModId);
+    return !!(modTabActive&&entry&&entry.mounted&&entry.def.isLoopRunning&&entry.def.isLoopRunning());
+  }
+
+  /* ─── UI Bağlantıları ─── */
+  if($('modSel'))$('modSel').onchange=()=>{
+    const id=$('modSel').value;
+    if(id&&registry.has(id))mountMod(id);
+  };
+  if($('modLoadBtn'))$('modLoadBtn').onclick=()=>$('modFile')?.click();
+  if($('modEmptyPickBtn'))$('modEmptyPickBtn').onclick=()=>$('modFile')?.click();
+  if($('modEmptyFetchWarBtn'))$('modEmptyFetchWarBtn').onclick=()=>loadFromUrl('mods/savas-modu.js');
+  if($('modFile'))$('modFile').onchange=async e=>{
+    const files=[...(e.target.files||[])];
+    for(const f of files)await loadFromFile(f);
+    e.target.value='';
+  };
+  if($('modUrlBtn'))$('modUrlBtn').onclick=()=>{
+    const url=typeof prompt==='function'?prompt('Harici mod dosya yolu veya URL’si girin:','mods/savas-modu.js'):'';
+    if(url)loadFromUrl(url);
+  };
+  if($('modUnloadBtn'))$('modUnloadBtn').onclick=()=>unload(activeModId);
+  if($('modEmptyCard'))$('modEmptyCard').addEventListener('pointerdown',e=>e.stopPropagation());
+
+  /* Pencereye .js / .json sürükle-bırak ile mod yükleme */
+  view.addEventListener('dragover',e=>{if(modTabActive)e.preventDefault()});
+  view.addEventListener('drop',async e=>{
+    if(!modTabActive)return;
+    const files=[...(e.dataTransfer?.files||[])].filter(f=>/\.(js|json)$/i.test(f.name));
+    if(!files.length)return;
+    e.preventDefault();
+    for(const f of files)await loadFromFile(f);
+  });
+
+  window.HaritaMods={
+    register,
+    loadFromCode,
+    loadFromUrl,
+    loadFromFile,
+    unload,
+    mount:mountMod,
+    list:()=>[...registry.values()].map(x=>x.def),
+    getActive:()=>registry.get(activeModId)?.def||null
+  };
+  window.enterModMode=enterModMode;
+  window.exitModMode=exitModMode;
+  window.handleModMapClick=handleModMapClick;
+  window.handleModRightClick=handleModRightClick;
+  window.handleModKeydown=handleModKeydown;
+  window.isWarLoopRunning=isWarLoopRunning;
+
+  restoreStoredMods();
+  syncModUI();
+  if(mode==='mod')enterModMode();
+})();
 </script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 </body>
 </html>

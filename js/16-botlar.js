@@ -280,7 +280,7 @@
       if(!botCfg.enabled||!bots.length){botRaf=0;return}
       botRaf=requestAnimationFrame(tickBots);
       if(document.hidden){botLast=now;return}
-      const busyLoop=playing||mode==='game'||!!camGoal;
+      const busyLoop=playing||mode==='game'||(mode==='mod'&&typeof isWarLoopRunning==='function'&&isWarLoopRunning())||!!camGoal;
       if(!busyLoop&&now-lastIdleRender<33)return;
       const dt=Math.min(.08,Math.max(0,(now-botLast)/1000));
       botLast=now;

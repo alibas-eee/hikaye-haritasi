@@ -51,7 +51,7 @@ if($('atmoSel'))$('atmoSel').onchange=()=>{
 let lastShimmer=0,lastWaterFlow=0;
 function shimmerLoop(now){
   requestAnimationFrame(shimmerLoop);
-  if(!R||document.hidden||mode==='game'){lastWaterFlow=now;return}
+  if(!R||document.hidden||mode==='game'||(mode==='mod'&&typeof isWarLoopRunning==='function'&&isWarLoopRunning())){lastWaterFlow=now;return}
   let needRender=false;
   const hasFlow=typeof flowingChunks!=='undefined'&&flowingChunks.size>0;
   if(hasFlow){
