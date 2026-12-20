@@ -77,6 +77,32 @@ function makeGrainTex(size,repeat,mode){
 }
 const landBumpTex=makeGrainTex(256,1,.25&&'land');
 const waterBumpTex=makeGrainTex(256,1,'water');
+function makeWaterFlowTex(size=256){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;
+  const tau=Math.PI*2;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const ax=(x/size)*tau,ay=(y/size)*tau;
+    const s1=Math.sin(ax*5+Math.sin(ay*2)*.9)*Math.cos(ay*2+ax*2);
+    const s2=Math.sin(ax*11-Math.sin(ay*3+1.1)*.7)*Math.cos(ay*3-ax*3+.8);
+    const s3=Math.sin(ax*19+Math.sin(ay*5+2.3)*.5)*Math.cos(ay*4+ax*5);
+    const val=s1*.42+s2*.36+s3*.22;
+    const curr=clamp((val+.16)*.72,0,1);
+    let foam=clamp((val-.32)*2.9,0,1);
+    foam=foam*foam*(3-2*foam);
+    const idx=(y*size+x)*4;
+    d[idx]=Math.round(158+(248-158)*foam);
+    d[idx+1]=Math.round(224+(253-224)*foam);
+    d[idx+2]=Math.round(240+(255-240)*foam);
+    d[idx+3]=Math.round(clamp(curr*.34+foam*.64,0,.92)*255);
+  }
+  g.putImageData(img,0,0);
+  const tx=new THREE.CanvasTexture(c);
+  tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+  tx.needsUpdate=true;
+  return tx;
+}
+const waterFlowTex=makeWaterFlowTex(256);
 
 function makeShadowBlobTex(){
   const c=document.createElement('canvas');c.width=c.height=64;
@@ -144,6 +170,8 @@ const ATMOS={
 };
 function resolveAtmo(){
   if(atmoMode!=='auto')return atmoMode;
+  const aw=S?.worlds?.find(w=>w.id===S.activeWorld);
+  if(aw&&aw.atmo&&ATMOS[aw.atmo])return aw.atmo;
   const here=S.events.filter(e=>vis(e)&&(e.day||1)===S.day);
   const txt=here.map(e=>(e.when||'')+' '+(e.title||'')).join(' ').toLowerCase();
   if(/gece|karanlık|ay ışığı|geceyarısı/.test(txt))return 'night';
@@ -174,5 +202,9 @@ function applyAtmosphere(force=false){
   rimLight.intensity=cfg.rimInt;
   if(R)R.toneMappingExposure=cfg.exp;
   glowMats.forEach(m=>{m.emissiveIntensity=cfg.glow});
+  if(typeof waterFlowMat!=='undefined'&&waterFlowMat&&waterFlowMat.color){
+    const fc=key==='night'?0x7da6d6:key==='golden'?0xffebd4:key==='mist'?0xdce8ec:0xffffff;
+    waterFlowMat.color.setHex(fc);
+  }
 }
 

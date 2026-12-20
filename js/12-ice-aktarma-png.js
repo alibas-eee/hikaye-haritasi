@@ -25,6 +25,7 @@ function applyMapData(m,opts={}){
   S.t=Uint8Array.from(m.t);
   S.o={...(m.o||{})};
   S.or={...(m.or||{})};
+  S.cav={};if(m.cav)for(const j in m.cav)S.cav[j]=[...m.cav[j]];
   S.k={...(m.k||{})};
   S.places=Array.isArray(m.places)?m.places.map(p=>({...p})):[];
   if(Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
@@ -40,19 +41,21 @@ function applyMapData(m,opts={}){
     else{yaw=-.16;pitch=.66;dist=Math.max(46,Math.round(newN*.68));target.set(0,1,0)}
   }
   S.events.forEach(e=>{
-    if(!e.placeId&&e.cell!=null){
+    if(!e.placeId&&e.cell!=null&&(!e.worldId||e.worldId===S.activeWorld)){
       const match=S.places.find(p=>p.cell===e.cell);
       if(match)e.placeId=match.id;
     }
   });
   if($('mapName'))$('mapName').value=S.mapName;
+  if(typeof syncActiveWorldToList==='function')syncActiveWorldToList();
+  if(typeof syncWorldUI==='function')syncWorldUI();
   build();story();save('map');
   if(!opts.silent)$('status').textContent=`Harita yüklendi: ${S.mapName} (${newN}×${newN})`;
 }
 function applyStoryData(st,opts={}){
   Object.assign(S,{events:st.events,characters:st.characters,items:st.items,secrets:st.secrets,lore:st.lore||[],day:st.day,maxDay:st.maxDay,storyName:st.name||'Olaylar'});
   S.events.forEach(e=>{
-    if(!e.placeId&&e.cell!=null){
+    if(!e.placeId&&e.cell!=null&&(!e.worldId||e.worldId===S.activeWorld)){
       const match=S.places.find(p=>p.cell===e.cell);
       if(match)e.placeId=match.id;
     }
@@ -67,8 +70,15 @@ function applyStoryData(st,opts={}){
   }
 }
 function packBundle(s){
+  if(typeof syncActiveWorldToList==='function')syncActiveWorldToList(s);
   const m=packMap(s),st=packStory(s);
-  return {
+  const worlds=(Array.isArray(s.worlds)&&s.worlds.length?s.worlds:[]).map(w=>({
+    id:w.id,
+    name:w.name||'Dünya',
+    atmo:w.atmo||'',
+    map:packMap({h:w.h,t:w.t,o:w.o,or:w.or||{},cav:w.cav||{},k:w.k,places:w.places||[],mapName:w.name,mapAt:s.mapAt,at:s.at,customObjs:[]})
+  }));
+  const out={
     kind:'hikaye',
     v:3,
     at:s.at||Date.now(),
@@ -76,6 +86,12 @@ function packBundle(s){
     map:m,
     story:st
   };
+  if(worlds.length>1||(s.portals&&s.portals.length)||(worlds[0]&&worlds[0].atmo)){
+    out.activeWorld=s.activeWorld||worlds[0]?.id||'w_main';
+    out.worlds=worlds;
+    out.portals=s.portals||[];
+  }
+  return out;
 }
 function importJsonObject(d,hint,fileName=''){
   const base=stripExt(fileName);
@@ -84,12 +100,41 @@ function importJsonObject(d,hint,fileName=''){
     const rawM=d.map?{...d.map,kind:'harita',name:d.map.name||d.name||base||'Harita'}:null;
     const rawSt=d.story?{...d.story,kind:'olay',name:d.story.name||d.name||base||'Hikâye'}:null;
     const m=rawM?unpackMap(rawM,base||'Harita'):null;
-    const targetN=m?m.size:N;
-    const st=rawSt?unpackStory(rawSt,targetN,base||'Hikâye'):null;
-    if(!m&&!st){$('status').textContent='Geçersiz hikâye paketi';return false}
-    if(m)applyMapData(m,{silent:true});
+    const unpackedWorlds=[];
+    if(Array.isArray(d.worlds)&&d.worlds.length){
+      d.worlds.forEach((w,wi)=>{
+        const wm=w&&w.map?unpackMap({...w.map,kind:'harita',name:w.name||w.map.name||('Dünya '+(wi+1))}):null;
+        if(wm)unpackedWorlds.push({id:String(w.id||('w_'+wi)),name:String(w.name||wm.name||'Dünya'),atmo:String(w.atmo||''),size:wm.size,h:wm.h,t:wm.t,o:wm.o,or:wm.or||{},cav:wm.cav||{},k:wm.k,places:wm.places});
+      });
+    }
+    const targetN=m?m.size:(unpackedWorlds[0]?.size||N);
+    const wSizes=unpackedWorlds.length?new Map(unpackedWorlds.map(w=>[w.id,w.size])):null;
+    const st=rawSt?unpackStory(rawSt,targetN,base||'Hikâye',wSizes):null;
+    if(!m&&!st&&!unpackedWorlds.length){$('status').textContent='Geçersiz hikâye paketi';return false}
+    if(unpackedWorlds.length){
+      if(m&&Array.isArray(m.customObjs))S.customObjs=normCustomObjs(m.customObjs);
+      S.worlds=unpackedWorlds;
+      S.portals=normPortals(d.portals,S.worlds);
+      const actId=S.worlds.some(w=>w.id===d.activeWorld)?d.activeWorld:S.worlds[0].id;
+      S.activeWorld=actId;
+      const aw=S.worlds.find(w=>w.id===actId)||S.worlds[0];
+      Object.assign(S,{h:aw.h,t:aw.t,o:aw.o,or:aw.or,cav:aw.cav||(aw.cav={}),k:aw.k,places:aw.places,mapName:aw.name});
+      N=aw.size;
+      if($('mapName'))$('mapName').value=S.mapName;
+      if(typeof rebuildMapObjTools==='function')rebuildMapObjTools();
+      pathCache.clear();hist=[];wipe();
+      for(const j in S.k){const e=at(j,S.day);put(+j,e[1],e[2])}
+      if(typeof syncWorldUI==='function')syncWorldUI();
+    }else if(m){
+      S.worlds=[{id:'w_main',name:m.name||'Ana Dünya',atmo:'',size:m.size,h:m.h,t:m.t,o:m.o,or:m.or||{},cav:m.cav||{},k:m.k,places:m.places}];
+      S.activeWorld='w_main';
+      S.portals=[];
+      applyMapData(m,{silent:true});
+    }
     if(st)applyStoryData(st,{silent:true});
-    $('status').textContent=`Hikaye yüklendi (${S.mapName} + ${S.storyName} · ${S.events.length} olay)`;
+    else{build();story();save('both')}
+    const wInfo=S.worlds.length>1?` · ${S.worlds.length} dünya`:'';
+    $('status').textContent=`Hikaye yüklendi (${S.mapName} + ${S.storyName} · ${S.events.length} olay${wInfo})`;
     return true;
   }
   const hasMap=d&&typeof d==='object'&&(typeof d.c==='string'||(Array.isArray(d.h)&&Array.isArray(d.t)));

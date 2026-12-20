@@ -280,7 +280,7 @@
       if(!botCfg.enabled||!bots.length){botRaf=0;return}
       botRaf=requestAnimationFrame(tickBots);
       if(document.hidden){botLast=now;return}
-      const busyLoop=playing||walk||!!camGoal;
+      const busyLoop=playing||mode==='game'||!!camGoal;
       if(!busyLoop&&now-lastIdleRender<33)return;
       const dt=Math.min(.08,Math.max(0,(now-botLast)/1000));
       botLast=now;
@@ -511,8 +511,38 @@
     applySettingsChange('Bot yoğunluğu güncellendi');
   };
 
+  const ANIMAL_NAMES={deer:'Geyik',fox:'Tilki',wolf:'Kurt',bear:'Ayı',boar:'Yaban Domuzu',rabbit:'Tavşan',bird:'Orman Kuşu'};
+  const ANIMAL_LOOT={deer:[2,2],fox:[1,1],wolf:[1,2],bear:[3,3],boar:[2,1],rabbit:[1,1],bird:[1,0]};
+
+  function getForestAnimals(){
+    return bots.filter(b=>b.kind==='forest'&&!b.hunted).map(b=>({
+      bot:b,species:b.species,name:ANIMAL_NAMES[b.species]||b.species,
+      x:b.x,y:b.group.position.y,z:b.z,isBird:b.species==='bird'
+    }));
+  }
+
+  function huntForestAnimal(bot){
+    if(!bot||bot.kind!=='forest'||bot.hunted)return null;
+    bot.hunted=true;
+    botsGroup.remove(bot.group);
+    const idx=bots.indexOf(bot);
+    if(idx>=0)bots.splice(idx,1);
+    forestCount=Math.max(0,forestCount-1);
+    updateSettingsMeta();
+    const [meat,hide]=ANIMAL_LOOT[bot.species]||[1,1];
+    /* 18 sn sonra ormanda doğal yenilenme */
+    setTimeout(()=>{
+      if(!botCfg.enabled||!botCfg.forest)return;
+      botSig='';
+      rebuildBots();
+    },18000);
+    return {species:bot.species,name:ANIMAL_NAMES[bot.species]||bot.species,meat,hide};
+  }
+
   window.rebuildBots=rebuildBots;
   window.scaleBots=scaleBots;
+  window.getForestAnimals=getForestAnimals;
+  window.huntForestAnimal=huntForestAnimal;
 
   syncSettingsUI();
   rebuildBots(true);

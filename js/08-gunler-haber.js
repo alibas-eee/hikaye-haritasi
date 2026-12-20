@@ -43,7 +43,9 @@ function seek(day,opts={}){
   syncDayTerrain(S.day);
   $('day').value=S.day;$('dayText').textContent=fmtDay(S.day);$('dayText').title=fmtDay(S.day,true);$('mapDayBtn').textContent=fmtDay(S.day);
   const here=S.events.filter(e=>vis(e)&&(e.day||1)===S.day),first=here.find(e=>eventCell(e)!=null);
-  if(first&&!walk&&opts.camera!==false){
+  if(first&&opts.world!==false&&eventWorld(first)!==S.activeWorld&&typeof switchWorld==='function'){
+    switchWorld(eventWorld(first),{cell:eventCell(first),silentStory:true,silentStatus:true,camera:opts.camera});
+  }else if(first&&!walk&&opts.camera!==false){
     const [x,z]=pos(eventCell(first));
     glideTo(x,z,opts.camDur||620);
   }
@@ -57,7 +59,11 @@ function seek(day,opts={}){
 }
 
 /* olay kartı (üstte yarı saydam, oynatmada başlık odaklı kademeli belirir ve kaybolur) */
-let newsKey='',newsHideTimer=0,newsDay=null,newsAlpha=1;
+let newsKey='',newsHideTimer=0,newsDay=null,newsAlpha=1,portalNoticeText='',portalNoticeUntil=0;
+function showPortalNotice(text,durMs=2600){
+  portalNoticeText=String(text||'').trim();
+  portalNoticeUntil=portalNoticeText?performance.now()+durMs:0;
+}
 $('news').addEventListener('pointerdown',e=>e.stopPropagation());
 $('news').addEventListener('wheel',e=>{if($('news').classList.contains('big'))e.stopPropagation()});
 $('news').onclick=()=>{
@@ -72,6 +78,23 @@ function renderNewsDay(targetDay,alpha=1){
   const here=S.events.filter(e=>vis(e)&&Math.round(e.day||1)===d);
   clearTimeout(newsHideTimer);
   if(!here.length||alpha<=0.01){
+    if(playing&&portalNoticeText&&performance.now()<portalNoticeUntil){
+      const pKey='pt|'+portalNoticeText;
+      if(pKey!==newsKey){
+        newsKey=pKey;
+        box.textContent='';
+        const b=document.createElement('b');
+        b.textContent='⚡ '+portalNoticeText;
+        box.append(b);
+      }
+      const rem=portalNoticeUntil-performance.now();
+      const pa=clamp(rem<500?rem/500:1,0,1);
+      box.hidden=false;
+      box.classList.add('show');
+      box.style.opacity=pa.toFixed(3);
+      box.style.transform=`translate(-50%,${((1-pa)*-6).toFixed(1)}px)`;
+      return;
+    }
     newsKey='';
     box.classList.remove('show');
     box.style.opacity='0';
@@ -104,9 +127,16 @@ function renderNewsDay(targetDay,alpha=1){
       const div=document.createElement('div');
       const povC=e.pov?S.characters.find(c=>c.id===e.pov):null;
       const tTag=e.tension>0?` · Gerilim ${e.tension}/5`:'';
-      const lines=[fmtDay(d,true)+(e.when?', '+e.when:'')+(e.plot?' · '+e.plot:'')+(povC?' · POV: '+povC.name:'')+tTag];
+      const plObj=eventPlace(e);
+      const ewName=(S.worlds&&S.worlds.length>1)?(S.worlds.find(w=>w.id===eventWorld(e))?.name||''):'';
+      const locTag=(ewName?' · 🌍 '+ewName:'')+(plObj?' · 📍 '+plObj.name:'');
+      const lines=[fmtDay(d,true)+(e.when?', '+e.when:'')+locTag+(e.plot?' · '+e.plot:'')+(povC?' · POV: '+povC.name:'')+tTag];
       if(e.conflict)lines.push('Çatışma: '+e.conflict);
       if(names(e))lines.push(names(e));
+      if(typeof portalTransitionsForEvent==='function'){
+        const pts=portalTransitionsForEvent(e).filter(pt=>pt.open);
+        pts.forEach(pt=>lines.push(`⚡ ${pt.charName}, ${pt.portalName} üzerinden ${pt.toWorldName} dünyasına geçti`));
+      }
       if(e.isIntro){
         const icIds=(e.introChars&&e.introChars.length)?e.introChars:(e.who||[]);
         const icNames=icIds.map(id=>S.characters.find(x=>x.id===id)?.name).filter(Boolean);

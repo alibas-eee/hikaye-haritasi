@@ -60,6 +60,15 @@ function unpackMap(d,fallbackName=''){
     const idx=+i,v=Math.round(+d.or[i])&3;
     if(idx>=0&&idx<size*size&&o[idx]!=null)or[idx]=v;
   }
+  const cav={};
+  if(d.cav&&typeof d.cav==='object')for(const i in d.cav){
+    const idx=+i,v=d.cav[i];
+    if(idx>=0&&idx<size*size&&Array.isArray(v)&&v.length>=2){
+      const fH=clamp(Math.round(+v[0]||0),0,HMAX-2);
+      const cH=clamp(Math.round(+v[1]||0),fH+1,Math.max(fH+1,h[idx]-1));
+      if(cH<h[idx]&&cH>fH)cav[idx]=[fH,cH];
+    }
+  }
   const places=Array.isArray(d.places)?d.places.map(p=>{
     const col=validHex(p.color)||'#2f6fd0';
     const pk=normPlaceK(p.k);
@@ -68,7 +77,7 @@ function unpackMap(d,fallbackName=''){
     return out;
   }):[];
   const customObjs=normCustomObjs(d.customObjs);
-  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,k,places,customObjs};
+  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,cav,k,places,customObjs};
   ensureIds(out);
   return out;
 }
@@ -80,18 +89,27 @@ function packMap(s){
     n++;
   }
   const size=Math.sqrt(s.h.length);
-  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
+  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},cav:s.cav||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[]};
 }
-function unpackStory(d,curN,fallbackName=''){
+function unpackStory(d,curN,fallbackName='',worldSizes=null){
   if(!d||typeof d!=='object'||!Array.isArray(d.events))return null;
   if(d.kind&&d.kind!=='olay')return null;
   const srcN=Number(d.mapSize)||curN;
   const validSrc=Number.isInteger(srcN)&&srcN>=32&&srcN<=1028;
-  const mapCell=c=>remapCell(c,validSrc?srcN:curN,curN);
-  const events=d.events.map(e=>({...e,placeId:e.placeId||'',cell:mapCell(e.cell),route:Array.isArray(e.route)?e.route.map(mapCell).filter(c=>c!=null):[],causes:Array.isArray(e.causes)?[...e.causes]:[],born:Array.isArray(e.born)?[...e.born]:[],meets:Array.isArray(e.meets)?e.meets.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[p[0],p[1]]):[],isIntro:!!e.isIntro,introChars:Array.isArray(e.introChars)?[...e.introChars]:[],letters:Array.isArray(e.letters)?e.letters.map(l=>({id:l.id||uid('lt'),from:l.from||'',to:Array.isArray(l.to)?[...l.to]:(l.to?[l.to]:[]),text:String(l.text||''),arriveDay:l.arriveDay!=null?Math.max(1,Math.round(+l.arriveDay)):null,secretId:l.secretId||''})):[],states:e.states&&typeof e.states==='object'?{...e.states}:{}}));
+  const mapCell=(c,wid)=>{
+    if(wid&&worldSizes&&worldSizes.has(wid)){
+      const wn=worldSizes.get(wid);
+      return remapCell(c,wn,wn);
+    }
+    return remapCell(c,validSrc?srcN:curN,curN);
+  };
+  const events=d.events.map(e=>({...e,worldId:e.worldId||'',placeId:e.placeId||'',cell:mapCell(e.cell,e.worldId),route:Array.isArray(e.route)?e.route.map(rc=>mapCell(rc,e.worldId)).filter(c=>c!=null):[],causes:Array.isArray(e.causes)?[...e.causes]:[],born:Array.isArray(e.born)?[...e.born]:[],meets:Array.isArray(e.meets)?e.meets.filter(p=>Array.isArray(p)&&p.length===2).map(p=>[p[0],p[1]]):[],isIntro:!!e.isIntro,introChars:Array.isArray(e.introChars)?[...e.introChars]:[],letters:Array.isArray(e.letters)?e.letters.map(l=>({id:l.id||uid('lt'),from:l.from||'',to:Array.isArray(l.to)?[...l.to]:(l.to?[l.to]:[]),text:String(l.text||''),arriveDay:l.arriveDay!=null?Math.max(1,Math.round(+l.arriveDay)):null,secretId:l.secretId||''})):[],states:e.states&&typeof e.states==='object'?{...e.states}:{}}));
   const characters=(Array.isArray(d.characters)?d.characters:[]).map(c=>({
     ...c,
-    k:(Array.isArray(c.k)?c.k:[]).map(([day,cell])=>[day,mapCell(cell)]).filter(x=>x[1]!=null)
+    k:(Array.isArray(c.k)?c.k:[]).map(x=>{
+      const mc=mapCell(x[1],x[2]);
+      return mc!=null?(x[2]?[x[0],mc,x[2]]:[x[0],mc]):null;
+    }).filter(Boolean)
   }));
   const items=(Array.isArray(d.items)?d.items:[]).map(it=>({
     ...it,

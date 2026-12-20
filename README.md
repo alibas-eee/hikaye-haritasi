@@ -29,6 +29,8 @@ Orijinal tek dosya (v43) davranışı değiştirilmeden bölündü. Derlenen ç�
 | js/17-nesne-tasarimci | Uygulama içi 3D Nesne Tasarımcısı, hazır şablonlar ve JSON içe/dışa aktarma |
 | js/18-nesne-kutuphanesi | Ayrı dosya olarak hazır 3D nesne kütüphanesi (`OBJECT_LIBRARY`) ve kütüphane penceresi |
 | js/19-akilli-nesneler | Akıllı Nesne Kütüphanesi (`SMART_OBJECT_LIBRARY`), canlı davranış/script motoru ve animasyon döngüsü |
+| js/20-dunyalar-portallar | Çoklu dünya (`S.worlds`), portallar (`S.portals`), Gez/Tıkla/Oynatma portal geçişleri |
+| js/21-oyun-modu | Oyun Modu: 3D elde taşınan 8 alet (balta, kazma, kürek, olta, sepet, çekiç, kılıç, ok), envanter ve inşa |
 
 ## Önemli not
 Dosyalar klasik `<script>` olarak yüklenir ve global kapsamı paylaşır; bu yüzden sıra değiştirilmemeli.

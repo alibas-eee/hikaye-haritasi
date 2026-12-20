@@ -233,9 +233,16 @@ function planSegment(dStart,dEnd){
     for(let i=0;i<stops.length-1;i++){
       const [d1,s1]=stops[i],[d2,s2]=stops[i+1];
       if(d1<dEnd&&d2>=dEnd){
-        const leg=legTiming(d1,s1.cell,d2,s2.cell,s2.via);
-        if(leg.travelDays>0&&leg.departDay<dEnd){
-          departs.push(clamp(leg.departDay,dStart,dEnd));
+        const w1=s1.worldId||defaultWorldId(S),w2=s2.worldId||defaultWorldId(S);
+        if(w1!==w2){
+          const gap=Math.max(0,d2-d1);
+          const travDays=Math.min(gap,Math.max(1,gap*.6));
+          departs.push(clamp(d2-travDays,dStart,dEnd));
+        }else{
+          const leg=legTiming(d1,s1.cell,d2,s2.cell,s2.via);
+          if(leg.travelDays>0&&leg.departDay<dEnd){
+            departs.push(clamp(leg.departDay,dStart,dEnd));
+          }
         }
       }
     }
@@ -305,7 +312,6 @@ function charApproachYaw(c,day){
   return null;
 }
 function playCameraFraming(day,targetDay,phase,dt){
-  if(walk||!autoPlayCam)return;
   const closeDist=clamp(Math.round(N*.055),22,36);
   const maxAutoDist=Math.max(110,N*1.35);
   const dRound=Math.round(targetDay);
@@ -329,6 +335,22 @@ function playCameraFraming(day,targetDay,phase,dt){
   const pts=[];
   const dirVecs=[];
   const focusSpot=focusChar?spot(focusChar,day):null;
+  if(focusSpot&&focusSpot[5]&&focusSpot[5]!==S.activeWorld&&typeof switchWorld==='function'){
+    const pt=typeof findPortalBetween==='function'?findPortalBetween(S.activeWorld,focusSpot[5],day):null;
+    const dw=typeof worldById==='function'?worldById(focusSpot[5]):null;
+    const destName=dw?.name||'Yeni Dünya';
+    const charName=focusChar?.name||'Karakter';
+    const msg=pt?`${charName}, ${pt.name} geçidinden ${destName} dünyasına geçti`:`${charName} → ${destName}`;
+    switchWorld(focusSpot[5],{
+      portalColor:pt?.color||'#9b5de5',
+      portalLabel:msg,
+      portalDuration:1200,
+      silentStory:true,camera:false,forceBuild:true
+    });
+    if(typeof showPortalNotice==='function')showPortalNotice(msg,2600);
+    if(!walk)target.set(focusSpot[0],0,focusSpot[1]);
+  }
+  if(walk||!autoPlayCam)return;
   if(focusSpot){
     pts.push([focusSpot[0],focusSpot[1]]);
     const fy=charApproachYaw(focusChar,day);
@@ -429,6 +451,7 @@ function setPlayDayReadout(d){
 function stop(){
   if(!playing)return;
   playing=false;
+  if(typeof showPortalNotice==='function')showPortalNotice('');
   manualZoomHold=false;manualOrbitHold=false;
   if(playRaf){cancelAnimationFrame(playRaf);playRaf=0}
   $('play').textContent='Oynat';

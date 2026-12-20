@@ -14,7 +14,10 @@
   <div id="modeSwitch" class="modeSwitch" role="group" aria-label="Çalışma modu">
     <button id="modeMap" type="button" aria-pressed="false">Harita</button>
     <button id="modeStory" type="button" class="on" aria-pressed="true">Hikâye</button>
+    <button id="modeGame" type="button" aria-pressed="false">Oyun</button>
   </div>
+  <select id="worldSel" aria-label="Aktif dünya" title="Aktif dünyayı değiştir" style="max-width:140px"></select>
+  <button id="worldMgrBtn" type="button" title="Dünyalar ve Portallar yönetimi">🌍 Dünyalar</button>
   <span id="status" class="mute" role="status">Yükleniyor…</span>
   <button id="loadMenuBtn" type="button" class="on" title="Hikâye paketi, harita, olay veya PNG görseli yükle">Yükle</button>
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
@@ -122,7 +125,15 @@
   <span id="placeKeyInfo" class="mute" style="font-size:13px"></span>
   <button id="placeDel" type="button">Yeri sil</button>
 </div>
-<main id="view"><div id="news" role="status" title="Büyütmek / küçültmek için tıkla" hidden></div><div id="pinTip" role="tooltip" hidden></div></main>
+<main id="view"><div id="news" role="status" title="Büyütmek / küçültmek için tıkla" hidden></div><div id="pinTip" role="tooltip" hidden></div><div id="portalFx" aria-hidden="true"></div><button id="gameMenuNotch" type="button" aria-expanded="false" title="Üst menüyü aç / gizle" hidden>▾ Menü</button><div id="gameHud" hidden>
+  <div id="gameInv" class="gGlass" aria-label="Envanter"></div>
+  <div id="gameToast" class="gGlass" hidden></div>
+  <div id="gameLeft">
+    <div id="gameHotbar" class="gGlass" role="toolbar" aria-label="Oyun araçları"></div>
+    <div id="gameBuildBar" class="gGlass" hidden></div>
+  </div>
+  <div id="gameHint" class="gGlass">WASD: Yürü · Boşluk / F / Tıkla: Kullan · 1–8: Araç · Sürükle: Kamera</div>
+</div></main>
 <section id="story">
   <div id="time">
     <button id="play" type="button">Oynat</button>
@@ -489,6 +500,48 @@
     </div>
   </dialog>
 
+  <dialog id="worldDlg" aria-label="Dünyalar ve Portallar">
+    <div class="wBox">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <strong style="margin-right:auto;font-family:Alegreya,Georgia,serif;font-size:17px">🌍 Dünyalar ve Portallar</strong>
+        <button id="wNewBtn" type="button">+ Yeni dünya</button>
+        <button id="wImpBtn" type="button" title="Mevcut bir .harita.json dosyasını yeni dünya olarak ekle">+ Haritadan dünya</button>
+        <input id="wImpFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <div class="wItem" style="gap:6px">
+        <strong style="font-size:14px;font-family:Alegreya,Georgia,serif">Dünyalar</strong>
+        <div id="worldList" class="wList" style="max-height:22vh"></div>
+      </div>
+      <div class="wItem" style="gap:6px">
+        <strong style="font-size:14px;font-family:Alegreya,Georgia,serif">⚡ Portal Geçitleri</strong>
+        <div id="portalList" class="wList" style="max-height:20vh"></div>
+        <div class="ptForm">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <input id="ptName" placeholder="Portal adı (ör. Gölge Geçidi)" aria-label="Portal adı" style="flex:1;min-width:140px">
+            <input id="ptColor" type="color" value="#9b5de5" aria-label="Portal rengi" title="Portal parıltı rengi" style="width:36px;height:30px;padding:2px">
+            <label class="chip" style="cursor:pointer"><input id="ptTwoWay" type="checkbox" checked> Çift yönlü</label>
+            <label class="chip" style="cursor:pointer"><input id="ptAutoObj" type="checkbox" checked> 3D Portal koy</label>
+            <label class="chip">Açılış günü: <input id="ptOpenDay" type="number" min="1" max="36500" value="1" style="width:54px;padding:1px 4px"></label>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <span class="mute" style="font-size:12px">Çıkış:</span>
+            <select id="ptFromW" aria-label="Çıkış dünyası"></select>
+            <button id="ptPickFrom" type="button" style="font-size:12px;padding:3px 8px">📍 Haritadan seç</button>
+            <span id="ptFromMeta" class="mute" style="font-size:12px">Seçilmedi</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+            <span class="mute" style="font-size:12px">Varış:</span>
+            <select id="ptToW" aria-label="Varış dünyası"></select>
+            <button id="ptPickTo" type="button" style="font-size:12px;padding:3px 8px">📍 Haritadan seç</button>
+            <span id="ptToMeta" class="mute" style="font-size:12px">Seçilmedi</span>
+            <button id="ptAddBtn" type="button" class="on" style="margin-left:auto">+ Portalı bağla</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dlgFoot"><button id="worldShut" type="button">Kapat</button></div>
+  </dialog>
+
   <dialog id="charDlg" aria-label="Karakter dosyası">
     <div class="wBox">
       <div style="display:flex;gap:6px;align-items:center">
@@ -607,5 +660,7 @@
 <script src="js/17-nesne-tasarimci.js"></script>
 <script src="js/18-nesne-kutuphanesi.js"></script>
 <script src="js/19-akilli-nesneler.js"></script>
+<script src="js/20-dunyalar-portallar.js"></script>
+<script src="js/21-oyun-modu.js"></script>
 </body>
 </html>

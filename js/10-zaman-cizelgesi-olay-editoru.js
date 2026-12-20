@@ -33,10 +33,21 @@ function chips(){
       b.appendChild(meta);
     }
     const plObj=eventPlace(e);
-    s.textContent=fmtDay(e.day||1)+(plObj?' · 📍'+plObj.name:'')+(e.plot?' · '+e.plot:'')+(e.when?', '+e.when:'')+(names(e)?', '+names(e):'');
+    const ewId=eventWorld(e);
+    const ewName=(S.worlds&&S.worlds.length>1)?(S.worlds.find(w=>w.id===ewId)?.name||''):'';
+    s.textContent=fmtDay(e.day||1)+(ewName?' · 🌍'+ewName:'')+(plObj?' · 📍'+plObj.name:'')+(e.plot?' · '+e.plot:'')+(e.when?', '+e.when:'')+(names(e)?', '+names(e):'');
     b.appendChild(s);
     if(n===sel)b.className='on';
-    b.onclick=()=>{const again=n===sel;sel=n;pinning=false;stop();seek(e.day||1,{glide:true});const ec=eventCell(e);if(ec!=null){if(walk)place(ec);else{const [x,z]=pos(ec);glideTo(x,z)}}story();build();if(again)$('dlg').showModal()};
+    b.onclick=()=>{
+      const again=n===sel;sel=n;pinning=false;stop();
+      const targetW=eventWorld(e),ec=eventCell(e);
+      if(targetW!==S.activeWorld&&typeof switchWorld==='function'){
+        switchWorld(targetW,{cell:ec,silentStory:true,silentStatus:true,camera:ec!=null});
+      }
+      seek(e.day||1,{glide:true,world:false,camera:false});
+      if(ec!=null){if(walk)place(ec);else{const [x,z]=pos(ec);glideTo(x,z)}}
+      story();build();if(again)$('dlg').showModal();
+    };
     line.appendChild(b);
   });
   const add=document.createElement('button');add.textContent='+ Olay ekle';
@@ -115,26 +126,60 @@ function stopsFor(c){
   const be=birthEvent(c);
   const bCell=be?eventCell(be):null;
   const end=deathDay(c);
-  const stops=new Map(c.k.filter(([d])=>d>=bd).map(([d,cell])=>[d,{cell,via:'foot',route:[]}]));
+  const defW=defaultWorldId(S);
+  const stops=new Map(c.k.filter(x=>x[0]>=bd).map(x=>[x[0],{cell:x[1],via:'foot',route:[],worldId:x[2]||defW}]));
   if(be&&bCell!=null&&!stops.has(bd)){
-    stops.set(bd,{cell:bCell,via:normVia(be.via&&be.via[c.id]),route:Array.isArray(be.route)?[...be.route]:[]});
+    stops.set(bd,{cell:bCell,via:normVia(be.via&&be.via[c.id]),route:Array.isArray(be.route)?[...be.route]:[],worldId:eventWorld(be)});
   }
   S.events.forEach(e=>{
     const ec=eventCell(e);
     if(ec!=null&&(e.who||[]).includes(c.id)&&(e.day||1)>=bd)
-      stops.set(e.day||1,{cell:ec,via:normVia(e.via&&e.via[c.id]),route:Array.isArray(e.route)?[...e.route]:[]});
+      stops.set(e.day||1,{cell:ec,via:normVia(e.via&&e.via[c.id]),route:Array.isArray(e.route)?[...e.route]:[],worldId:eventWorld(e)});
   });
   return [...stops].filter(x=>x[0]>=bd&&x[0]<=end).sort((a,b)=>a[0]-b[0]);
+}
+function portalTransitionsForEvent(e){
+  const ec=eventCell(e);
+  if(!e||ec==null)return [];
+  const d2=e.day||1,w2=eventWorld(e),out=[];
+  const wName=id=>(S.worlds||[]).find(w=>w.id===id)?.name||id;
+  (e.who||[]).forEach(cid=>{
+    const c=S.characters.find(x=>x.id===cid);if(!c)return;
+    const k=stopsFor(c),idx=k.findIndex(x=>x[0]===d2);
+    if(idx>0){
+      const prev=k[idx-1][1];
+      const w1=prev.worldId||defaultWorldId(S);
+      if(w1!==w2){
+        const pt=typeof findPortalBetween==='function'?findPortalBetween(w1,w2,d2):null;
+        out.push({
+          charId:c.id,charName:c.name,
+          fromWorldId:w1,fromWorldName:wName(w1),
+          toWorldId:w2,toWorldName:wName(w2),
+          portalName:pt?pt.name:'',
+          open:!!pt
+        });
+      }
+    }
+  });
+  return out;
 }
 function travelWarnings(e){
   const ec=eventCell(e);
   if(!e||ec==null)return [];
-  const d2=e.day||1,scale=Math.max(.25,N/1024),out=[];
+  const d2=e.day||1,w2=eventWorld(e),scale=Math.max(.25,N/1024),out=[];
+  const wName=id=>(S.worlds||[]).find(w=>w.id===id)?.name||id;
   (e.who||[]).forEach(cid=>{
     const c=S.characters.find(x=>x.id===cid);if(!c)return;
     const k=stopsFor(c),idx=k.findIndex(x=>x[0]===d2);
     if(idx>0){
       const [d1,prev]=k[idx-1];
+      const w1=prev.worldId||defaultWorldId(S);
+      if(w1!==w2){
+        const pt=typeof findPortalBetween==='function'?findPortalBetween(w1,w2,d2):null;
+        if(!pt)out.push(`${c.name}: ${wName(w1)} → ${wName(w2)} geçişi için Gün ${d2} itibarıyla açık portal yok`);
+        return;
+      }
+      if(w2!==S.activeWorld)return;
       const via=normVia(e.via&&e.via[cid]);
       const leg=legTiming(d1,prev.cell,d2,ec,via,e.route);
       const dd=Math.max(.5,d2-d1),lim=(VIA_MAX[via]||25)*scale*dd;
@@ -503,7 +548,15 @@ function story(){
     if(pls){
       pls.textContent='';
       pls.add(new Option(e.cell!=null&&!e.placeId?'Konum: Serbest harita karesi (veya yer seç…)':'Konum: Yer seçilmedi (serbest kare)',''));
-      S.places.forEach(p=>pls.add(new Option(`📍 ${p.name}${p.kind?' ('+p.kind+')':''}${p.cell==null?' [konumsuz]':''}`,p.id)));
+      if(typeof syncActiveWorldToList==='function')syncActiveWorldToList();
+      const worlds=Array.isArray(S.worlds)&&S.worlds.length?S.worlds:[{id:S.activeWorld||'w_main',name:S.mapName||'Ana Dünya',places:S.places||[]}];
+      const multi=worlds.length>1;
+      worlds.forEach(w=>{
+        (w.places||[]).forEach(p=>{
+          const prefix=multi?`🌍 ${w.name} · `:'';
+          pls.add(new Option(`${prefix}📍 ${p.name}${p.kind?' ('+p.kind+')':''}${p.cell==null?' [konumsuz]':''}`,p.id));
+        });
+      });
       pls.value=e.placeId||'';
     }
     const ps=$('evPov');ps.textContent='';
@@ -536,10 +589,15 @@ if($('evDay'))$('evDay').oninput=()=>{
 if($('evPlace'))$('evPlace').onchange=()=>{
   const e=S.events[sel];if(!e)return;
   e.placeId=$('evPlace').value||'';
-  const pl=eventPlace(e);
-  if(pl&&pl.cell!=null){
-    e.cell=pl.cell;
-    if(!walk){const [x,z]=pos(pl.cell);glideTo(x,z,420)}
+  const hit=e.placeId?findPlaceInAllWorlds(e.placeId):null;
+  if(hit&&hit.place&&hit.place.cell!=null){
+    e.worldId=hit.world.id;
+    e.cell=hit.place.cell;
+    if(hit.world.id!==S.activeWorld&&typeof switchWorld==='function'){
+      switchWorld(hit.world.id,{cell:hit.place.cell,portalColor:'#9b5de5',portalLabel:`${hit.world.name} · ${hit.place.name}`,silentStory:true});
+    }else if(!walk){
+      const [x,z]=pos(hit.place.cell);glideTo(x,z,420);
+    }
   }
   story();build();save('story');
 };
@@ -563,7 +621,7 @@ function addNewEvent(){
   if(!ready)return;
   if(mode!=='story')setMode('story');
   const nextOrd=Math.max(0,...S.events.map(x=>+x.order||0))+1;
-  S.events.push({id:uid('e'),title:'',when:'',note:'',cell:null,day:S.day,who:only?[only]:[],born:[],meets:[],isIntro:false,introChars:[],letters:[],plot:plotOnly||'',pov:only||'',tension:0,status:'fikir',conflict:'',causes:[],order:nextOrd,states:{}});
+  S.events.push({id:uid('e'),worldId:S.activeWorld,title:'',when:'',note:'',cell:null,day:S.day,who:only?[only]:[],born:[],meets:[],isIntro:false,introChars:[],letters:[],plot:plotOnly||'',pov:only||'',tension:0,status:'fikir',conflict:'',causes:[],order:nextOrd,states:{}});
   sel=S.events.length-1;story();build();save('story');$('dlg').showModal();$('title').focus();
 }
 $('addEvTop').onclick=addNewEvent;

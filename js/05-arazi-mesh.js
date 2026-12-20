@@ -43,6 +43,34 @@ function surfY(wx,wz){
   const u=fx-cx,v=fz-cz;
   return (y00*(1-u)+y10*u)*(1-v)+(y01*(1-u)+y11*u)*v;
 }
+function walkSurfY(wx,wz,curY=null){
+  const i=cellAt(wx,wz);
+  if(i!=null&&S.cav&&S.cav[i]){
+    const [fH,cH]=S.cav[i];
+    if(cH>fH&&cH<S.h[i]){
+      const fY=fH*.4+.4,cY=cH*.4+.4;
+      if(curY!=null&&curY<cY-.12)return fY;
+    }
+  }
+  return surfY(wx,wz);
+}
+function subIntervals(a0,a1,blockers){
+  if(a1<=a0+.01)return [];
+  let segs=[[a0,a1]];
+  for(let bi=0;bi<blockers.length;bi++){
+    const b0=blockers[bi][0],b1=blockers[bi][1];
+    const next=[];
+    for(let si=0;si<segs.length;si++){
+      const [s0,s1]=segs[si];
+      if(b1<=s0+.005||b0>=s1-.005){next.push([s0,s1]);continue}
+      if(b0>s0+.01)next.push([s0,b0]);
+      if(b1<s1-.01)next.push([b1,s1]);
+    }
+    segs=next;
+    if(!segs.length)break;
+  }
+  return segs;
+}
 
 const C=64,chunks=new Map(),dirty=new Set(),pins=new THREE.Group();scene.add(pins);
 const cast=new THREE.Group(),relics=new THREE.Group(),arcs=new THREE.Group(),lettersGroup=new THREE.Group(),trails=new THREE.Group(),placesGroup=new THREE.Group(),tags={};
@@ -50,6 +78,57 @@ scene.add(cast,relics,arcs,lettersGroup,trails,placesGroup);
 const landRich=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:.02,bumpMap:landBumpTex,bumpScale:.045});
 const landFast=new THREE.MeshLambertMaterial({vertexColors:true});
 const waterMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.14,metalness:.14,transparent:true,opacity:.84,bumpMap:waterBumpTex,bumpScale:.03});
+const waterFlowMat=new THREE.MeshBasicMaterial({map:waterFlowTex,vertexColors:true,transparent:true,opacity:.84,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+const flowingChunks=new Set(),waterfallDrops=new Map();
+const waterfallMistGroup=new THREE.Group();waterfallMistGroup.name='waterfallMist';scene.add(waterfallMistGroup);
+const mistMat=new THREE.MeshBasicMaterial({color:0xe8f6fa,transparent:true,opacity:.36,depthWrite:false});
+const mistPool=[];let waterFlowClock=0;
+function syncMistPool(){
+  let total=0;
+  waterfallDrops.forEach(arr=>{total+=arr.length});
+  const want=Math.min(36,total*2);
+  while(mistPool.length<want){
+    const m=new THREE.Mesh(G.ball,mistMat);
+    m.visible=false;
+    waterfallMistGroup.add(m);
+    mistPool.push({mesh:m,life:Math.random(),max:.9+Math.random()*.7,x:0,y:0,z:0,vx:0,vy:0,vz:0,active:false});
+  }
+  if(!want)for(let i=0;i<mistPool.length;i++){mistPool[i].mesh.visible=false;mistPool[i].active=false}
+}
+function stepWaterFlow(dt){
+  if(!flowingChunks.size)return false;
+  waterFlowClock+=dt;
+  waterFlowTex.offset.y=(waterFlowTex.offset.y+dt*1.25)%1;
+  waterFlowTex.offset.x=Math.sin(waterFlowClock*1.4)*.04;
+  if(mistPool.length&&waterfallDrops.size){
+    const allFalls=[];
+    waterfallDrops.forEach(arr=>{for(let i=0;i<arr.length;i++)allFalls.push(arr[i])});
+    if(allFalls.length){
+      const activeN=Math.min(mistPool.length,allFalls.length*2);
+      for(let i=0;i<mistPool.length;i++){
+        const p=mistPool[i];
+        if(i>=activeN){p.mesh.visible=false;p.active=false;continue}
+        p.life+=dt;
+        if(!p.active||p.life>=p.max){
+          const f=allFalls[(i+Math.floor(waterFlowClock*3))%allFalls.length];
+          p.active=true;p.life=p.life>=p.max?0:Math.random()*p.max;
+          p.max=.85+Math.random()*.65;
+          const tang=(Math.random()-.5)*.7;
+          p.x=f.x-f.dz*tang;p.y=f.y;p.z=f.z+f.dx*tang;
+          p.vx=f.dx*(.35+Math.random()*.45)+(Math.random()-.5)*.22;
+          p.vy=.42+Math.random()*.48;
+          p.vz=f.dz*(.35+Math.random()*.45)+(Math.random()-.5)*.22;
+        }
+        const u=clamp(p.life/p.max,0,1);
+        p.mesh.visible=true;
+        p.mesh.position.set(p.x+p.vx*p.life,p.y+p.vy*p.life-.18*p.life*p.life,p.z+p.vz*p.life);
+        const sc=(.26+u*.45)*(1-u*.75);
+        p.mesh.scale.setScalar(Math.max(.03,sc));
+      }
+    }
+  }
+  return true;
+}
 const COL=TERR.map(t=>new THREE.Color(t[1]));
 const TMP_COL=new THREE.Color(),CLIFF_COL=new THREE.Color('#6f7477'),SNOW_COL=new THREE.Color('#e6eef0'),BED_COL=new THREE.Color('#235c73'),FOAM_COL=new THREE.Color('#dff2f5'),SHALLOW_COL=new THREE.Color('#5cb3c4');
 
@@ -67,11 +146,17 @@ function drop(k){
   world.remove(g);
   g.userData.geo.dispose();
   if(g.userData.wGeo)g.userData.wGeo.dispose();
+  if(g.userData.fGeo)g.userData.fGeo.dispose();
+  flowingChunks.delete(k);
+  if(waterfallDrops.delete(k))syncMistPool();
   chunks.delete(k);
 }
 function wipe(){
   if(chunkBuildRaf){cancelAnimationFrame(chunkBuildRaf);chunkBuildRaf=0}
   [...chunks.keys()].forEach(drop);
+  flowingChunks.clear();
+  waterfallDrops.clear();
+  syncMistPool();
   if(typeof clearAllSmartObjs==='function')clearAllSmartObjs();
   dirty.clear();
   N=Math.sqrt(S.h.length);
@@ -123,11 +208,17 @@ function emitQuad(P,Nr,K,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,rt,gt,bt,r
 function emitUV(U,u0,v0,u1,v1){
   U.push(u0,v0,u0,v1,u1,v1,u0,v0,u1,v1,u1,v0);
 }
+function emitFlowQuad(P,K,U,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,dx,dy,dz,du,dv,rt,gt,bt,rb,gb,bb){
+  P.push(ax,ay,az,bx,by,bz,cx,cy,cz,ax,ay,az,cx,cy,cz,dx,dy,dz);
+  K.push(rt,gt,bt,rb,gb,bb,rb,gb,bb,rt,gt,bt,rb,gb,bb,rt,gt,bt);
+  U.push(au,av,bu,bv,cu,cv,au,av,cu,cv,du,dv);
+}
 
 function chunk(cx,cz,s){
   const isRich=renderMode==='rich',isBlock=terrainStyle==='block';
   const g=new THREE.Group(),P=[],Nr=[],K=[];
   const UV=isRich?[]:null,WP=isRich?[]:null,WN=isRich?[]:null,WK=isRich?[]:null,WUV=isRich?[]:null;
+  const FP=[],FK=[],FUV=[],falls=[];
   const x1=Math.min(N,(cx+1)*C),z1=Math.min(N,(cz+1)*C),h=N/2;
   const at=(x,z)=>Math.min(N-1,z+(s>>1))*N+Math.min(N-1,x+(s>>1));
 
@@ -136,6 +227,84 @@ function chunk(cx,cz,s){
     const a=x-h,b=Math.min(x+s,N)-h,c=z-h,d=Math.min(z+s,N)-h;
 
     if(ti===0){
+      const edgeDefs=[[s,0,b,d,b,c],[-s,0,a,c,a,d],[0,s,a,d,b,d],[0,-s,b,c,a,c]];
+      let fx=0,fz=0;
+      for(let ei=0;ei<4;ei++){
+        const [dx,dz,px,pz,qx,qz]=edgeDefs[ei];
+        const u=x+dx,w=z+dz;
+        if(u<0||w<0||u>=N||w>=N)continue;
+        const ni=at(u,w),ny=top_(ni),nx=Math.sign(dx),nz=Math.sign(dz);
+        if(ny<y-.05){
+          const dropH=y-ny;
+          fx+=nx*dropH*2;fz+=nz*dropH*2;
+          if(dropH<=.55){
+            /* hafif eğim: açılı hızlanan akıntı / köpüklü dere geçişi */
+            const y0=y+.026,y1=ny+.032;
+            const o0=-.08,o1=.24;
+            const v0=y*1.15,v1=(ny-.28)*1.15,u1=s*.85;
+            emitFlowQuad(FP,FK,FUV,
+              px+nx*o0,y0,pz+nz*o0,0,v0,
+              px+nx*o1,y1,pz+nz*o1,0,v1,
+              qx+nx*o1,y1,qz+nz*o1,u1,v1,
+              qx+nx*o0,y0,qz+nz*o0,u1,v0,
+              .76,.94,1,.96,.99,1);
+          }else{
+            /* dik şelale: 2 kademeli kavisli şelale perdesi + taban köpük halkası */
+            const ym=y-dropH*.36,y0=y+.024,y2=ny+.025;
+            const o0=.04,o1=.13,o2=.17;
+            const u1=s*.95,v0=y*1.2,vm=ym*1.2,v2=ny*1.2;
+            emitFlowQuad(FP,FK,FUV,
+              px+nx*o0,y0,pz+nz*o0,0,v0,
+              px+nx*o1,ym,pz+nz*o1,0,vm,
+              qx+nx*o1,ym,qz+nz*o1,u1,vm,
+              qx+nx*o0,y0,qz+nz*o0,u1,v0,
+              .96,.99,1,.74,.93,1);
+            emitFlowQuad(FP,FK,FUV,
+              px+nx*o1,ym,pz+nz*o1,0,vm,
+              px+nx*o2,y2,pz+nz*o2,0,v2,
+              qx+nx*o2,y2,qz+nz*o2,u1,v2,
+              qx+nx*o1,ym,qz+nz*o1,u1,vm,
+              .74,.93,1,.98,1,1);
+            const tx=(qx-px)/(s||1),tz=(qz-pz)/(s||1),fl=.12;
+            emitFlowQuad(FP,FK,FUV,
+              px+nx*.04,ny+.035,pz+nz*.04,0,0,
+              px+nx*.68-tx*fl,ny+.035,pz+nz*.68-tz*fl,0,-.75,
+              qx+nx*.68+tx*fl,ny+.035,qz+nz*.68+tz*fl,u1,-.75,
+              qx+nx*.04,ny+.035,qz+nz*.04,u1,0,
+              .98,1,1,.75,.93,1);
+            if(s===1&&dropH>=.7){
+              falls.push({x:(px+qx)*.5+nx*.24,y:ny+.06,z:(pz+qz)*.5+nz*.24,dx:nx,dz:nz,drop:dropH});
+            }
+          }
+        }else if(S.t[ni]===0&&ny>y+.05){
+          const riseH=ny-y;
+          fx-=nx*riseH*1.6;fz-=nz*riseH*1.6;
+        }
+      }
+      if(Math.hypot(fx,fz)<.05){
+        /* 2 kare ötedeki su eğimini algıla: basamaklar arası dere akışını sürdür */
+        for(let ei=0;ei<4;ei++){
+          const dx=edgeDefs[ei][0],dz=edgeDefs[ei][1];
+          const u1=x+dx,w1=z+dz,u2=x+dx*2,w2=z+dz*2;
+          if(u2<0||w2<0||u2>=N||w2>=N)continue;
+          if(S.t[at(u1,w1)]!==0)continue;
+          const ni2=at(u2,w2),ny2=top_(ni2),nx=Math.sign(dx),nz=Math.sign(dz);
+          if(ny2<y-.05){fx+=nx*(y-ny2)*.7;fz+=nz*(y-ny2)*.7}
+          else if(S.t[ni2]===0&&ny2>y+.05){fx-=nx*(ny2-y)*.6;fz-=nz*(ny2-y)*.6}
+        }
+      }
+      const fMag=Math.hypot(fx,fz);
+      if(fMag>.05){
+        const ux=fx/fMag,uz=fz/fMag,px=-uz,pz=ux;
+        const sc=.72,fy=y+.024;
+        const str=clamp(fMag*.55,.35,1);
+        const cr=.70+.25*str,cg=.90+.09*str,cb=.98+.02*str;
+        const uA=(a*px+c*pz)*sc,vA=-(a*ux+c*uz)*sc;
+        const uB=(a*px+d*pz)*sc,vB=-(a*ux+d*uz)*sc;
+        const uC=(b*px+d*pz)*sc,vC=-(b*ux+d*uz)*sc;
+        const uD=(b*px+c*pz)*sc,vD=-(b*ux+c*uz)*sc;
+        emitFlowQuad(FP,FK,FUV,a,fy,c,uA,vA,a,fy,d,uB,vB,b,fy,d,uC,vC,b,fy,c,uD,vD,cr,cg,cb,cr,cg,cb);
+      }
       if(!isRich){
         const po=(ti*2+(((x+z)/s)&1))*3;
         const wr=FAST_PAL[po],wg=FAST_PAL[po+1],wb=FAST_PAL[po+2];
@@ -180,10 +349,18 @@ function chunk(cx,cz,s){
       }
     }
 
+    const cav=s===1&&S.cav&&S.cav[i]&&S.cav[i][1]>S.cav[i][0]&&S.cav[i][1]<hi?S.cav[i]:null;
+    const fY=cav?cav[0]*.4+.4:0,cY=cav?cav[1]*.4+.4:0;
+
     let y00=y,y01=y,y11=y,y10=y;
     if(!isBlock){
       const cc=cellCorners(x,z,s);
       y00=cc[0];y01=cc[1];y11=cc[2];y10=cc[3];
+      if(cav){
+        const minTop=cY+.14;
+        if(y00<minTop)y00=minTop;if(y01<minTop)y01=minTop;
+        if(y11<minTop)y11=minTop;if(y10<minTop)y10=minTop;
+      }
     }
 
     if(isBlock||(y00===y&&y01===y&&y11===y&&y10===y)){
@@ -201,6 +378,14 @@ function chunk(cx,cz,s){
       if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
     }
 
+    if(cav){
+      /* mağara tabanı (+Y) ve tavanı (-Y) */
+      emitQuad(P,Nr,K,a,fY,c,a,fY,d,b,fY,d,b,fY,c,0,1,0,.28,.30,.32,.26,.28,.30);
+      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      emitQuad(P,Nr,K,a,cY,c,b,cY,c,b,cY,d,a,cY,d,0,-1,0,.20,.22,.24,.18,.20,.22);
+      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+    }
+
     const sideDefs=[
       [s,0,b,y11,d,b,y10,c,1,0,0],
       [-s,0,a,y00,c,a,y01,d,-1,0,0],
@@ -210,9 +395,37 @@ function chunk(cx,cz,s){
     for(let si=0;si<4;si++){
       const sd=sideDefs[si],u=x+sd[0],w=z+sd[1];
       const inB=u>=0&&w>=0&&u<N&&w<N;
-      const low=inB?top_(at(u,w)):0;
+      const ni=inB?at(u,w):-1;
+      const low=inB?top_(ni):0;
       const ay=sd[3],by=sd[6],topMax=ay>by?ay:by;
-      if(low<topMax-.01){
+      if(cav){
+        const nCav=inB&&S.cav&&S.cav[ni]&&S.cav[ni][1]>S.cav[ni][0]&&S.cav[ni][1]<S.h[ni]?S.cav[ni]:null;
+        const nSolids=!inB?[]:nCav?[[0,nCav[0]*.4+.4],[nCav[1]*.4+.4,low]]:[[0,low]];
+        let wr=cr,wg=cg,wb=cb;
+        if(topMax-low>=.75&&ti!==5){
+          wr+=(CLIFF_COL.r-wr)*.65;wg+=(CLIFF_COL.g-wg)*.65;wb+=(CLIFF_COL.b-wb)*.65;
+        }
+        /* dış duvarlar: alt katman [0..fY] ve üst tavan sarkıntısı [cY..top] */
+        for(const [b0,b1] of [[0,fY],[cY,topMax]]){
+          const isTopBand=b0===cY;
+          const slices=subIntervals(b0,b1,nSolids);
+          for(let k=0;k<slices.length;k++){
+            const [s0,s1]=slices[k];
+            const topA=isTopBand?Math.max(s0,Math.min(s1,ay)):s1;
+            const topB=isTopBand?Math.max(s0,Math.min(s1,by)):s1;
+            emitQuad(P,Nr,K,sd[2],topA,sd[4],sd[2],s0,sd[4],sd[5],s0,sd[7],sd[5],topB,sd[7],sd[8],sd[9],sd[10],wr,wg,wb,wr*.72,wg*.72,wb*.72);
+            if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+          }
+        }
+        /* mağara iç duvarları (komşu katı ise içe dönük karanlık kaya duvarı) */
+        for(let k=0;k<nSolids.length;k++){
+          const lo=Math.max(fY,nSolids[k][0]),hi2=Math.min(cY,nSolids[k][1]);
+          if(hi2>lo+.01){
+            emitQuad(P,Nr,K,sd[5],hi2,sd[7],sd[5],lo,sd[7],sd[2],lo,sd[4],sd[2],hi2,sd[4],-sd[8],0,-sd[10],.26,.28,.30,.18,.20,.22);
+            if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+          }
+        }
+      }else if(low<topMax-.01){
         let wr=cr,wg=cg,wb=cb;
         if(topMax-low>=.75&&ti!==5){
           wr+=(CLIFF_COL.r-wr)*.65;wg+=(CLIFF_COL.g-wg)*.65;wb+=(CLIFF_COL.b-wb)*.65;
@@ -247,7 +460,17 @@ function chunk(cx,cz,s){
     wMesh.receiveShadow=true;
     g.add(wMesh);
   }
-  g.userData={geo,wGeo,s};
+  let fGeo=null;
+  if(FP.length){
+    fGeo=new THREE.BufferGeometry();
+    fGeo.setAttribute('position',new THREE.Float32BufferAttribute(FP,3));
+    fGeo.setAttribute('color',new THREE.Float32BufferAttribute(FK,3));
+    fGeo.setAttribute('uv',new THREE.Float32BufferAttribute(FUV,2));
+    const fMesh=new THREE.Mesh(fGeo,waterFlowMat);
+    fMesh.renderOrder=2;
+    g.add(fMesh);
+  }
+  g.userData={geo,wGeo,fGeo,falls,s};
 
   /* yakın görünümde nesneler: ağaç ve kayalar InstancedMesh ile toplu çizilir */
   if(s<3){
@@ -418,6 +641,11 @@ function chunk(cx,cz,s){
   }
   return g;
 }
+function mountChunk(k,g){
+  chunks.set(k,g);world.add(g);
+  if(g.userData.fGeo)flowingChunks.add(k);
+  if(g.userData.falls&&g.userData.falls.length){waterfallDrops.set(k,g.userData.falls);syncMistPool()}
+}
 function refresh(){
   const s=walk||dist<95?1:dist<210?2:dist<440?4:dist<720?8:16;
   const far=(walk?96:Math.max(88,dist*1.48))+C*.72;
@@ -432,7 +660,7 @@ function refresh(){
       dirty.delete(k);
       drop(k);
       const g=chunk(cx,cz,s);
-      chunks.set(k,g);world.add(g);
+      mountChunk(k,g);
     }else{
       pending.push({cx,cz,k,d2});
     }
@@ -446,13 +674,13 @@ function refresh(){
       const item=pending[idx++];
       drop(item.k);
       const g=chunk(item.cx,item.cz,s);
-      chunks.set(item.k,g);world.add(g);
+      mountChunk(item.k,g);
       if(performance.now()-t0>=budget)break;
     }
     if(idx<pending.length&&!chunkBuildRaf){
       chunkBuildRaf=requestAnimationFrame(()=>{
         chunkBuildRaf=0;
-        if(R&&!playing&&!walk&&!camGoal){refresh();R.render(scene,cam)}
+        if(R&&!playing&&!camGoal){refresh();if(mode!=='game')R.render(scene,cam)}
       });
     }
   }

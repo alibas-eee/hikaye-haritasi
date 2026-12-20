@@ -40,11 +40,11 @@ function drawArcs(){
   const edges=[];
   S.events.forEach(e=>{
     const ec=eventCell(e);
-    if(!vis(e)||ec==null||!(e.causes||[]).length)return;
+    if(!vis(e)||ec==null||eventWorld(e)!==S.activeWorld||!(e.causes||[]).length)return;
     e.causes.forEach(tid=>{
       const te=byId.get(tid);
       const tc=eventCell(te);
-      if(!te||!vis(te)||tc==null||tc===ec)return;
+      if(!te||!vis(te)||tc==null||eventWorld(te)!==S.activeWorld||tc===ec)return;
       const role=selEv?(e.id===selEv.id?'out':te.id===selEv.id?'in':'other'):'other';
       edges.push({e,te,ec,tc,role});
     });
@@ -125,7 +125,7 @@ function build(){
   pins.clear();
   S.events.forEach((e,n)=>{
     const ec=eventCell(e);
-    if(ec==null||!vis(e))return;
+    if(ec==null||!vis(e)||eventWorld(e)!==S.activeWorld)return;
     const [x,z]=pos(ec),g=new THREE.Group(),b=n===sel?1.4:1;
     const baseY=surfY(x,z)+(S.o[ec]?2.2:0);
     g.position.set(x,baseY,z);
@@ -137,6 +137,7 @@ function build(){
   });
   drawArcs();
   drawPlaces(S.day);
+  if(typeof drawPortals==='function')drawPortals(S.day);
   drawCast(S.day);
   if(typeof rebuildBots==='function'&&!stroke)rebuildBots();
   draw();

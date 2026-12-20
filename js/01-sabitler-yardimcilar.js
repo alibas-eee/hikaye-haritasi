@@ -125,15 +125,43 @@ const MAP_OBJ_IDS=new Set(MAP_OBJ_TOOLS.map(x=>x[0]));
 const MAP_TOOL_IDS=new Set(MAP_TOOLS.map(x=>x[0]));
 const STORY_TOOL_IDS=new Set(STORY_TOOLS.map(x=>x[0]));
 function fresh(){
-  const M=64,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},or={},k={};
+  const M=64,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},or={},cav={},k={};
   t.fill(2);
   h.fill(1);
   return {
-    v:3,at:0,mapAt:0,storyAt:0,mapName:'Düz Zemin',storyName:'Yeni Hikâye',
-    h,t,o,or,k,places:[],customObjs:[],
+    v:3,at:0,mapAt:0,storyAt:0,mapName:'Ana Dünya',storyName:'Yeni Hikâye',
+    h,t,o,or,cav,k,places:[],customObjs:[],
+    activeWorld:'w_main',
+    worlds:[{id:'w_main',name:'Ana Dünya',atmo:'',size:M,h,t,o,or,cav,k,places:[]}],
+    portals:[],
     events:[],
     characters:[],items:[],secrets:[],lore:[],day:1,maxDay:360
   };
+}
+function defaultWorldId(s=S){return (s?.worlds&&s.worlds[0]?.id)||'w_main'}
+function eventWorld(e){return (e&&e.worldId)||defaultWorldId(S)}
+function normPortals(arr,worlds){
+  if(!Array.isArray(arr))return [];
+  const wMap=new Map((worlds||[]).map(w=>[w.id,w.size||N]));
+  const out=[];
+  arr.forEach((p,i)=>{
+    if(!p||typeof p!=='object'||!p.from||!p.to)return;
+    const fw=String(p.from.worldId||''),tw=String(p.to.worldId||'');
+    if(!wMap.has(fw)||!wMap.has(tw))return;
+    const fMax=wMap.get(fw)*wMap.get(fw),tMax=wMap.get(tw)*wMap.get(tw);
+    const fc=Math.floor(Number(p.from.cell)),tc=Math.floor(Number(p.to.cell));
+    if(!(fc>=0&&fc<fMax&&tc>=0&&tc<tMax))return;
+    out.push({
+      id:String(p.id||uid('pt_')),
+      name:String(p.name||'Portal '+(i+1)).trim().slice(0,36)||'Portal',
+      from:{worldId:fw,cell:fc},
+      to:{worldId:tw,cell:tc},
+      twoWay:p.twoWay!==false,
+      color:validHex(p.color)||'#9b5de5',
+      openDay:clamp(Math.round(Number(p.openDay)||1),1,36500)
+    });
+  });
+  return out;
 }
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function remapCell(cell,srcN,dstN){
@@ -152,9 +180,26 @@ function slug(s,fallback){
   return out||fallback;
 }
 const EV_STATUS={fikir:['○','Fikir'],taslak:['◐','Taslak'],yazildi:['●','Yazıldı'],revize:['★','Revize']};
+function findPlaceInAllWorlds(placeId,preferredWorldId=''){
+  if(!placeId)return null;
+  const worlds=Array.isArray(S?.worlds)&&S.worlds.length?S.worlds:[{id:S?.activeWorld||'w_main',name:S?.mapName||'Ana Dünya',places:S?.places||[]}];
+  if(preferredWorldId){
+    const pw=worlds.find(w=>w.id===preferredWorldId);
+    const hit=pw&&(pw.places||[]).find(p=>p.id===placeId);
+    if(hit)return {place:hit,world:pw};
+  }
+  for(let i=0;i<worlds.length;i++){
+    const w=worlds[i];
+    const hit=(w.places||[]).find(p=>p.id===placeId);
+    if(hit)return {place:hit,world:w};
+  }
+  const loc=(S?.places||[]).find(p=>p.id===placeId);
+  return loc?{place:loc,world:worlds.find(w=>w.id===S.activeWorld)||worlds[0]}:null;
+}
 function eventPlace(e){
   if(!e||!e.placeId)return null;
-  return (S.places||[]).find(p=>p.id===e.placeId)||null;
+  const hit=findPlaceInAllWorlds(e.placeId,e.worldId);
+  return hit?hit.place:null;
 }
 function eventCell(e){
   const pl=eventPlace(e);

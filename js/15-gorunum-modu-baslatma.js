@@ -48,15 +48,30 @@ if($('atmoSel'))$('atmoSel').onchange=()=>{
   try{localStorage.setItem('harita_atmo',atmoMode)}catch(e){}
   applyAtmosphere(true);draw();
 };
-let lastShimmer=0;
+let lastShimmer=0,lastWaterFlow=0;
 function shimmerLoop(now){
   requestAnimationFrame(shimmerLoop);
-  if(!R||renderMode!=='rich'||document.hidden)return;
-  if(now-lastShimmer<90)return;
-  lastShimmer=now;
-  waterBumpTex.offset.x=(waterBumpTex.offset.x+.0035)%1;
-  waterBumpTex.offset.y=(waterBumpTex.offset.y+.0022)%1;
-  if(!playing&&!walk&&!camGoal)R.render(scene,cam);
+  if(!R||document.hidden||mode==='game'){lastWaterFlow=now;return}
+  let needRender=false;
+  const hasFlow=typeof flowingChunks!=='undefined'&&flowingChunks.size>0;
+  if(hasFlow){
+    const busy=playing||!!camGoal;
+    if(busy||now-lastWaterFlow>=33){
+      const dt=Math.min(.08,Math.max(0,(now-(lastWaterFlow||now))/1000));
+      lastWaterFlow=now;
+      if(typeof stepWaterFlow==='function')stepWaterFlow(dt||.033);
+      if(!busy)needRender=true;
+    }
+  }else{
+    lastWaterFlow=now;
+  }
+  if(renderMode==='rich'&&now-lastShimmer>=90){
+    lastShimmer=now;
+    waterBumpTex.offset.x=(waterBumpTex.offset.x+.0035)%1;
+    waterBumpTex.offset.y=(waterBumpTex.offset.y+.0022)%1;
+    if(!playing&&!camGoal)needRender=true;
+  }
+  if(needRender)R.render(scene,cam);
 }
 syncRenderModeUI();
 if(R){applyAtmosphere(true);requestAnimationFrame(shimmerLoop)}

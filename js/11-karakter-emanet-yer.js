@@ -23,22 +23,61 @@ function spot(c,day){
   const k=stopsFor(c);
   if(!k.length||day<k[0][0])return null;
   let i=0;while(i<k.length-1&&k[i+1][0]<=day)i++;
-  const a=pos(k[i][1].cell),curVia=normVia(k[i][1].via);
-  if(i===k.length-1)return [a[0],a[1],curVia,0,0];
-  const nxt=k[i+1],nxtVia=normVia(nxt[1].via);
-  const leg=legTiming(k[i][0],k[i][1].cell,nxt[0],nxt[1].cell,nxtVia,nxt[1].route);
-  if(leg.travelDays<=0)return [a[0],a[1],nxtVia,0,0];
-  if(day<=leg.departDay)return [a[0],a[1],curVia,0,0];
+  const s1=k[i][1],w1=s1.worldId||defaultWorldId(S),curVia=normVia(s1.via);
+  const posIn=(wid,cell)=>{
+    const w=typeof worldById==='function'?worldById(wid):null;
+    const wn=w?w.size:N,ci=clamp(Math.floor(cell||0),0,wn*wn-1);
+    return [ci%wn-wn/2+.5,Math.floor(ci/wn)-wn/2+.5];
+  };
+  const a=posIn(w1,s1.cell);
+  if(i===k.length-1)return [a[0],a[1],curVia,0,0,w1];
+  const nxt=k[i+1],s2=nxt[1],w2=s2.worldId||defaultWorldId(S),nxtVia=normVia(s2.via);
+  if(w1!==w2){
+    const gap=Math.max(0,nxt[0]-k[i][0]);
+    if(gap<=0)return [a[0],a[1],curVia,0,0,w1];
+    const pt=typeof findPortalBetween==='function'?findPortalBetween(w1,w2,day):null;
+    const travDays=Math.min(gap,Math.max(1,gap*.6));
+    const depDay=nxt[0]-travDays;
+    if(day<=depDay)return [a[0],a[1],curVia,0,0,w1];
+    const f=clamp((day-depDay)/travDays,0,1);
+    if(pt){
+      if(f<.5){
+        const u=f*2;
+        if(w1===S.activeWorld){
+          const lp=legPath(s1.cell,pt.fromCell,nxtVia,s2.route);
+          const [sx,sz,hdg]=sampleLeg(lp,u);
+          return [sx,sz,nxtVia,hdg,f,w1];
+        }
+        const b=posIn(w1,pt.fromCell);
+        return [a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u,nxtVia,Math.atan2(b[0]-a[0],b[1]-a[1]),f,w1];
+      }else{
+        const u=(f-.5)*2;
+        if(w2===S.activeWorld){
+          const lp=legPath(pt.toCell,s2.cell,nxtVia,[]);
+          const [sx,sz,hdg]=sampleLeg(lp,u);
+          return [sx,sz,nxtVia,hdg,f,w2];
+        }
+        const p2=posIn(w2,pt.toCell),e2=posIn(w2,s2.cell);
+        return [p2[0]+(e2[0]-p2[0])*u,p2[1]+(e2[1]-p2[1])*u,nxtVia,Math.atan2(e2[0]-p2[0],e2[1]-p2[1]),f,w2];
+      }
+    }
+    if(f>=.5){const e2=posIn(w2,s2.cell);return [e2[0],e2[1],nxtVia,0,f,w2]}
+    return [a[0],a[1],curVia,0,f,w1];
+  }
+  if(w1!==S.activeWorld)return [a[0],a[1],curVia,0,0,w1];
+  const leg=legTiming(k[i][0],s1.cell,nxt[0],s2.cell,nxtVia,s2.route);
+  if(leg.travelDays<=0)return [a[0],a[1],nxtVia,0,0,w1];
+  if(day<=leg.departDay)return [a[0],a[1],curVia,0,0,w1];
   const f=clamp((day-leg.departDay)/leg.travelDays,0,1);
   const [sx,sz,heading]=sampleLeg(leg.path,f);
-  return [sx,sz,nxtVia,heading,f];
+  return [sx,sz,nxtVia,heading,f,w1];
 }
 function drawRoutePreview(){
   disposeGroup(routePreview);
   if(mode!=='story'||playing)return;
   const e=S.events[sel];
   const ec=eventCell(e);
-  if(!e||ec==null)return;
+  if(!e||ec==null||eventWorld(e)!==S.activeWorld)return;
   const wps=Array.isArray(e.route)?e.route.filter(c=>c!=null&&c>=0&&c<N*N):[];
   // Preview active event's routes for participating characters (or waypoint chain if no prior stop)
   const drawn=new Set();
@@ -74,7 +113,7 @@ function drawCast(day){
   cast.clear();disposeGroup(trails);
   const byChar=new Map();
   S.characters.forEach(c=>{
-    const p=spot(c,day);if(!p)return;
+    const p=spot(c,day);if(!p||(p[5]&&p[5]!==S.activeWorld))return;
     byChar.set(c.id,p);
     const dead=day>=deathDay(c),st=stateAt(c,day),g=new THREE.Group(),body=new THREE.Group();
     const lbl=(dead?'† ':'')+c.name+(!dead&&st?' ['+st+']':'');
@@ -144,28 +183,33 @@ function drawCast(day){
         if(idx<stops.length-1&&stops[idx+1][0]>day){
           /* Karakter şu an idx -> idx+1 yolunda hareket ediyorsa yalnızca bu yolculuk çizgisini çiz */
           const [sd,stObj]=stops[idx],nxt=stops[idx+1];
-          const leg=legTiming(sd,stObj.cell,nxt[0],nxt[1].cell,nxt[1].via,nxt[1].route);
-          if(leg.travelDays>0&&day>leg.departDay){
-            const f=clamp((day-leg.departDay)/leg.travelDays,0,1);
-            const {pts:lpts,cum,dist:ldist}=leg.path;
-            const segAlt=normVia(nxt[1].via)==='plane'?2.6:.44;
-            const [sx,sz]=pos(stObj.cell);
-            pts.push(new THREE.Vector3(sx,surfY(sx,sz)+segAlt,sz));
-            const targetD=f*ldist;
-            for(let k=1;k<lpts.length;k++){
-              if(cum[k]<targetD){
-                const [tx,tz]=lpts[k];
-                pts.push(new THREE.Vector3(tx,surfY(tx,tz)+segAlt,tz));
-              }else break;
+          const w1=stObj.worldId||defaultWorldId(S),w2=nxt[1].worldId||defaultWorldId(S);
+          if(w1===S.activeWorld&&w2===S.activeWorld){
+            const leg=legTiming(sd,stObj.cell,nxt[0],nxt[1].cell,nxt[1].via,nxt[1].route);
+            if(leg.travelDays>0&&day>leg.departDay){
+              const f=clamp((day-leg.departDay)/leg.travelDays,0,1);
+              const {pts:lpts,cum,dist:ldist}=leg.path;
+              const segAlt=normVia(nxt[1].via)==='plane'?2.6:.44;
+              const [sx,sz]=pos(stObj.cell);
+              pts.push(new THREE.Vector3(sx,surfY(sx,sz)+segAlt,sz));
+              const targetD=f*ldist;
+              for(let k=1;k<lpts.length;k++){
+                if(cum[k]<targetD){
+                  const [tx,tz]=lpts[k];
+                  pts.push(new THREE.Vector3(tx,surfY(tx,tz)+segAlt,tz));
+                }else break;
+              }
+              pts.push(new THREE.Vector3(p[0],surfY(p[0],p[1])+(v==='plane'?dy+.4:0)+.44,p[1]));
             }
-            pts.push(new THREE.Vector3(p[0],surfY(p[0],p[1])+(v==='plane'?dy+.4:0)+.44,p[1]));
           }
         }else if(idx>0&&Math.round(stops[idx][0])===dRound&&activeWho.has(c.id)){
           /* Karakter bu günkü son olaya yeni ulaştıysa yalnızca bu olaya geliş rotasını göster */
           const prev=stops[idx-1],[sd,stObj]=stops[idx];
-          const leg=legTiming(prev[0],prev[1].cell,sd,stObj.cell,stObj.via,stObj.route);
-          const segAlt=normVia(stObj.via)==='plane'?2.6:.44;
-          leg.path.pts.forEach(([tx,tz])=>pts.push(new THREE.Vector3(tx,surfY(tx,tz)+segAlt,tz)));
+          if((prev[1].worldId||defaultWorldId(S))===S.activeWorld&&(stObj.worldId||defaultWorldId(S))===S.activeWorld){
+            const leg=legTiming(prev[0],prev[1].cell,sd,stObj.cell,stObj.via,stObj.route);
+            const segAlt=normVia(stObj.via)==='plane'?2.6:.44;
+            leg.path.pts.forEach(([tx,tz])=>pts.push(new THREE.Vector3(tx,surfY(tx,tz)+segAlt,tz)));
+          }
         }
         if(pts.length>1){
           const geo=new THREE.BufferGeometry().setFromPoints(pts);
@@ -279,7 +323,7 @@ function placeChar(i){
   const c=S.characters[who];
   if(S.day<birthDay(c)){$('status').textContent=c.name+' bu günden sonra doğacak ('+fmtDay(birthDay(c))+')';return}
   if(S.day>deathDay(c)){$('status').textContent=c.name+' bu günden önce öldü';return}
-  c.k=c.k.filter(x=>x[0]!==S.day).concat([[S.day,i]]).sort((a,b)=>a[0]-b[0]);
+  c.k=c.k.filter(x=>x[0]!==S.day).concat([[S.day,i,S.activeWorld]]).sort((a,b)=>a[0]-b[0]);
   changed();
 }
 $('newChar').onclick=()=>{if(!ready)return;addChar();chips();save('story')};

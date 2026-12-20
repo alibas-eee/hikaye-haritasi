@@ -65,7 +65,15 @@ function buildMarkdown(mode='time'){
     lines.push(`### ${e.order||idx+1}. ${e.title||'Adsız olay'} [${stInfo[1]}]`);
     const plObj=eventPlace(e);
     lines.push(`- **Zaman:** ${fmtDay(e.day||1,true)}${e.when?', '+e.when:''}`);
+    if(S.worlds&&S.worlds.length>1){
+      const ewName=S.worlds.find(w=>w.id===eventWorld(e))?.name||'';
+      if(ewName)lines.push(`- **Dünya:** ${ewName}`);
+    }
     if(plObj)lines.push(`- **Yer:** ${plObj.name}`);
+    if(typeof portalTransitionsForEvent==='function'){
+      const pts=portalTransitionsForEvent(e).filter(pt=>pt.open);
+      if(pts.length)lines.push(`- **Portal Geçişi:** ${pts.map(pt=>`${pt.charName} (${pt.portalName} → ${pt.toWorldName})`).join(', ')}`);
+    }
     if(e.plot)lines.push(`- **Hat:** ${e.plot}`);
     if(povC)lines.push(`- **Bakış Açısı (POV):** ${povC.name}`);
     if(e.tension>0)lines.push(`- **Gerilim:** ${e.tension}/5`);
@@ -115,7 +123,7 @@ let dl=null;
 if(window.claude)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
 $('mapName').value=S.mapName||'';
 $('storyName').value=S.storyName||'';
-$('mapName').oninput=()=>{S.mapName=$('mapName').value;save('map')};
+$('mapName').oninput=()=>{S.mapName=$('mapName').value;if(typeof syncActiveWorldToList==='function')syncActiveWorldToList();if(typeof syncWorldUI==='function')syncWorldUI();save('map')};
 $('storyName').oninput=()=>{S.storyName=$('storyName').value;save('story')};
 $('expMap').onclick=()=>{
   const fn=slug(S.mapName,'harita')+'.harita.json';
@@ -189,24 +197,26 @@ if($('plainReset'))$('plainReset').onclick=()=>{
   plainArmed=false;$('plainReset').textContent='Düz zemin';
   stop();
   const f=fresh();
-  applyMapData({kind:'harita',v:3,at:Date.now(),name:'Düz Zemin',size:64,h:f.h,t:f.t,o:{},or:{},k:{},places:[]},{clearCells:false,silent:true});
+  applyMapData({kind:'harita',v:3,at:Date.now(),name:'Düz Zemin',size:64,h:f.h,t:f.t,o:{},or:{},cav:{},k:{},places:[]},{clearCells:false,silent:true});
   $('status').textContent='Harita temiz düz zemine sıfırlandı (64×64)';
 };
 $('grow').onclick=()=>{
   if(!ready)return;
   const M=[64,128,256,512,1028].find(v=>v>N);
   if(!M){$('status').textContent='Harita en büyük boyutta (1028×1028)';return}
-  const p=(M-N)/2,move=i=>(Math.floor(i/N)+p)*M+i%N+p,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},or={};
+  const p=(M-N)/2,move=i=>(Math.floor(i/N)+p)*M+i%N+p,h=new Uint8Array(M*M),t=new Uint8Array(M*M),o={},or={},cav={};
   S.h.forEach((v,i)=>{h[move(i)]=v;t[move(i)]=S.t[i]});
   for(const i in S.o)o[move(+i)]=S.o[i];
   for(const i in (S.or||{}))or[move(+i)]=S.or[i];
+  for(const i in (S.cav||{}))cav[move(+i)]=[...S.cav[i]];
   S.events.forEach(e=>{if(e.cell!=null)e.cell=move(e.cell)});
   const f=M/N;
   const k={};for(const i in S.k)k[move(+i)]=S.k[i];
   S.characters.forEach(c=>c.k.forEach(x=>{x[1]=move(x[1])}));
   S.items.forEach(it=>it.k.forEach(x=>{if(typeof x[1]==='string'&&x[1].startsWith('g:'))x[1]='g:'+move(+x[1].slice(2))}));
   S.places.forEach(pl=>{if(pl.cell!=null)pl.cell=move(pl.cell);});
-  Object.assign(S,{h,t,o,or,k});hist=[];wipe();
+  Object.assign(S,{h,t,o,or,cav,k});hist=[];wipe();
+  if(typeof syncActiveWorldToList==='function')syncActiveWorldToList();
   if(!walk)zoom(f);
   build();
   save('both');
