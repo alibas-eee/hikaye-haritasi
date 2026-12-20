@@ -637,6 +637,7 @@ function setMode(next){
     if(prevMode==='game'&&tool!=='walk')setWalk(false);
   }
   syncPlayChrome();
+  if(typeof HaritaNet!=='undefined'&&HaritaNet.notifyModeChange)HaritaNet.notifyModeChange(mode);
   draw();
 }
 $('modeMap').onclick=()=>setMode('map');

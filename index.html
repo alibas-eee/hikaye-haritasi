@@ -22,6 +22,7 @@
   <span id="status" class="mute" role="status">Yükleniyor…</span>
   <button id="loadMenuBtn" type="button" class="on" title="Hikâye paketi, harita, olay veya PNG görseli yükle">Yükle</button>
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
+  <button id="onlineBtn" type="button" title="Çok oyunculu oda kur veya oda koduyla katıl">🌐 Online</button>
   <button id="settingsBtn" type="button" title="Uygulama ve canlı dünya ayarları">⚙ Ayarlar</button>
   <input id="fileMap" type="file" accept=".json,application/json" hidden>
   <input id="fileStory" type="file" accept=".json,application/json" hidden>
@@ -808,6 +809,83 @@
     </div>
   </dialog>
   <div id="modDlgHost"></div>
+  <dialog id="onlineDlg" aria-label="Online Oda ve Çok Oyunculu Lobi">
+    <div class="wBox">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-family:Alegreya,Georgia,serif;font-size:18px">🌐 Online Çok Oyunculu Oda</strong>
+        <span id="netRoleBadge" class="mute" style="margin-left:auto;font-size:12.5px"></span>
+      </div>
+      <div id="netNotice" class="netNotice" hidden></div>
+
+      <div id="netOfflineBox" class="netStack">
+        <div class="netProfileRow">
+          <label for="netNameInput" class="mute" style="font-size:13px">Takma ad:</label>
+          <input id="netNameInput" maxlength="24" placeholder="Oyuncu adı" style="flex:1;min-width:130px">
+          <label for="netColorInput" class="mute" style="font-size:13px">Renk:</label>
+          <input id="netColorInput" type="color" value="#2d68c4" style="width:38px;height:28px;padding:2px">
+        </div>
+        <div class="netSplit">
+          <div class="netCard">
+            <strong>🏠 Yeni Oda Kur</strong>
+            <p class="mute" style="margin:0;font-size:12.5px;line-height:1.4">Mevcut haritanla 6 haneli bir oda oluştur. Arkadaşın kodla katıldığında haritan otomatik aktarılır.</p>
+            <button id="netHostBtn" type="button" class="on" style="width:100%;font-weight:600">🏠 Oda Kur (Host)</button>
+          </div>
+          <div class="netCard">
+            <strong>🚪 Odaya Katıl</strong>
+            <p class="mute" style="margin:0;font-size:12.5px;line-height:1.4">Arkadaşının paylaştığı 6 haneli oda kodunu girerek mevcut odaya bağlan.</p>
+            <div style="display:flex;gap:6px">
+              <input id="netCodeInput" maxlength="8" placeholder="Örn: K7M3P9" style="flex:1;text-transform:uppercase;letter-spacing:2px;font-weight:700">
+              <button id="netJoinBtn" type="button" class="on">Katıl</button>
+            </div>
+          </div>
+        </div>
+        <div class="mute" style="font-size:12px;line-height:1.4">💡 <strong>Ortak Oda Altyapısı:</strong> Harita, Hikâye, Oyun ve harici Modlar aynı oda üzerinden çalışır. Sunucu gerektirmez (WebRTC P2P). Kendi bilgisayarında 2 tarayıcı sekmesi açarak hemen test edebilirsin.</div>
+      </div>
+
+      <div id="netOnlineBox" class="netStack" hidden>
+        <div class="netRoomBar">
+          <div>
+            <div class="mute" style="font-size:11.5px">Oda Kodu</div>
+            <strong id="netRoomCodeText" class="netCodeBig">—</strong>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
+            <button id="netCopyCodeBtn" type="button" style="font-size:12.5px">📋 Kodu Kopyala</button>
+            <button id="netCopyLinkBtn" type="button" style="font-size:12.5px">🔗 Linki Kopyala</button>
+          </div>
+        </div>
+
+        <div id="netHostTools" class="netHostBar" hidden>
+          <button id="netSyncWorldBtn" type="button" title="Mevcut haritanı odadaki tüm oyunculara tekrar gönder">🗺 Haritayı Herkese Gönder</button>
+          <button id="netShareModBtn" type="button" title="Mod sekmesinde yüklü aktif harici modu odadaki oyuncularla paylaş">🧩 Aktif Modu Paylaş</button>
+        </div>
+
+        <div id="netModOffer" class="netOffer" hidden>
+          <span id="netModOfferText" style="flex:1;font-size:13px"></span>
+          <button id="netAcceptModBtn" type="button" class="on" style="font-size:12px">Yükle</button>
+          <button id="netDismissModBtn" type="button" style="font-size:12px">Yoksay</button>
+        </div>
+
+        <div class="netGrid">
+          <div class="netPanel">
+            <strong style="font-size:13px">👥 Odadaki Oyuncular</strong>
+            <div id="netPeerList" class="netPeerList"></div>
+          </div>
+          <div class="netPanel">
+            <strong style="font-size:13px">💬 Oda Sohbeti</strong>
+            <div id="netChatLog" class="netChatLog"></div>
+            <div style="display:flex;gap:5px">
+              <input id="netChatInput" maxlength="300" placeholder="Mesaj yaz…" style="flex:1">
+              <button id="netChatSend" type="button">Gönder</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="dlgFoot">
+      <button id="netLeaveBtn" type="button" class="bad" hidden>🚪 Odadan Ayrıl</button>
+      <button id="netShut" type="button" style="margin-left:auto">Kapat</button>
+    </div>
+  </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/01-sabitler-yardimcilar.js"></script>
 <script src="js/02-veri-semasi-paketleme.js"></script>
@@ -832,5 +910,7 @@
 <script src="js/21-oyun-modu.js"></script>
 <script src="js/22-ev-tasarimci.js"></script>
 <script src="js/23-mod-yukleyici.js"></script>
+<script src="js/24-online-ag.js"></script>
+<script src="js/25-online-esitleme.js"></script>
 </body>
 </html>

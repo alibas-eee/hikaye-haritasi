@@ -4,7 +4,7 @@
   const registry=new Map(); /* id -> { def, source, code, styleEl, mounted, state } */
   let modTabActive=false,activeModId='',autoTried=false,lastRegisteredId='';
 
-  function getApi(){
+  function getApi(modId=activeModId){
     return {
       THREE,scene,cam,R,view,S,G,mat,mesh,
       getN:()=>N,
@@ -17,6 +17,7 @@
       hudHost:$('modHudHost'),
       dockHost:$('modCustomDock'),
       dlgHost:$('modDlgHost'),
+      net:typeof HaritaNet!=='undefined'&&modId?HaritaNet.createModApi(modId):null,
       notify(msg){if($('status'))$('status').textContent=msg}
     };
   }
@@ -32,7 +33,8 @@
   function unmountActive(){
     const entry=registry.get(activeModId);
     if(!entry||!entry.mounted)return;
-    try{entry.def.unmount&&entry.def.unmount(getApi())}catch(e){console.error('Mod unmount error:',e)}
+    try{entry.def.unmount&&entry.def.unmount(getApi(activeModId))}catch(e){console.error('Mod unmount error:',e)}
+    if(typeof HaritaNet!=='undefined')HaritaNet.clearModListeners(activeModId);
     entry.mounted=false;
     if(entry.styleEl){entry.styleEl.remove();entry.styleEl=null}
     if($('modCustomDock'))$('modCustomDock').textContent='';
@@ -59,7 +61,7 @@
     }
     if($('modEmptyCard'))$('modEmptyCard').hidden=true;
     try{
-      entry.def.mount&&entry.def.mount(getApi());
+      entry.def.mount&&entry.def.mount(getApi(id));
       entry.mounted=true;
     }catch(e){
       console.error('Mod mount error:',e);
@@ -295,7 +297,12 @@
     unload,
     mount:mountMod,
     list:()=>[...registry.values()].map(x=>x.def),
-    getActive:()=>registry.get(activeModId)?.def||null
+    getActive:()=>registry.get(activeModId)?.def||null,
+    getActiveCode:()=>{
+      const e=registry.get(activeModId);
+      if(!e||!e.code)return null;
+      return {id:e.def.id,name:e.def.name||e.def.id,icon:e.def.icon||'🧩',version:e.def.version||'',source:e.source||'',code:e.code};
+    }
   };
   window.enterModMode=enterModMode;
   window.exitModMode=exitModMode;

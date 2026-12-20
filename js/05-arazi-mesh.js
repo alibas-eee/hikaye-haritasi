@@ -161,7 +161,10 @@ function wipe(){
   dirty.clear();
   N=Math.sqrt(S.h.length);
 }
-function mark(i){for(const j of [i,i-1,i+1,i-N,i+N,i-N-1,i-N+1,i+N-1,i+N+1])if(j>=0&&j<N*N)dirty.add(Math.floor(j/N/C)*100+Math.floor(j%N/C))}
+function mark(i){
+  for(const j of [i,i-1,i+1,i-N,i+N,i-N-1,i-N+1,i+N-1,i+N+1])if(j>=0&&j<N*N)dirty.add(Math.floor(j/N/C)*100+Math.floor(j%N/C));
+  if(typeof netQueueMapCell==='function')netQueueMapCell(i);
+}
 
 /* Hızlı mod için sıfır bellek tahsisli ön-hesaplanmış renk tablosu */
 const FAST_PAL=new Float32Array(TERR.length*2*3);

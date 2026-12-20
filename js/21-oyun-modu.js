@@ -644,15 +644,17 @@
   function triggerGameAction(opts={}){
     if(!gameActive||performance.now()<actionCd)return false;
     actionCd=performance.now()+220;
-    if(activeTool==='axe')return doAxe(opts.cell??null);
-    if(activeTool==='pick')return doPick(opts.cell??null,opts.hitY??null,opts.topY??null,opts.hitFace??null);
-    if(activeTool==='shovel')return doShovel(opts.cell??null,opts.hitFace??null);
-    if(activeTool==='rod')return doRod(opts.cell??null);
-    if(activeTool==='basket')return doBasket(opts.pt||null);
-    if(activeTool==='hammer')return doHammer(opts.cell??null);
-    if(activeTool==='sword')return doSword(opts.pt||null);
-    if(activeTool==='bow')return doBow(opts.pt||null);
-    return false;
+    let ok=false;
+    if(activeTool==='axe')ok=doAxe(opts.cell??null);
+    else if(activeTool==='pick')ok=doPick(opts.cell??null,opts.hitY??null,opts.topY??null,opts.hitFace??null);
+    else if(activeTool==='shovel')ok=doShovel(opts.cell??null,opts.hitFace??null);
+    else if(activeTool==='rod')ok=doRod(opts.cell??null);
+    else if(activeTool==='basket')ok=doBasket(opts.pt||null);
+    else if(activeTool==='hammer')ok=doHammer(opts.cell??null);
+    else if(activeTool==='sword')ok=doSword(opts.pt||null);
+    else if(activeTool==='bow')ok=doBow(opts.pt||null);
+    if(ok&&typeof netBroadcastGameAct==='function')netBroadcastGameAct(activeTool,opts);
+    return ok;
   }
 
   function handleGameTap(e){
@@ -776,6 +778,7 @@
     }
     if(typeof stepHouseInterior==='function')stepHouseInterior(dt);
     if(typeof stepWaterFlow==='function')stepWaterFlow(dt);
+    if(typeof stepOnlineSync==='function')stepOnlineSync(dt);
     if(renderMode==='rich'&&typeof waterBumpTex!=='undefined'&&waterBumpTex){
       waterBumpTex.offset.x=(waterBumpTex.offset.x+dt*.039)%1;
       waterBumpTex.offset.y=(waterBumpTex.offset.y+dt*.024)%1;
@@ -849,6 +852,7 @@
   window.handleGameTap=handleGameTap;
   window.onGameWorldChanged=onGameWorldChanged;
   window.getGameInv=()=>({...inv});
+  window.getGameActiveTool=()=>activeTool;
   window.isGameLoopRunning=()=>!!(gameActive&&gameRaf);
   window.renderGameBuildBar=renderBuildBar;
   window.renderGameHotbar=renderHotbar;
