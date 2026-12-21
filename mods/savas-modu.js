@@ -113,15 +113,23 @@
   let prepTeam='blue',deployTeam='blue',pendingClickOrder=null;
   const roster={blue:{...PRESETS.small.blue},red:{...PRESETS.small.red}};
   const rally={blue:null,red:null};
+  const readyState={blue:false,red:false};
   const units=[],projectiles=[],fxPuffs=[],orderMarkers=[];
   const selectedIds=new Set();
   const buildingHp=new Map();
   const destroyedBuildings=[];
   const ui={};
-  let unitSeq=1,warRaf=0,warLast=0,warClock=0,uiAcc=0;
+  let unitSeq=1,warRaf=0,warLast=0,warClock=0,uiAcc=0,snapAcc=0;
   let stats={blueDead:0,redDead:0,blueDmg:0,redDmg:0};
   let warRoot=null,warUnitsGroup=null,warFxGroup=null,warFlagsGroup=null,waypointGroup=null;
   let ringGeo=null,selRingMat=null,hpBgMat=null,hpBlueMat=null,hpRedMat=null;
+  let netUnsubs=[],lastWinner='';
+
+  const isOnline=()=>!!(A&&A.net&&A.net.isOnline());
+  const isNetHost=()=>!!(A&&A.net&&A.net.isHost());
+  const isNetGuest=()=>isOnline()&&!isNetHost();
+  const myTeam=()=>isNetGuest()?'red':'blue';
+  const enemyTeam=()=>isNetGuest()?'blue':'red';
 
   function mk(tag,props={},...kids){
     const el=document.createElement(tag);
@@ -151,12 +159,14 @@
     dock.append(
       mk('button',{id:'warPrepToggleBtn',type:'button',className:'on',text:'⚙ Savaş Hazırlığı'}),
       mk('button',{id:'warDeployBtn',type:'button',text:'📍 Savaş Düzeni Al'}),
+      mk('button',{id:'warReadyBtn',type:'button',text:'✓ Hazırım',hidden:true}),
       mk('button',{id:'warStartBtn',type:'button',text:'⚔ Savaşı Başlat'}),
       mk('button',{id:'warPauseBtn',type:'button',text:'⏸ Duraklat',hidden:true}),
       mk('button',{id:'warResetBtn',type:'button',text:'🔄 Sıfırla'}),
       mk('span',{className:'sep'}),
-      mk('label',{className:'mute',text:'Düşman AI:',style:{fontSize:'12px'}}),
+      mk('label',{id:'warAiLbl',className:'mute',text:'Düşman AI:',style:{fontSize:'12px'}}),
       aiSel,
+      mk('button',{id:'warOnlineBtn',type:'button',text:'🌐 Online 1v1',title:'Online 1v1 savaş için oda kur veya katıl'}),
       mk('button',{id:'warJsonBtn',type:'button',text:'📊 Birim Verileri'})
     );
 
@@ -543,8 +553,8 @@
       warUnitsGroup.add(rig.root);
       units.push({
         id:'wu_'+(unitSeq++),team,def,hp:def.can,maxHp:def.can,
-        x:px,y:py,z:pz,homeX:px,homeZ:pz,yaw:facingYaw,
-        order:team==='blue'?'defend':(ui.warAiStance?.value||'attack'),
+        x:px,y:py,z:pz,tx:px,tz:pz,tyaw:facingYaw,homeX:px,homeZ:pz,yaw:facingYaw,
+        order:(team==='blue'||isOnline())?'defend':(ui.warAiStance?.value||'attack'),
         targetPt:null,path:null,chasePath:null,repathCd:0,targetUnitId:null,targetBuildingCell:null,moveStuck:0,
         cd:Math.random()*.35,swingT:0,bobPhase:Math.random()*Math.PI*2,dead:false,rig
       });
@@ -570,8 +580,9 @@
       units.forEach(u=>{if(u.team!==team){u.yaw=Math.atan2(wx-u.x,wz-u.z);u.rig.body.rotation.y=u.yaw}});
     }
     spawnOrderRing(wx,wz,team==='blue'?0x3478e6:0xd93b4b);
-    if(team==='blue')selectBlueSquad('all');
+    if(team===myTeam())selectMySquad('all');
     syncWarUI();A.draw();
+    if(isOnline()&&isNetHost())pushSnapshot(true);
     return spawned;
   }
 
@@ -595,24 +606,38 @@
     units.forEach(u=>{u.rig.selRing.visible=!u.dead&&selectedIds.has(u.id)});
     syncWarCmdBar();
   }
-  function selectBlueSquad(cls){
+  function selectMySquad(cls){
+    const mt=myTeam();
     selectedIds.clear();
-    units.forEach(u=>{if(!u.dead&&u.team==='blue'&&(cls==='all'||u.def.sinif===cls))selectedIds.add(u.id)});
+    units.forEach(u=>{if(!u.dead&&u.team===mt&&(cls==='all'||u.def.sinif===cls))selectedIds.add(u.id)});
     pendingClickOrder=null;syncSelectionVisuals();A.draw();
   }
+  const selectBlueSquad=selectMySquad;
   function selectSingleUnit(u,additive=false){
+    const mt=myTeam();
     if(!additive)selectedIds.clear();
-    if(u&&!u.dead&&u.team==='blue'){
+    if(u&&!u.dead&&u.team===mt){
       if(additive&&selectedIds.has(u.id))selectedIds.delete(u.id);
       else selectedIds.add(u.id);
     }
     pendingClickOrder=null;syncSelectionVisuals();A.draw();
   }
 
-  function issueOrder(order,opts={}){
-    let targets=units.filter(u=>!u.dead&&u.team==='blue'&&selectedIds.has(u.id));
-    if(!targets.length){selectBlueSquad('all');targets=units.filter(u=>!u.dead&&u.team==='blue'&&selectedIds.has(u.id))}
-    if(!targets.length){A.notify('Komut verilecek Mavi birlik yok');return false}
+  function issueOrderForTeam(team,order,opts={},explicitIds=null){
+    let targets;
+    if(Array.isArray(explicitIds)&&explicitIds.length){
+      const idSet=new Set(explicitIds);
+      targets=units.filter(u=>!u.dead&&u.team===team&&idSet.has(u.id));
+    }else if(team===myTeam()){
+      targets=units.filter(u=>!u.dead&&u.team===team&&selectedIds.has(u.id));
+      if(!targets.length){selectMySquad('all');targets=units.filter(u=>!u.dead&&u.team===team&&selectedIds.has(u.id))}
+    }else{
+      targets=units.filter(u=>!u.dead&&u.team===team);
+    }
+    if(!targets.length){
+      if(team===myTeam())A.notify(`Komut verilecek ${team==='blue'?'Mavi':'Kırmızı'} birlik yok`);
+      return false;
+    }
     let markerPt=null;
     const isPointMove=!!(opts.pt&&!opts.targetUnitId&&opts.targetBuildingCell==null);
     if(isPointMove){
@@ -631,7 +656,7 @@
         u.chasePath=null;u.repathCd=0;
         if(order==='defend'||order==='move'){u.homeX=opts.pt[0];u.homeZ=opts.pt[1]}
       }else if(order==='retreat'){
-        u.targetPt=rally.blue?[rally.blue[0],rally.blue[1]]:[u.homeX,u.homeZ];
+        u.targetPt=rally[team]?[rally[team][0],rally[team][1]]:[u.homeX,u.homeZ];
         u.path=findWarPath(u.x,u.z,u.targetPt[0],u.targetPt[1]);
         u.chasePath=null;u.repathCd=0;
       }else if(order==='defend'){
@@ -640,19 +665,47 @@
         u.targetPt=null;u.path=null;u.chasePath=null;
       }
     });
-    if(opts.pt){
-      const px=markerPt?markerPt[0]:opts.pt[0],pz=markerPt?markerPt[1]:opts.pt[1];
-      const col=order==='move'?0x48c774:order==='attack'?0xee4455:order==='defend'?0x3c91ff:0xffcc33;
-      spawnOrderRing(px,pz,col);
-      if(isPointMove)showWaypointMarker(px,pz,col);
-      else clearWaypointMarker();
-    }else if(order==='hold'||order==='defend'){
-      clearWaypointMarker();
+    if(team===myTeam()){
+      if(opts.pt){
+        const px=markerPt?markerPt[0]:opts.pt[0],pz=markerPt?markerPt[1]:opts.pt[1];
+        const col=order==='move'?0x48c774:order==='attack'?0xee4455:order==='defend'?0x3c91ff:0xffcc33;
+        spawnOrderRing(px,pz,col);
+        if(isPointMove)showWaypointMarker(px,pz,col);
+        else clearWaypointMarker();
+      }else if(order==='hold'||order==='defend'){
+        clearWaypointMarker();
+      }
+      pendingClickOrder=null;
+      A.notify(`${ORDER_LABEL[order]||order} → ${targets.length} birim`);
+      syncWarCmdBar();
     }
-    pendingClickOrder=null;
-    A.notify(`${ORDER_LABEL[order]||order} → ${targets.length} birim`);
-    syncWarCmdBar();
+    if(isOnline()&&isNetHost())pushSnapshot(true);
     return true;
+  }
+
+  function issueOrder(order,opts={}){
+    if(isNetGuest()){
+      const mt=myTeam();
+      let targets=units.filter(u=>!u.dead&&u.team===mt&&selectedIds.has(u.id));
+      if(!targets.length){selectMySquad('all');targets=units.filter(u=>!u.dead&&u.team===mt&&selectedIds.has(u.id))}
+      if(!targets.length){A.notify('Komut verilecek Kırmızı birlik yok');return false}
+      const ids=targets.map(u=>u.id);
+      A.net.send('cmd',{ids,order,opts:{
+        pt:opts.pt?[+opts.pt[0].toFixed(2),+opts.pt[1].toFixed(2)]:null,
+        targetUnitId:opts.targetUnitId||null,
+        targetBuildingCell:opts.targetBuildingCell!=null?opts.targetBuildingCell:null
+      }});
+      if(opts.pt){
+        const col=order==='move'?0x48c774:order==='attack'?0xee4455:order==='defend'?0x3c91ff:0xffcc33;
+        spawnOrderRing(opts.pt[0],opts.pt[1],col);
+        if(!opts.targetUnitId&&opts.targetBuildingCell==null)showWaypointMarker(opts.pt[0],opts.pt[1],col);
+      }
+      pendingClickOrder=null;
+      A.notify(`${ORDER_LABEL[order]||order} → ${targets.length} birim (Host'a iletildi)`);
+      syncWarCmdBar();
+      return true;
+    }
+    return issueOrderForTeam(myTeam(),order,opts);
   }
 
   function isSiegeableBuildingCell(ci){
@@ -683,6 +736,7 @@
       A.refresh();
       spawnWarBurst(rec.x,A.surfY(rec.x,rec.z)+1.1,rec.z,'#8c7a62',22,4.2,.16);
       A.notify('💥 Bir bina kuşatma altında yıkıldı!');
+      if(isOnline()&&isNetHost())A.net.send('fx',{k:'bldDown',cell:rec.cell});
     }
   }
   function restoreDestroyedBuildings(){
@@ -693,6 +747,20 @@
       if(b.origRot!=null){A.S.or=A.S.or||{};A.S.or[b.cell]=b.origRot}
     }
     buildingHp.clear();A.refresh();
+    if(isOnline()&&isNetHost())A.net.send('fx',{k:'bldReset'});
+  }
+
+  function spawnVisualProjectile(def,sx,sy,sz,ex,ey,ez,dur,arcH){
+    const g=new A.THREE.Group();
+    if(def.sinif==='okcu'){
+      A.mesh('cyl','#7a5230',0,0,0,.03,.52,.03,g).rotation.x=Math.PI/2;
+      A.mesh('cone','#cfd6db',0,0,.28,.06,.12,.06,g).rotation.x=Math.PI/2;
+    }else if(def.sinif==='topcu'){
+      A.mesh('ball','#232629',0,0,0,.26,.26,.26,g);
+      spawnWarBurst(sx,sy,sz,'#ff9424',5,2.0,.08);
+    }else A.mesh('rock','#8a8e91',0,0,0,.42,.42,.42,g);
+    g.position.set(sx,sy,sz);g.rotation.y=Math.atan2(ex-sx,ez-sz);warFxGroup.add(g);
+    projectiles.push({mesh:g,def,sx,sy,sz,ex,ey,ez,t:0,dur:Math.max(.12,dur),arcH,visualOnly:true});
   }
 
   function fireProjectile(att,tx,ty,tz,targetUnit,targetBld){
@@ -716,6 +784,9 @@
     }else A.mesh('rock','#8a8e91',0,0,0,.42,.42,.42,g);
     g.position.set(sx,sy,sz);g.rotation.y=Math.atan2(dx,dz);warFxGroup.add(g);
     projectiles.push({mesh:g,att,team:att.team,def,sx,sy,sz,ex:aimX,ey:ty+.35,ez:aimZ,t:0,dur:flightT,arcH,hitRoll,targetUnit,targetBld});
+    if(isOnline()&&isNetHost()){
+      A.net.send('fx',{k:'proj',defId:def.id,sx:+sx.toFixed(2),sy:+sy.toFixed(2),sz:+sz.toFixed(2),ex:+aimX.toFixed(2),ey:+(ty+.35).toFixed(2),ez:+aimZ.toFixed(2),dur:+flightT.toFixed(2),arcH:+arcH.toFixed(2)});
+    }
   }
 
   function applyDamageToUnit(att,victim,dmg){
@@ -868,9 +939,31 @@
     const wTex=A.getWaterBumpTex();
     if(A.getRenderMode()==='rich'&&wTex){wTex.offset.x=(wTex.offset.x+dt*.039)%1;wTex.offset.y=(wTex.offset.y+dt*.024)%1}
 
-    let anyBlueMarching=false;
+    let anyMyMarching=false;
+    const mt=myTeam();
 
-    if(warPhase==='battle'){
+    if(isNetGuest()){
+      /* Misafir: Host anlık görüntülerine yumuşak 60 FPS interpolasyon uygular */
+      for(let i=0;i<units.length;i++){
+        const u=units[i];if(u.dead)continue;
+        const dx=u.tx-u.x,dz=u.tz-u.z,dist=Math.hypot(dx,dz);
+        const k=Math.min(1,dt*14);
+        u.x+=dx*k;u.z+=dz*k;u.y=unitGroundY(u.x,u.z);
+        let dy=u.tyaw-u.yaw;while(dy>Math.PI)dy-=Math.PI*2;while(dy<-Math.PI)dy+=Math.PI*2;
+        u.yaw+=dy*Math.min(1,dt*15);
+        u.rig.root.position.set(u.x,u.y,u.z);
+        u.rig.body.rotation.y=u.yaw;
+        if(dist>.05){
+          u.bobPhase+=dt*9.5*u.def.hiz;
+          u.rig.body.position.y=Math.abs(Math.sin(u.bobPhase))*(u.def.sinif==='suvari'?.09:.055);
+          if(u.team===mt&&u.order==='move')anyMyMarching=true;
+        }else{
+          u.rig.body.position.y*=Math.max(0,1-dt*12);
+        }
+        if(u.swingT>0){u.swingT=Math.max(0,u.swingT-dt*4.5);if(u.rig.weaponPivot)u.rig.weaponPivot.rotation.x=-Math.sin(u.swingT*Math.PI)*1.15}
+        else if(u.rig.weaponPivot&&u.rig.weaponPivot.rotation.x!==0)u.rig.weaponPivot.rotation.x=0;
+      }
+    }else if(warPhase==='battle'){
       let blueAlive=0,redAlive=0;
       for(let i=0;i<units.length;i++){
         const u=units[i];if(u.dead)continue;
@@ -882,14 +975,14 @@
         const isRanged=RANGED_CLASSES.has(u.def.sinif),atkRange=isRanged?(u.def.menzil||5):1.18,minRange=u.def.min_menzil||0;
         if(u.order==='move'&&u.targetPt){
           const marching=stepMarchToPoint(u,u.targetPt[0],u.targetPt[1],dt,.45);
-          if(marching&&u.team==='blue')anyBlueMarching=true;
+          if(marching&&u.team===mt)anyMyMarching=true;
           continue;
         }
         if(u.order==='retreat'){
           const rx=u.targetPt?u.targetPt[0]:(rally[u.team]?rally[u.team][0]:u.homeX);
           const rz=u.targetPt?u.targetPt[1]:(rally[u.team]?rally[u.team][1]:u.homeZ);
           const marching=stepMarchToPoint(u,rx,rz,dt,.7);
-          if(marching&&u.team==='blue')anyBlueMarching=true;
+          if(marching&&u.team===mt)anyMyMarching=true;
           continue;
         }
         let bldTarget=u.targetBuildingCell!=null?buildingHp.get(u.targetBuildingCell):null;
@@ -930,10 +1023,10 @@
           }
         }else if(u.order==='attack'&&u.targetPt){
           const marching=stepMarchToPoint(u,u.targetPt[0],u.targetPt[1],dt,.8);
-          if(marching&&u.team==='blue')anyBlueMarching=true;
+          if(marching&&u.team===mt)anyMyMarching=true;
         }else if(u.order==='defend'&&u.targetPt){
           const marching=stepMarchToPoint(u,u.targetPt[0],u.targetPt[1],dt,.5);
-          if(marching&&u.team==='blue')anyBlueMarching=true;
+          if(marching&&u.team===mt)anyMyMarching=true;
         }else if(u.order==='defend'&&Math.hypot(u.homeX-u.x,u.homeZ-u.z)>.6){
           moveUnitNav(u,u.homeX,u.homeZ,dt);
         }
@@ -945,13 +1038,13 @@
         const u=units[i];if(u.dead||!u.targetPt)continue;
         if(u.order==='move'||u.order==='retreat'||u.order==='defend'||u.order==='attack'){
           const marching=stepMarchToPoint(u,u.targetPt[0],u.targetPt[1],dt,.42);
-          if(marching&&u.team==='blue')anyBlueMarching=true;
+          if(marching&&u.team===mt)anyMyMarching=true;
         }
       }
     }
 
     if(waypointGroup&&waypointGroup.children.length){
-      if(!anyBlueMarching&&warPhase!=='paused')clearWaypointMarker();
+      if(!anyMyMarching&&warPhase!=='paused')clearWaypointMarker();
       else{
         const g=waypointGroup.children[0];
         if(g){
@@ -966,7 +1059,11 @@
       const u=A.clamp(p.t/p.dur,0,1);
       p.mesh.position.set(p.sx+(p.ex-p.sx)*u,p.sy+(p.ey-p.sy)*u+Math.sin(u*Math.PI)*p.arcH,p.sz+(p.ez-p.sz)*u);
       if(p.def.sinif==='mancinik'){p.mesh.rotation.x+=dt*6;p.mesh.rotation.z+=dt*4}
-      if(u>=1){warFxGroup.remove(p.mesh);projectiles.splice(i,1);resolveProjectileImpact(p)}
+      if(u>=1){
+        warFxGroup.remove(p.mesh);projectiles.splice(i,1);
+        if(p.visualOnly)spawnWarBurst(p.ex,p.ey,p.ez,p.def.sinif==='topcu'?'#ff8c24':'#c9bfa8',p.def.alan_hasari_yaricap?10:4,2.4,.09);
+        else resolveProjectileImpact(p);
+      }
     }
     for(let i=fxPuffs.length-1;i>=0;i--){
       const f=fxPuffs[i];f.life+=dt;
@@ -979,6 +1076,11 @@
       if(o.life>=o.max){warFxGroup.remove(o.mesh);if(o.mesh.material?.dispose)o.mesh.material.dispose();orderMarkers.splice(i,1);continue}
       const s=1+(o.life/o.max)*2.2;o.mesh.scale.set(s,1,s);
       if(o.mesh.material)o.mesh.material.opacity=.85*(1-o.life/o.max);
+    }
+
+    if(isOnline()&&isNetHost()){
+      snapAcc+=dt;
+      if(snapAcc>=.065){snapAcc=0;pushSnapshot(false)}
     }
 
     uiAcc+=dt;if(uiAcc>=.18){uiAcc=0;syncScoreboard()}
@@ -1013,8 +1115,213 @@
     return best;
   }
 
+  /* ─── Online 1v1 Host-Otoriteli Senkronizasyon (api.net) ─── */
+  function pushSnapshot(force=false){
+    if(!mounted||!isOnline()||!isNetHost())return;
+    const alive=units.filter(u=>!u.dead);
+    if(!force&&!alive.length&&warPhase==='prep')return;
+    A.net.send('snap',{
+      ph:warPhase,
+      rd:{blue:readyState.blue,red:readyState.red},
+      st:{...stats},
+      rb:rally.blue,
+      rr:rally.red,
+      win:lastWinner,
+      u:alive.map(u=>[
+        u.id,u.team==='blue'?0:1,u.def.id,
+        +u.x.toFixed(2),+u.z.toFixed(2),+u.yaw.toFixed(2),
+        u.hp,u.order,u.swingT>.15?1:0
+      ])
+    });
+  }
+
+  function applySnapshot(pkt){
+    if(!mounted||!pkt||!isNetGuest())return;
+    const hadMy=units.some(u=>!u.dead&&u.team==='red');
+    if(pkt.rd){readyState.blue=!!pkt.rd.blue;readyState.red=!!pkt.rd.red}
+    if(pkt.st)stats={...pkt.st};
+    const rChanged=JSON.stringify(rally.blue)!==JSON.stringify(pkt.rb)||JSON.stringify(rally.red)!==JSON.stringify(pkt.rr);
+    rally.blue=pkt.rb||null;rally.red=pkt.rr||null;
+    if(rChanged)rebuildFlags();
+
+    const byId=new Map(units.map(u=>[u.id,u]));
+    const seen=new Set();
+    (pkt.u||[]).forEach(row=>{
+      const [id,tCode,defId,x,z,yaw,hp,ord,sw]=row;
+      seen.add(id);
+      const team=tCode===0?'blue':'red';
+      let u=byId.get(id);
+      if(!u){
+        const def=UNIT_BY_ID.get(defId)||WAR_UNITS_DATA.birimler[0];
+        const py=unitGroundY(x,z);
+        const rig=buildUnitMesh(def,team);
+        rig.root.position.set(x,py,z);rig.body.rotation.y=yaw;
+        warUnitsGroup.add(rig.root);
+        u={
+          id,team,def,hp,maxHp:def.can,
+          x,y:py,z,tx:x,tz:z,tyaw:yaw,homeX:x,homeZ:z,yaw,
+          order:ord||'defend',targetPt:null,path:null,chasePath:null,repathCd:0,
+          targetUnitId:null,targetBuildingCell:null,moveStuck:0,
+          cd:0,swingT:sw?1:0,bobPhase:Math.random()*Math.PI*2,dead:false,rig
+        };
+        units.push(u);
+      }else{
+        if(hp<u.hp)spawnWarBurst(u.x,u.y+.5,u.z,'#d93848',3,1.5,.05);
+        u.hp=hp;u.tx=x;u.tz=z;u.tyaw=yaw;u.order=ord||u.order;
+        if(sw&&u.swingT<=.12)u.swingT=1;
+      }
+      if(u.hp<u.maxHp){
+        const ratio=Math.max(0,u.hp/u.maxHp);
+        u.rig.hpBg.visible=true;u.rig.hpBar.visible=true;
+        u.rig.hpBar.scale.x=Math.max(.02,.64*ratio);u.rig.hpBar.position.x=-.32*(1-ratio);
+      }
+    });
+    for(let i=units.length-1;i>=0;i--){
+      const u=units[i];
+      if(!seen.has(u.id)){
+        spawnWarBurst(u.x,u.y+.35,u.z,u.team==='blue'?'#3478e6':'#d93b4b',8,2.4,.08);
+        warUnitsGroup.remove(u.rig.root);
+        selectedIds.delete(u.id);
+        units.splice(i,1);
+      }
+    }
+
+    const nowHasMy=units.some(u=>!u.dead&&u.team==='red');
+    if(!hadMy&&nowHasMy){
+      if(warPhase==='deploy')warPhase='ready';
+      selectMySquad('all');
+    }
+
+    const hostPh=pkt.ph||'prep';
+    const prevPh=warPhase;
+    if(hostPh==='battle'||hostPh==='paused'||hostPh==='ended'){
+      warPhase=hostPh;
+      if(ui.warPrepBox)ui.warPrepBox.hidden=true;
+      if(hostPh==='battle'&&prevPh!=='battle')A.notify('⚔ Online Savaş başladı! Kırmızı Orduyu yönetiyorsun!');
+      if(hostPh==='ended'&&pkt.win&&ui.warBanner?.hidden)showBattleResult(pkt.win);
+    }else if(warPhase!=='deploy'){
+      warPhase=hostPh;
+      if(hostPh==='prep'&&ui.warBanner)ui.warBanner.hidden=true;
+    }
+    syncWarUI();
+  }
+
+  function handleNetFx(fx){
+    if(!mounted||!fx||!isNetGuest())return;
+    if(fx.k==='proj'){
+      const def=UNIT_BY_ID.get(fx.defId)||WAR_UNITS_DATA.birimler[2];
+      spawnVisualProjectile(def,fx.sx,fx.sy,fx.sz,fx.ex,fx.ey,fx.ez,fx.dur,fx.arcH);
+    }else if(fx.k==='bldDown'&&fx.cell!=null){
+      const bld=getOrCreateBuildingTarget(fx.cell);
+      damageBuilding(bld,bld.maxHp+100);
+    }else if(fx.k==='bldReset'){
+      restoreDestroyedBuildings();
+    }
+  }
+
+  function toggleReady(){
+    if(!isOnline()||warPhase==='battle'||warPhase==='ended')return;
+    const mt=myTeam();
+    if(isNetGuest()){
+      const next=!readyState.red;
+      readyState.red=next;
+      A.net.send('ready',{ready:next,roster:roster.red});
+      A.notify(next?'✓ Hazırsın! Host bekleniyor…':'Hazır durumu iptal edildi');
+      syncWarUI();
+      return;
+    }
+    readyState.blue=!readyState.blue;
+    if(readyState.blue&&!units.some(u=>!u.dead&&u.team==='blue'))deployArmyAt('blue',A.target.x-6,A.target.z);
+    pushSnapshot(true);
+    if(readyState.blue&&readyState.red&&units.some(u=>!u.dead&&u.team==='blue')&&units.some(u=>!u.dead&&u.team==='red')){
+      startBattle();
+    }else{
+      A.notify(readyState.blue?'✓ Hazırsın! Rakibin hazır olması bekleniyor…':'Hazır durumu iptal edildi');
+      syncWarUI();
+    }
+  }
+
+  function wireNetEvents(){
+    netUnsubs.forEach(fn=>{try{fn()}catch(_){}});
+    netUnsubs=[];
+    if(!A||!A.net)return;
+    netUnsubs.push(A.net.on('stateReq',()=>{
+      if(isNetHost())pushSnapshot(true);
+    }));
+    netUnsubs.push(A.net.on('deploy',d=>{
+      if(!isNetHost()||!d)return;
+      if(d.roster&&typeof d.roster==='object')roster.red={...d.roster};
+      const n=deployArmyAt('red',Number(d.wx)||0,Number(d.wz)||0);
+      readyState.red=false;
+      if(n){
+        if(warPhase==='deploy'&&units.some(u=>!u.dead&&u.team==='blue'))warPhase='ready';
+        A.notify(`🔴 Rakip ordusunu (${n} birim) savaş alanına yerleştirdi!`);
+        pushSnapshot(true);
+        syncWarUI();
+      }
+    }));
+    netUnsubs.push(A.net.on('cmd',d=>{
+      if(!isNetHost()||!d||!d.order)return;
+      issueOrderForTeam('red',d.order,d.opts||{},Array.isArray(d.ids)?d.ids:null);
+    }));
+    netUnsubs.push(A.net.on('ready',d=>{
+      if(!isNetHost()||!d)return;
+      if(d.roster&&typeof d.roster==='object')roster.red={...d.roster};
+      readyState.red=!!d.ready;
+      if(readyState.red&&!units.some(u=>!u.dead&&u.team==='red'))autoPlaceEnemyOpposite();
+      pushSnapshot(true);
+      if(readyState.blue&&readyState.red&&units.some(u=>!u.dead&&u.team==='blue')&&units.some(u=>!u.dead&&u.team==='red')){
+        startBattle();
+      }else{
+        A.notify(readyState.red?'🔴 Rakip savaşa HAZIR!':'🔴 Rakip hazır durumunu iptal etti');
+        syncWarUI();
+      }
+    }));
+    netUnsubs.push(A.net.on('snap',pkt=>applySnapshot(pkt)));
+    netUnsubs.push(A.net.on('fx',fx=>handleNetFx(fx)));
+    netUnsubs.push(A.net.on('end',d=>{
+      if(!isNetGuest()||!d)return;
+      if(d.stats)stats={...d.stats};
+      warPhase='ended';
+      showBattleResult(d.winner||'blue');
+    }));
+    netUnsubs.push(A.net.on('reset',()=>{
+      if(!isNetGuest())return;
+      units.forEach(u=>warUnitsGroup.remove(u.rig.root));units.length=0;
+      projectiles.forEach(p=>warFxGroup.remove(p.mesh));projectiles.length=0;
+      fxPuffs.forEach(f=>warFxGroup.remove(f.mesh));fxPuffs.length=0;
+      orderMarkers.forEach(o=>warFxGroup.remove(o.mesh));orderMarkers.length=0;
+      warFlagsGroup.clear();clearWaypointMarker();selectedIds.clear();rally.blue=null;rally.red=null;
+      readyState.blue=false;readyState.red=false;lastWinner='';
+      restoreDestroyedBuildings();
+      stats={blueDead:0,redDead:0,blueDmg:0,redDmg:0};
+      warPhase='prep';
+      if(ui.warBanner)ui.warBanner.hidden=true;
+      if(ui.warPrepBox)ui.warPrepBox.hidden=false;
+      renderPrepPanel();syncWarUI();A.draw();
+    }));
+    netUnsubs.push(A.net.onState(st=>{
+      if(!mounted)return;
+      readyState.blue=false;readyState.red=false;
+      selectedIds.clear();
+      prepTeam=myTeam();deployTeam=myTeam();
+      if(st.isOnline&&!st.isHost){
+        units.forEach(u=>warUnitsGroup.remove(u.rig.root));units.length=0;
+        projectiles.forEach(p=>warFxGroup.remove(p.mesh));projectiles.length=0;
+        warFlagsGroup.clear();clearWaypointMarker();rally.blue=null;rally.red=null;
+        warPhase='prep';lastWinner='';
+        if(ui.warBanner)ui.warBanner.hidden=true;
+        A.net.send('stateReq',{});
+      }
+      if(st.isOnline&&st.isHost)pushSnapshot(true);
+      renderPrepPanel();syncWarUI();
+    }));
+    if(isNetGuest())A.net.send('stateReq',{});
+  }
+
   function renderPrepPanel(){
     const list=ui.warUnitList,totEl=ui.warPrepTotals;if(!list||!totEl)return;
+    if(isOnline())prepTeam=myTeam();
     const counts=roster[prepTeam];list.textContent='';
     let sumU=0,sumPop=0,f=0,w=0,g=0,st=0;
     WAR_UNITS_DATA.birimler.forEach(u=>{
@@ -1036,39 +1343,44 @@
       list.appendChild(row);
     });
     totEl.textContent=`Birim: ${sumU} · Nüfus: ${sumPop} | 🌾${f} · 🪵${w} · 🪙${g}${st?' · 🪨'+st:''}`;
-    ui.warPrepBlue?.classList.toggle('on',prepTeam==='blue');
-    ui.warPrepRed?.classList.toggle('on',prepTeam==='red');
+    if(ui.warPrepBlue){ui.warPrepBlue.hidden=isNetGuest();ui.warPrepBlue.classList.toggle('on',prepTeam==='blue')}
+    if(ui.warPrepRed){ui.warPrepRed.hidden=isOnline()&&isNetHost();ui.warPrepRed.classList.toggle('on',prepTeam==='red')}
   }
 
   function syncScoreboard(){
     let bCnt=0,rCnt=0,bHp=0,rHp=0;
     for(const u of units){if(u.dead)continue;if(u.team==='blue'){bCnt++;bHp+=u.hp}else{rCnt++;rHp+=u.hp}}
-    if(ui.warBlueStat)ui.warBlueStat.textContent=`🔵 Mavi: ${bCnt}`;
-    if(ui.warRedStat)ui.warRedStat.textContent=`🔴 Kırmızı: ${rCnt}`;
+    if(ui.warBlueStat)ui.warBlueStat.textContent=`🔵 Mavi${isOnline()?(isNetHost()?' (Sen)':' (Host)'):''}: ${bCnt}`;
+    if(ui.warRedStat)ui.warRedStat.textContent=`🔴 Kırmızı${isOnline()?(isNetGuest()?' (Sen)':' (Rakip)'):''}: ${rCnt}`;
     const bPct=(bHp+rHp)>0?Math.round((bHp/(bHp+rHp))*100):50;
     if(ui.warBlueFill)ui.warBlueFill.style.width=bPct+'%';
     if(ui.warRedFill)ui.warRedFill.style.width=(100-bPct)+'%';
-    if(ui.warPhaseBadge)ui.warPhaseBadge.textContent={prep:'Hazırlık',deploy:'📍 Savaş Düzeni',ready:'✓ Düzen Hazır',battle:'⚔ Savaş Sürüyor',paused:'⏸ Duraklatıldı',ended:'🏁 Savaş Bitti'}[warPhase]||'';
+    if(ui.warPhaseBadge){
+      const base={prep:'Hazırlık',deploy:'📍 Savaş Düzeni',ready:'✓ Düzen Hazır',battle:'⚔ Savaş Sürüyor',paused:'⏸ Duraklatıldı',ended:'🏁 Savaş Bitti'}[warPhase]||'';
+      const rdTag=isOnline()&&(warPhase==='prep'||warPhase==='deploy'||warPhase==='ready')?` · 🔵${readyState.blue?'✓':'…'} 🔴${readyState.red?'✓':'…'}`:'';
+      ui.warPhaseBadge.textContent=base+rdTag;
+    }
   }
 
   function syncWarCmdBar(){
     const bar=ui.warCmdBar;if(!bar)return;
-    const blueAlive=units.filter(u=>!u.dead&&u.team==='blue');
-    bar.hidden=!blueAlive.length;if(bar.hidden)return;
+    const mt=myTeam(),mtLabel=mt==='blue'?'mavi':'kırmızı';
+    const myAlive=units.filter(u=>!u.dead&&u.team===mt);
+    bar.hidden=!myAlive.length;if(bar.hidden)return;
     const sqHost=ui.warSquadBtns;
     if(sqHost){
       sqHost.textContent='';
-      const allB=mk('button',{type:'button',className:selectedIds.size===blueAlive.length?'on':'',text:`Tümü (${blueAlive.length})`});
-      allB.onclick=()=>selectBlueSquad('all');sqHost.appendChild(allB);
+      const allB=mk('button',{type:'button',className:selectedIds.size===myAlive.length?'on':'',text:`Tümü (${myAlive.length})`});
+      allB.onclick=()=>selectMySquad('all');sqHost.appendChild(allB);
       WAR_UNITS_DATA.birimler.forEach(def=>{
-        const grp=blueAlive.filter(u=>u.def.sinif===def.sinif);if(!grp.length)return;
+        const grp=myAlive.filter(u=>u.def.sinif===def.sinif);if(!grp.length)return;
         const b=mk('button',{type:'button',className:(grp.every(u=>selectedIds.has(u.id))&&selectedIds.size===grp.length)?'on':'',text:`${UNIT_ICON[def.sinif]||''} ${def.isim} (${grp.length})`});
-        b.onclick=()=>selectBlueSquad(def.sinif);sqHost.appendChild(b);
+        b.onclick=()=>selectMySquad(def.sinif);sqHost.appendChild(b);
       });
     }
-    const selUnits=blueAlive.filter(u=>selectedIds.has(u.id));
+    const selUnits=myAlive.filter(u=>selectedIds.has(u.id));
     if(ui.warSelInfo){
-      if(!selUnits.length)ui.warSelInfo.textContent='Birlik seçmek için mavi askere tıkla (Shift+Tık çoklu seçim) veya sınıf düğmesini kullan';
+      if(!selUnits.length)ui.warSelInfo.textContent=`Birlik seçmek için ${mtLabel} askere tıkla (Shift+Tık çoklu seçim) veya sınıf düğmesini kullan`;
       else if(selUnits.length===1){const u=selUnits[0],d=u.def;ui.warSelInfo.textContent=`${UNIT_ICON[d.sinif]||''} ${d.isim} · ❤ ${u.hp}/${u.maxHp} · ⚔ ${d.saldiri} · 🛡 ${d.zirh.yakin}/${d.zirh.pierce}${d.menzil?` · Menzil ${d.menzil}`:''} · ${ORDER_LABEL[u.order]||u.order} · Haritada istediğin yere tıkla/sağ tıkla → yönlendir`}
       else ui.warSelInfo.textContent=`${selUnits.length} birim seçili (${ORDER_LABEL[selUnits[0].order]||''}) · Haritada istediğin yere tıkla veya sağ tıkla → yönlendir · G: Yönlendir · Z: Saldır · X: Geri Çekil · C: Bekle · V: Savun`;
     }
@@ -1081,60 +1393,106 @@
   }
 
   function showBattleResult(winner){
+    lastWinner=winner;
     const ban=ui.warBanner;if(!ban)return;
     ban.textContent='';
-    const rBtn=mk('button',{type:'button',className:'on',text:'🔄 Yeni Savaş Hazırla'});
-    rBtn.onclick=()=>resetWar();
+    const mt=myTeam(),won=winner===mt;
+    const myDmg=mt==='blue'?stats.blueDmg:stats.redDmg;
+    const myDead=mt==='blue'?stats.blueDead:stats.redDead;
+    const foeDead=mt==='blue'?stats.redDead:stats.blueDead;
+    const foot=mk('div',{style:{display:'flex',gap:'8px',justifyContent:'center'}});
+    if(!isNetGuest()){
+      const rBtn=mk('button',{type:'button',className:'on',text:'🔄 Yeni Savaş Hazırla'});
+      rBtn.onclick=()=>resetWar();
+      foot.appendChild(rBtn);
+    }else{
+      foot.appendChild(mk('span',{className:'mute',text:'Host yeni savaş başlattığında otomatik sıfırlanır…',style:{fontSize:'12.5px'}}));
+    }
     ban.append(
-      mk('div',{text:winner==='blue'?'🏆 ZAFER! Mavi Ordu Savaşı Kazandı!':'💀 YENİLGİ! Kırmızı Ordu Üstün Geldi',style:{fontSize:'22px',fontWeight:'700'}}),
-      mk('div',{className:'mute',text:`Verilen Hasar: ${stats.blueDmg} · Kaybımız: ${stats.blueDead} | Düşman Kaybı: ${stats.redDead}`,style:{fontSize:'13px',margin:'6px 0 10px'}}),
-      mk('div',{style:{display:'flex',gap:'8px',justifyContent:'center'}},rBtn)
+      mk('div',{text:won?`🏆 ZAFER! ${mt==='blue'?'Mavi':'Kırmızı'} Ordu Savaşı Kazandı!`:`💀 YENİLGİ! ${winner==='blue'?'Mavi':'Kırmızı'} Ordu Üstün Geldi`,style:{fontSize:'22px',fontWeight:'700'}}),
+      mk('div',{className:'mute',text:`Verilen Hasar: ${myDmg} · Kaybımız: ${myDead} | Rakip Kaybı: ${foeDead}`,style:{fontSize:'13px',margin:'6px 0 10px'}}),
+      foot
     );
     ban.hidden=false;syncWarUI();
+    if(isOnline()&&isNetHost()){
+      A.net.send('end',{winner,stats:{...stats}});
+      pushSnapshot(true);
+    }
   }
 
   function syncWarUI(){
     syncScoreboard();syncWarCmdBar();
+    const onl=isOnline(),guest=isNetGuest(),mt=myTeam();
     if(ui.warDeployBar)ui.warDeployBar.hidden=warPhase!=='deploy';
-    ui.warDepBlue?.classList.toggle('on',deployTeam==='blue');
-    ui.warDepRed?.classList.toggle('on',deployTeam==='red');
+    if(ui.warDepBlue){ui.warDepBlue.hidden=onl;ui.warDepBlue.classList.toggle('on',deployTeam==='blue')}
+    if(ui.warDepRed){ui.warDepRed.hidden=onl;ui.warDepRed.classList.toggle('on',deployTeam==='red')}
+    if(ui.warAutoEnemyBtn)ui.warAutoEnemyBtn.hidden=onl;
+    if(ui.warDepStartBtn)ui.warDepStartBtn.hidden=guest;
+    if(ui.warDepHint)ui.warDepHint.textContent=onl
+      ?`Haritada istediğin alana tıkla — ${mt==='blue'?'🔵 Mavi':'🔴 Kırmızı'} ordun savaş düzeninde yerleşir`
+      :'Haritada istenilen alana tıkla — ordu savaş düzeninde yerleşir';
     ui.warDeployBtn?.classList.toggle('on',warPhase==='deploy');
     ui.warPrepToggleBtn?.classList.toggle('on',!ui.warPrepBox?.hidden);
-    if(ui.warStartBtn){ui.warStartBtn.hidden=warPhase==='battle';ui.warStartBtn.textContent=warPhase==='paused'?'▶ Devam Et':'⚔ Savaşı Başlat'}
-    if(ui.warPauseBtn)ui.warPauseBtn.hidden=warPhase!=='battle';
+    if(ui.warReadyBtn){
+      ui.warReadyBtn.hidden=!onl||warPhase==='battle'||warPhase==='ended';
+      const mineReady=readyState[mt];
+      ui.warReadyBtn.classList.toggle('on',mineReady);
+      ui.warReadyBtn.textContent=mineReady?'✓ Hazırsın (İptal)':'✓ Hazırım';
+    }
+    if(ui.warStartBtn){ui.warStartBtn.hidden=guest||warPhase==='battle';ui.warStartBtn.textContent=warPhase==='paused'?'▶ Devam Et':'⚔ Savaşı Başlat'}
+    if(ui.warPauseBtn)ui.warPauseBtn.hidden=guest||warPhase!=='battle';
+    if(ui.warResetBtn)ui.warResetBtn.hidden=guest;
+    if(ui.warAiStance)ui.warAiStance.hidden=onl;
+    if(ui.warAiLbl)ui.warAiLbl.hidden=onl;
+    if(ui.warOnlineBtn){
+      ui.warOnlineBtn.classList.toggle('on',onl);
+      ui.warOnlineBtn.textContent=onl?(guest?'🔴 Online 1v1 (Misafir)':'🔵 Online 1v1 (Host)'):'🌐 Online 1v1';
+    }
   }
 
   function startBattle(){
+    if(isNetGuest()){toggleReady();return false}
     if(!units.some(u=>!u.dead&&u.team==='blue'))deployArmyAt('blue',A.target.x-6,A.target.z);
-    if(!units.some(u=>!u.dead&&u.team==='red'))autoPlaceEnemyOpposite();
+    if(!units.some(u=>!u.dead&&u.team==='red')){
+      if(isOnline()){A.notify('🔴 Rakip henüz ordusunu haritaya yerleştirmedi!');return false}
+      autoPlaceEnemyOpposite();
+    }
     if(!units.length){A.notify('Önce Savaş Hazırlığı panelinden asker seç!');return false}
     if(ui.warPrepBox)ui.warPrepBox.hidden=true;
     if(ui.warBanner)ui.warBanner.hidden=true;
-    warPhase='battle';
-    const aiOrd=ui.warAiStance?.value||'attack';
-    units.forEach(u=>{if(!u.dead&&u.team==='red')u.order=aiOrd});
-    A.notify('⚔ Savaş başladı!');
-    syncWarUI();return true;
+    warPhase='battle';lastWinner='';
+    if(!isOnline()){
+      const aiOrd=ui.warAiStance?.value||'attack';
+      units.forEach(u=>{if(!u.dead&&u.team==='red')u.order=aiOrd});
+    }
+    A.notify(isOnline()?'⚔ Online 1v1 Savaş başladı!':'⚔ Savaş başladı!');
+    syncWarUI();
+    if(isOnline()&&isNetHost())pushSnapshot(true);
+    return true;
   }
 
   function toggleBattleStartPause(){
-    if(warPhase==='battle'){warPhase='paused';A.notify('⏸ Savaş duraklatıldı');syncWarUI()}
-    else if(warPhase==='paused'){warPhase='battle';A.notify('▶ Savaş devam ediyor');syncWarUI()}
+    if(isNetGuest()){toggleReady();return}
+    if(warPhase==='battle'){warPhase='paused';A.notify('⏸ Savaş duraklatıldı');syncWarUI();if(isOnline())pushSnapshot(true)}
+    else if(warPhase==='paused'){warPhase='battle';A.notify('▶ Savaş devam ediyor');syncWarUI();if(isOnline())pushSnapshot(true)}
     else startBattle();
   }
 
   function resetWar(){
+    if(isNetGuest()){A.notify('Savaşı yalnızca oda sahibi (Host) sıfırlayabilir');return}
     units.forEach(u=>warUnitsGroup.remove(u.rig.root));units.length=0;
     projectiles.forEach(p=>warFxGroup.remove(p.mesh));projectiles.length=0;
     fxPuffs.forEach(f=>warFxGroup.remove(f.mesh));fxPuffs.length=0;
     orderMarkers.forEach(o=>warFxGroup.remove(o.mesh));orderMarkers.length=0;
     warFlagsGroup.clear();clearWaypointMarker();selectedIds.clear();rally.blue=null;rally.red=null;
+    readyState.blue=false;readyState.red=false;lastWinner='';
     restoreDestroyedBuildings();
     stats={blueDead:0,redDead:0,blueDmg:0,redDmg:0};
     warPhase='prep';
     if(ui.warBanner)ui.warBanner.hidden=true;
     if(ui.warPrepBox)ui.warPrepBox.hidden=false;
     renderPrepPanel();syncWarUI();A.draw();
+    if(isOnline()&&isNetHost())A.net.send('reset',{});
   }
 
   function openUnitJsonModal(){
@@ -1166,9 +1524,16 @@
     ui.warPreField.onclick=()=>{roster[prepTeam]={...PRESETS.field[prepTeam]};renderPrepPanel()};
     ui.warPreSiege.onclick=()=>{roster[prepTeam]={...PRESETS.siege[prepTeam]};renderPrepPanel()};
     ui.warPreClear.onclick=()=>{WAR_UNITS_DATA.birimler.forEach(u=>{roster[prepTeam][u.id]=0});renderPrepPanel()};
-    const goDeploy=()=>{ui.warPrepBox.hidden=true;ui.warBanner.hidden=true;warPhase='deploy';deployTeam='blue';A.notify('📍 Savaş Düzeni: Haritada bir alana tıklayarak Mavi Orduyu yerleştir!');syncWarUI()};
+    const goDeploy=()=>{
+      ui.warPrepBox.hidden=true;ui.warBanner.hidden=true;
+      warPhase='deploy';deployTeam=myTeam();
+      A.notify(`📍 Savaş Düzeni: Haritada bir alana tıklayarak ${deployTeam==='blue'?'🔵 Mavi':'🔴 Kırmızı'} Orduyu yerleştir!`);
+      syncWarUI();
+    };
     ui.warDeployBtn.onclick=goDeploy;
     ui.warPrepDeployGo.onclick=goDeploy;
+    ui.warReadyBtn.onclick=()=>toggleReady();
+    ui.warOnlineBtn.onclick=()=>{if(A.net&&A.net.openLobby)A.net.openLobby()};
     ui.warDepBlue.onclick=()=>{deployTeam='blue';syncWarUI()};
     ui.warDepRed.onclick=()=>{deployTeam='red';syncWarUI()};
     ui.warAutoEnemyBtn.onclick=()=>autoPlaceEnemyOpposite();
@@ -1180,7 +1545,7 @@
     ui.warAiStance.onchange=()=>{const st=ui.warAiStance.value;units.forEach(u=>{if(!u.dead&&u.team==='red')u.order=st})};
     ui.warCmdMove.onclick=()=>{
       if(warPhase==='deploy')warPhase='ready';
-      if(!selectedIds.size)selectBlueSquad('all');
+      if(!selectedIds.size)selectMySquad('all');
       pendingClickOrder='move';
       A.notify('📍 Yönlendir: Haritada seçili birliklerin gideceği noktaya tıkla!');
       syncWarUI();
@@ -1198,11 +1563,13 @@
     id:'war',
     name:'Savaş Modu',
     icon:'⚔',
-    version:'1.1',
-    description:'6 Orta Çağ asker sınıfı (Piyade, Mızraklı, Okçu, Süvari, Topçu, Mancınık), savaş düzeni yerleştirme, harita üstünde birlik yönlendirme ve taktik muharebe komutları.',
+    version:'1.2',
+    description:'6 Orta Çağ asker sınıfı, köprü rota bulma, harita üstünde birlik yönlendirme ve Online 1v1 (Host Mavi vs Misafir Kırmızı) muharebe.',
     styles:WAR_CSS,
     mount(api){
       A=api;mounted=true;
+      prepTeam=myTeam();deployTeam=myTeam();
+      readyState.blue=false;readyState.red=false;lastWinner='';snapAcc=0;
       ringGeo=new A.THREE.CylinderGeometry(.42,.42,.04,16);
       selRingMat=new A.THREE.MeshBasicMaterial({color:0xffd84d,transparent:true,opacity:.85});
       hpBgMat=new A.THREE.MeshBasicMaterial({color:0x1a1e22});
@@ -1213,17 +1580,19 @@
       warRoot.add(warUnitsGroup,warFxGroup,warFlagsGroup,waypointGroup);
       A.scene.add(warRoot);
       buildUI();
+      wireNetEvents();
       renderPrepPanel();
       syncWarUI();
       startWarLoop();
       window.WAR_UNITS_DATA=WAR_UNITS_DATA;
-      window.warApi={deployArmyAt,startBattle,resetWar,issueOrder,selectBlueSquad,selectSingleUnit,stepWar,calcDamage,getUnits:()=>units,getPhase:()=>warPhase,getRoster:()=>roster,ui};
+      window.warApi={deployArmyAt,startBattle,resetWar,issueOrder,selectBlueSquad,selectMySquad,selectSingleUnit,toggleReady,pushSnapshot,stepWar,calcDamage,getUnits:()=>units,getPhase:()=>warPhase,getRoster:()=>roster,getMyTeam:myTeam,ui};
     },
     unmount(){
       mounted=false;stopWarLoop();
+      netUnsubs.forEach(fn=>{try{fn()}catch(_){}});netUnsubs=[];
       if(warPhase==='battle')warPhase='paused';
       units.length=0;projectiles.length=0;fxPuffs.length=0;orderMarkers.length=0;selectedIds.clear();
-      rally.blue=null;rally.red=null;
+      rally.blue=null;rally.red=null;readyState.blue=false;readyState.red=false;
       restoreDestroyedBuildings();
       if(warRoot&&A&&A.scene){A.scene.remove(warRoot)}
       warRoot=warUnitsGroup=warFxGroup=warFlagsGroup=waypointGroup=null;
@@ -1243,11 +1612,23 @@
       if(!mounted)return false;
       if(warPhase==='deploy'){
         const ci=A.pick(e);if(ci==null)return false;
-        const [wx,wz]=A.pos(ci),n=deployArmyAt(deployTeam,wx,wz);
+        const [wx,wz]=A.pos(ci);
+        if(isNetGuest()){
+          A.net.send('deploy',{roster:{...roster.red},wx:+wx.toFixed(2),wz:+wz.toFixed(2)});
+          spawnOrderRing(wx,wz,0xd93b4b);
+          A.notify('🔴 Kırmızı Ordu yerleştirme konumu Host\'a gönderildi…');
+          return true;
+        }
+        const n=deployArmyAt(isOnline()?'blue':deployTeam,wx,wz);
         if(n){
           const hasBlue=units.some(u=>!u.dead&&u.team==='blue');
           const hasRed=units.some(u=>!u.dead&&u.team==='red');
-          if(deployTeam==='blue'&&!hasRed){
+          if(isOnline()){
+            readyState.blue=false;
+            warPhase='ready';
+            A.notify(`🔵 Mavi Ordu (${n} birim) yerleşti! Birimleri yönlendirebilir veya ✓ Hazırım'a basabilirsin.`);
+            pushSnapshot(true);
+          }else if(deployTeam==='blue'&&!hasRed){
             deployTeam='red';
             A.notify(`🔵 Mavi Ordu (${n} birim) yerleşti! Şimdi haritaya tıklayıp 🔴 Düşmanı yerleştir veya ⚡ Düşmanı Karşıya Yerleştir'e bas.`);
           }else if(hasBlue&&hasRed){
@@ -1260,15 +1641,16 @@
         }
         return true;
       }
-      const hitBlue=pickUnitAtScreen(e.clientX,e.clientY,'blue');
-      if(hitBlue&&(!pendingClickOrder||e.shiftKey)){
-        selectSingleUnit(hitBlue,!!e.shiftKey);
+      const mt=myTeam(),et=enemyTeam();
+      const hitFriend=pickUnitAtScreen(e.clientX,e.clientY,mt);
+      if(hitFriend&&(!pendingClickOrder||e.shiftKey)){
+        selectSingleUnit(hitFriend,!!e.shiftKey);
         const cnt=selectedIds.size;
-        A.notify(cnt>1?`${cnt} birim seçili — haritada gitmelerini istediğin yere tıkla`:`Seçildi: ${UNIT_ICON[hitBlue.def.sinif]||''} ${hitBlue.def.isim} (${hitBlue.hp}/${hitBlue.maxHp} Can) — gitmesi için haritada bir yere tıkla`);
+        A.notify(cnt>1?`${cnt} birim seçili — haritada gitmelerini istediğin yere tıkla`:`Seçildi: ${UNIT_ICON[hitFriend.def.sinif]||''} ${hitFriend.def.isim} (${hitFriend.hp}/${hitFriend.maxHp} Can) — gitmesi için haritada bir yere tıkla`);
         return true;
       }
-      const hitRed=pickUnitAtScreen(e.clientX,e.clientY,'red');
-      if(hitRed&&selectedIds.size){issueOrder('attack',{targetUnitId:hitRed.id,pt:[hitRed.x,hitRed.z]});return true}
+      const hitFoe=pickUnitAtScreen(e.clientX,e.clientY,et);
+      if(hitFoe&&selectedIds.size){issueOrder('attack',{targetUnitId:hitFoe.id,pt:[hitFoe.x,hitFoe.z]});return true}
       const ci=A.pick(e);
       if(ci!=null&&selectedIds.size){
         const [wx,wz]=A.pos(ci);
@@ -1284,13 +1666,14 @@
     },
     onRightClick(e){
       if(!mounted)return false;
-      const hasBlue=units.some(u=>!u.dead&&u.team==='blue');
-      if(!hasBlue)return false;
+      const mt=myTeam(),et=enemyTeam();
+      const hasMine=units.some(u=>!u.dead&&u.team===mt);
+      if(!hasMine)return false;
       if(warPhase==='deploy'){warPhase='ready';syncWarUI()}
-      if(!selectedIds.size)selectBlueSquad('all');
+      if(!selectedIds.size)selectMySquad('all');
       if(!selectedIds.size)return false;
-      const hitRed=pickUnitAtScreen(e.clientX,e.clientY,'red');
-      if(hitRed){issueOrder('attack',{targetUnitId:hitRed.id,pt:[hitRed.x,hitRed.z]});return true}
+      const hitFoe=pickUnitAtScreen(e.clientX,e.clientY,et);
+      if(hitFoe){issueOrder('attack',{targetUnitId:hitFoe.id,pt:[hitFoe.x,hitFoe.z]});return true}
       const ci=A.pick(e);if(ci==null)return false;
       const [wx,wz]=A.pos(ci);
       if(isSiegeableBuildingCell(ci)){const bld=getOrCreateBuildingTarget(ci);issueOrder('attack',{targetBuildingCell:bld.cell,pt:[bld.x,bld.z]});return true}
@@ -1303,9 +1686,9 @@
         if(warPhase==='deploy'){e.preventDefault();warPhase='ready';syncWarUI();return true}
       }
       if(k===' '){e.preventDefault();toggleBattleStartPause();return true}
-      if(k==='0'){e.preventDefault();selectBlueSquad('all');return true}
-      if(k>='1'&&k<='6'){e.preventDefault();const def=WAR_UNITS_DATA.birimler[Number(k)-1];if(def)selectBlueSquad(def.sinif);return true}
-      if(k==='g'){e.preventDefault();if(warPhase==='deploy')warPhase='ready';if(!selectedIds.size)selectBlueSquad('all');pendingClickOrder='move';A.notify('📍 Yönlendir: Haritada seçili birliklerin gideceği noktaya tıkla!');syncWarUI();return true}
+      if(k==='0'){e.preventDefault();selectMySquad('all');return true}
+      if(k>='1'&&k<='6'){e.preventDefault();const def=WAR_UNITS_DATA.birimler[Number(k)-1];if(def)selectMySquad(def.sinif);return true}
+      if(k==='g'){e.preventDefault();if(warPhase==='deploy')warPhase='ready';if(!selectedIds.size)selectMySquad('all');pendingClickOrder='move';A.notify('📍 Yönlendir: Haritada seçili birliklerin gideceği noktaya tıkla!');syncWarUI();return true}
       if(k==='z'){e.preventDefault();if(warPhase==='deploy')warPhase='ready';issueOrder('attack');pendingClickOrder='attack';syncWarUI();return true}
       if(k==='x'){e.preventDefault();if(warPhase==='deploy')warPhase='ready';issueOrder('retreat');pendingClickOrder='retreat';syncWarUI();return true}
       if(k==='c'){e.preventDefault();if(warPhase==='deploy')warPhase='ready';issueOrder('hold');syncWarUI();return true}
