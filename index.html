@@ -140,11 +140,28 @@
   <button id="placeDel" type="button">Yeri sil</button>
 </div>
 <main id="view"><div id="news" role="status" title="Büyütmek / küçültmek için tıkla" hidden></div><div id="pinTip" role="tooltip" hidden></div><div id="portalFx" aria-hidden="true"></div><button id="gameMenuNotch" type="button" aria-expanded="false" title="Üst menüyü aç / gizle" hidden>▾ Menü</button><div id="gameHud" hidden>
-  <div id="gameInv" class="gGlass" aria-label="Envanter"></div>
+  <div id="gameTopRow">
+    <div id="gameInv" class="gGlass" aria-label="Envanter"></div>
+    <button id="mobPadToggle" class="gGlass" type="button" title="Dokunmatik hareket kolunu aç / kapat" aria-pressed="false">🕹</button>
+  </div>
   <div id="gameToast" class="gGlass" hidden></div>
   <div id="gameLeft">
-    <div id="gameHotbar" class="gGlass" role="toolbar" aria-label="Oyun araçları"></div>
-    <div id="gameBuildBar" class="gGlass" hidden></div>
+    <button id="gameToolsNotch" class="gGlass" type="button" aria-expanded="true" title="Araç menüsünü aç / gizle">◂ Aletler</button>
+    <div id="gameLeftDrawer">
+      <div id="gameHotbar" class="gGlass" role="toolbar" aria-label="Oyun araçları"></div>
+      <div id="gameBuildBar" class="gGlass" hidden></div>
+    </div>
+  </div>
+  <button id="gameActiveInfo" class="gGlass" type="button" title="Araç veya inşa menüsünü aç"></button>
+  <div id="mobPad" hidden>
+    <div id="mobJoy" class="gGlass" aria-label="Hareket kolu"><div id="mobKnob"></div></div>
+    <div id="mobRight">
+      <div class="mobTurnRow">
+        <button id="mobTurnL" class="gGlass mobSmallBtn" type="button" aria-label="Sola dön">↺</button>
+        <button id="mobTurnR" class="gGlass mobSmallBtn" type="button" aria-label="Sağa dön">↻</button>
+      </div>
+      <button id="mobActBtn" class="gGlass" type="button" aria-label="Aleti kullan"><span id="mobActIcon"></span><small>Kullan</small></button>
+    </div>
   </div>
   <button id="housePrompt" class="gGlass" type="button" hidden></button>
   <div id="houseHud" hidden>

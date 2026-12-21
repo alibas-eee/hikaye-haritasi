@@ -333,6 +333,10 @@ const OBJECT_LIBRARY=[
   function useLibraryObj(item){
     const obj=ensureLibraryObjInMap(item);
     $('objLibDlg').close();
+    if(mode==='game'&&typeof selectGameBuild==='function'){
+      selectGameBuild(obj.id);
+      return;
+    }
     if(mode!=='map')setMode('map');
     setMapSubTab('obj');
     selectTool(obj.id);

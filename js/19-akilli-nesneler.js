@@ -570,6 +570,10 @@ const SMART_OBJECT_LIBRARY=[
   function useSmartObj(item){
     const obj=ensureSmartObjInMap(item);
     $('smartLibDlg').close();
+    if(mode==='game'&&typeof selectGameBuild==='function'){
+      selectGameBuild(obj.id);
+      return;
+    }
     if(mode!=='map')setMode('map');
     setMapSubTab('obj');
     selectTool(obj.id);

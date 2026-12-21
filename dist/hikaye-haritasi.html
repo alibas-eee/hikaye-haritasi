@@ -145,20 +145,50 @@ body.playing #news:not(.big) div{display:none}
 .ptForm{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
 #gameMenuNotch{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:6;padding:2px 14px 4px;font-size:12px;line-height:1.2;border-top:0;border-radius:0 0 10px 10px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:var(--glass-line);box-shadow:0 2px 10px rgba(0,0,0,.14)}
 #gameMenuNotch:hover{background:var(--glass-btn);border-color:var(--acc)}
-#gameHud{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px}
+#gameHud{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:6px;padding:10px}
 .gGlass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-line);border-radius:10px;pointer-events:auto}
-#gameInv{align-self:flex-start;display:flex;flex-wrap:wrap;gap:10px;padding:6px 12px;font-size:13px;font-weight:500}
+#gameTopRow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+#gameInv{align-self:flex-start;display:flex;flex-wrap:wrap;gap:8px 10px;padding:6px 12px;font-size:13px;font-weight:500;max-width:calc(100% - 48px)}
 #gameInv span{display:inline-flex;align-items:center;gap:4px}
-#gameToast{position:absolute;left:50%;top:34px;transform:translateX(-50%);padding:6px 14px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-left:3px solid var(--acc);pointer-events:none;white-space:nowrap}
-#gameLeft{display:flex;align-items:flex-start;gap:8px;max-height:calc(100% - 92px)}
+#mobPadToggle{padding:5px 9px;font-size:16px;line-height:1.1;flex:none;cursor:pointer}
+#mobPadToggle.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
+#gameToast{position:absolute;left:50%;top:34px;transform:translateX(-50%);padding:6px 14px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-left:3px solid var(--acc);pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#gameLeft{position:absolute;left:10px;top:54px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-height:calc(100% - 118px);pointer-events:none;z-index:5}
+#gameToolsNotch{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:12.5px;font-weight:600;border-radius:8px;cursor:pointer}
+#gameToolsNotch:hover{border-color:var(--acc);background:var(--panel)}
+#gameLeftDrawer{display:flex;align-items:flex-start;gap:8px;max-height:calc(100% - 36px);pointer-events:none}
+#gameLeftDrawer[hidden]{display:none}
 #gameHotbar{display:flex;flex-direction:column;gap:4px;padding:6px;width:136px;max-height:100%;overflow-y:auto}
 #gameHotbar button{display:flex;align-items:center;gap:6px;width:100%;text-align:left;font-size:13px;padding:5px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
 #gameHotbar button small{opacity:.65;font-size:11px;min-width:10px}
 #gameHotbar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
-#gameBuildBar{display:flex;flex-direction:column;gap:4px;padding:6px;max-height:100%;overflow-y:auto;min-width:168px}
+#gameBuildBar{display:flex;flex-direction:column;gap:4px;padding:6px;max-height:100%;overflow-y:auto;min-width:168px;max-width:min(210px,54vw)}
 #gameBuildBar button{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;text-align:left;font-size:12px;padding:5px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
 #gameBuildBar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
-#gameHint{align-self:center;padding:3px 10px;font-size:12px;color:var(--mute);pointer-events:none}
+#gameActiveInfo{position:absolute;left:10px;bottom:10px;z-index:5;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-size:12.5px;font-weight:600;max-width:min(360px,calc(100vw - 110px));text-align:left;cursor:pointer;border-left:3px solid var(--acc)}
+#gameActiveInfo:hover{background:var(--panel)}
+#gameActiveInfo .gaSub{font-weight:400;color:var(--mute);font-size:11.5px;margin-left:4px}
+#mobPad{position:absolute;inset:0;pointer-events:none;z-index:5}
+#mobPad[hidden]{display:none}
+#mobJoy{position:absolute;left:14px;bottom:54px;width:112px;height:112px;border-radius:50%;touch-action:none;user-select:none;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+#mobJoy::before{content:'';position:absolute;inset:12px;border-radius:50%;border:1px dashed var(--glass-line);pointer-events:none}
+#mobKnob{width:46px;height:46px;border-radius:50%;background:var(--panel);border:2px solid var(--acc);box-shadow:0 3px 10px rgba(0,0,0,.28);pointer-events:none;transform:translate(0,0);transition:background .12s}
+#mobJoy.active #mobKnob{background:var(--acc)}
+#mobRight{position:absolute;right:14px;bottom:18px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.mobTurnRow{display:flex;gap:8px;pointer-events:none}
+.mobSmallBtn{width:42px;height:42px;border-radius:50%;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0;touch-action:none;user-select:none}
+#mobActBtn{width:66px;height:66px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;border:2px solid var(--acc);font-weight:700;touch-action:none;user-select:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#mobActBtn small{font-size:10.5px;line-height:1}
+#mobActBtn:active,.mobSmallBtn:active{transform:scale(.93);background:var(--panel)}
+#gameHint{align-self:center;padding:3px 10px;font-size:12px;color:var(--mute);pointer-events:none;margin-top:auto}
+@media (max-width:820px),(pointer:coarse){
+  #gameInv{padding:4px 8px;gap:4px 8px;font-size:11.5px}
+  #gameLeft{top:46px;max-height:calc(100% - 110px)}
+  #gameHotbar{width:124px;padding:5px}
+  #gameHotbar button{font-size:12px;padding:5px 6px}
+  #gameHint{display:none}
+  #houseHud{top:52px}
+}
 .gIc{display:inline-flex;width:16px;height:16px;flex:none;align-items:center;justify-content:center}
 .gIc svg{width:16px;height:16px;display:block}
 #housePrompt{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:7px 16px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-color:var(--acc);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5;cursor:pointer}
@@ -358,11 +388,28 @@ body.playing #news:not(.big) div{display:none}
   <button id="placeDel" type="button">Yeri sil</button>
 </div>
 <main id="view"><div id="news" role="status" title="Büyütmek / küçültmek için tıkla" hidden></div><div id="pinTip" role="tooltip" hidden></div><div id="portalFx" aria-hidden="true"></div><button id="gameMenuNotch" type="button" aria-expanded="false" title="Üst menüyü aç / gizle" hidden>▾ Menü</button><div id="gameHud" hidden>
-  <div id="gameInv" class="gGlass" aria-label="Envanter"></div>
+  <div id="gameTopRow">
+    <div id="gameInv" class="gGlass" aria-label="Envanter"></div>
+    <button id="mobPadToggle" class="gGlass" type="button" title="Dokunmatik hareket kolunu aç / kapat" aria-pressed="false">🕹</button>
+  </div>
   <div id="gameToast" class="gGlass" hidden></div>
   <div id="gameLeft">
-    <div id="gameHotbar" class="gGlass" role="toolbar" aria-label="Oyun araçları"></div>
-    <div id="gameBuildBar" class="gGlass" hidden></div>
+    <button id="gameToolsNotch" class="gGlass" type="button" aria-expanded="true" title="Araç menüsünü aç / gizle">◂ Aletler</button>
+    <div id="gameLeftDrawer">
+      <div id="gameHotbar" class="gGlass" role="toolbar" aria-label="Oyun araçları"></div>
+      <div id="gameBuildBar" class="gGlass" hidden></div>
+    </div>
+  </div>
+  <button id="gameActiveInfo" class="gGlass" type="button" title="Araç veya inşa menüsünü aç"></button>
+  <div id="mobPad" hidden>
+    <div id="mobJoy" class="gGlass" aria-label="Hareket kolu"><div id="mobKnob"></div></div>
+    <div id="mobRight">
+      <div class="mobTurnRow">
+        <button id="mobTurnL" class="gGlass mobSmallBtn" type="button" aria-label="Sola dön">↺</button>
+        <button id="mobTurnR" class="gGlass mobSmallBtn" type="button" aria-label="Sağa dön">↻</button>
+      </div>
+      <button id="mobActBtn" class="gGlass" type="button" aria-label="Aleti kullan"><span id="mobActIcon"></span><small>Kullan</small></button>
+    </div>
   </div>
   <button id="housePrompt" class="gGlass" type="button" hidden></button>
   <div id="houseHud" hidden>
@@ -2859,22 +2906,27 @@ function tick(now){
   requestAnimationFrame(tick);
   const dt=Math.min(.05,Math.max(0,(now-last)/1000)),p=av.position;last=now;
   const has=(...k)=>k.some(v=>held.has(v))?1:0;
-  const f=has('w','arrowup')-has('s','arrowdown'),r=has('d','arrowright')-has('a','arrowleft'),turn=has('q')-has('e');
+  const mm=window.mobMove;
+  const f=clamp(has('w','arrowup')-has('s','arrowdown')+(mm?mm.f:0),-1,1);
+  const r=clamp(has('d','arrowright')-has('a','arrowleft')+(mm?mm.r:0),-1,1);
+  const turn=clamp(has('q')-has('e')+(mm?mm.turn:0),-1,1);
+  const manualMag=Math.min(1,Math.hypot(f,r));
   let vx=r*Math.cos(yaw)-f*Math.sin(yaw),vz=-r*Math.sin(yaw)-f*Math.cos(yaw);
-  if(f||r)goal=null;
+  if(manualMag>.04)goal=null;
   else if(goal){vx=goal[0]-p.x;vz=goal[1]-p.z;if(Math.hypot(vx,vz)<.1){goal=null;vx=vz=0}}
   const len=Math.hypot(vx,vz);
   yaw+=turn*dt*2;
-  if(len){
-    const s=3.5*dt/len,a=step(p.x+vx*s,p.z),b=step(p.x,p.z+vz*s);
+  if(len>.02){
+    const spd=manualMag>.04?3.5*manualMag:3.5;
+    const s=spd*dt/len,a=step(p.x+vx*s,p.z),b=step(p.x,p.z+vz*s);
     if(!a&&!b)goal=null;
     av.rotation.y=Math.atan2(-vx,-vz);
   }
   const inH=typeof isInsideHouse==='function'&&isInsideHouse();
   const hFloorY=inH&&typeof getHouseFloorY==='function'?getHouseFloorY():.02;
   const i=inH?null:cellAt(p.x,p.z),dy=inH?(hFloorY-p.y):(i!=null?walkSurfY(p.x,p.z,p.y)-p.y:0);p.y+=dy*Math.min(1,dt*12);
-  if(len&&!inH&&typeof checkWalkPortal==='function')checkWalkPortal();
-  if(len||turn||Math.abs(dy)>.005)draw(mode==='game'&&typeof isGameLoopRunning==='function'&&isGameLoopRunning());
+  if(len>.02&&!inH&&typeof checkWalkPortal==='function')checkWalkPortal();
+  if(len>.02||Math.abs(turn)>.01||Math.abs(dy)>.005)draw(mode==='game'&&typeof isGameLoopRunning==='function'&&isGameLoopRunning());
 }
 function draw(skipRender=false){
   if(!R)return;
@@ -7916,6 +7968,10 @@ const OBJECT_LIBRARY=[
   function useLibraryObj(item){
     const obj=ensureLibraryObjInMap(item);
     $('objLibDlg').close();
+    if(mode==='game'&&typeof selectGameBuild==='function'){
+      selectGameBuild(obj.id);
+      return;
+    }
     if(mode!=='map')setMode('map');
     setMapSubTab('obj');
     selectTool(obj.id);
@@ -8582,6 +8638,10 @@ const SMART_OBJECT_LIBRARY=[
   function useSmartObj(item){
     const obj=ensureSmartObjInMap(item);
     $('smartLibDlg').close();
+    if(mode==='game'&&typeof selectGameBuild==='function'){
+      selectGameBuild(obj.id);
+      return;
+    }
     if(mode!=='map')setMode('map');
     setMapSubTab('obj');
     selectTool(obj.id);
@@ -9209,8 +9269,27 @@ const SMART_OBJECT_LIBRARY=[
   }
 
   let activeTool='axe',activeBuild='house',gameActive=false;
+  let toolsOpen=true,mobPadOn=false;
+  const mobMove={f:0,r:0,turn:0};
+  window.mobMove=mobMove;
   let gameRaf=0,gameLast=0,toastTimer=0,swingT=0,actionCd=0;
   let fishing=null; /* {x,z,t,dur,bobber} */
+
+  function isCompactScreen(){
+    try{
+      if(typeof window==='undefined')return false;
+      if(window.innerWidth&&window.innerWidth<=820)return true;
+      if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)return true;
+    }catch(e){}
+    return false;
+  }
+  function isTouchLike(){
+    try{
+      if(isCompactScreen())return true;
+      if(typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)return true;
+    }catch(e){}
+    return false;
+  }
   const chopHits=new Map();
   const mineHits=new Map();
   const mushrooms=[];
@@ -9332,6 +9411,62 @@ const SMART_OBJECT_LIBRARY=[
     });
   }
 
+  function renderActiveInfo(){
+    const el=$('gameActiveInfo');if(!el)return;
+    el.textContent='';
+    const cur=TOOLS.find(t=>t.id===activeTool)||TOOLS[0];
+    const main=document.createElement('span');
+    if(activeTool==='hammer'){
+      const recipes=allRecipes();
+      const rc=recipes.find(r=>r.id===activeBuild)||recipes[0];
+      main.textContent=`İnşa: ${rc.icon} ${rc.name}`;
+      el.append(makeIcon('hammer'),main);
+      const cost=document.createElement('span');
+      cost.className='gaSub';
+      cost.textContent=`(${rc.wood} Odun, ${rc.stone} Taş) · Zemine dokun`;
+      el.appendChild(cost);
+    }else{
+      main.textContent=cur.name;
+      el.append(makeIcon(cur.id),main);
+      const sub=document.createElement('span');
+      sub.className='gaSub';
+      sub.textContent=cur.hint;
+      el.appendChild(sub);
+    }
+    const actIc=$('mobActIcon');
+    if(actIc){actIc.textContent='';actIc.appendChild(makeIcon(cur.id))}
+  }
+
+  function syncToolsDrawer(){
+    const dr=$('gameLeftDrawer'),notch=$('gameToolsNotch');
+    if(dr)dr.hidden=!toolsOpen;
+    if(notch){
+      notch.setAttribute('aria-expanded',String(toolsOpen));
+      notch.textContent='';
+      if(toolsOpen){
+        notch.textContent='◂ Gizle';
+      }else{
+        notch.append(makeIcon(activeTool),' Aletler ▸');
+      }
+    }
+    renderActiveInfo();
+  }
+
+  function setToolsOpen(open){
+    toolsOpen=!!open;
+    syncToolsDrawer();
+  }
+
+  function syncMobPad(){
+    const pad=$('mobPad'),tgl=$('mobPadToggle');
+    if(pad)pad.hidden=!mobPadOn;
+    if(tgl){
+      tgl.classList.toggle('on',mobPadOn);
+      tgl.setAttribute('aria-pressed',String(mobPadOn));
+    }
+    if(!mobPadOn){mobMove.f=0;mobMove.r=0;mobMove.turn=0}
+  }
+
   function renderBuildBar(){
     const bar=$('gameBuildBar');if(!bar)return;
     bar.hidden=activeTool!=='hammer';
@@ -9350,11 +9485,30 @@ const SMART_OBJECT_LIBRARY=[
       if(rc.wood)cost.append(String(rc.wood),makeIcon('wood'));
       if(rc.stone)cost.append(String(rc.stone),makeIcon('stone'));
       b.append(lbl,cost);
-      b.onclick=()=>{activeBuild=rc.id;renderBuildBar()};
+      b.onclick=()=>{
+        activeBuild=rc.id;
+        renderBuildBar();
+        setToolsOpen(false);
+        showToast(`🔨 İnşa seçildi: ${rc.icon} ${rc.name} — Zemine dokunarak kur`);
+      };
       bar.appendChild(b);
     });
+    const objLibBtn=document.createElement('button');
+    objLibBtn.id='gameObjLibBtn';
+    objLibBtn.type='button';objLibBtn.style.justifyContent='center';objLibBtn.style.marginTop='2px';
+    objLibBtn.textContent='📚 Nesne Kütüphanesi';
+    objLibBtn.title='Hazır 3D nesne kütüphanesinden inşa edilecek nesne seç';
+    objLibBtn.onclick=()=>{if(typeof openObjLibrary==='function')openObjLibrary()};
+    bar.appendChild(objLibBtn);
+    const smartLibBtn=document.createElement('button');
+    smartLibBtn.id='gameSmartLibBtn';
+    smartLibBtn.type='button';smartLibBtn.style.justifyContent='center';
+    smartLibBtn.textContent='⚡ Akıllı Kütüphane';
+    smartLibBtn.title='Hareketli / etkileşimli akıllı nesne kütüphanesinden seç';
+    smartLibBtn.onclick=()=>{if(typeof openSmartLibrary==='function')openSmartLibrary()};
+    bar.appendChild(smartLibBtn);
     const newHs=document.createElement('button');
-    newHs.type='button';newHs.style.justifyContent='center';newHs.style.marginTop='2px';
+    newHs.type='button';newHs.style.justifyContent='center';
     newHs.textContent='🏰 + Ev / Kale Tasarla';
     newHs.onclick=()=>{if(typeof openHouseDesigner==='function')openHouseDesigner()};
     bar.appendChild(newHs);
@@ -9370,7 +9524,7 @@ const SMART_OBJECT_LIBRARY=[
       b.title=t.hint;
       const sm=document.createElement('small');sm.textContent=t.key;
       b.append(sm,makeIcon(t.id),t.name);
-      b.onclick=()=>selectGameTool(t.id);
+      b.onclick=()=>selectGameTool(t.id,true);
       bar.appendChild(b);
     });
     const act=document.createElement('button');
@@ -9386,13 +9540,18 @@ const SMART_OBJECT_LIBRARY=[
     bar.appendChild(hsBtn);
     const cur=TOOLS.find(t=>t.id===activeTool);
     if($('gameHint')&&cur)$('gameHint').textContent=`${cur.name}: ${cur.hint}`;
+    syncToolsDrawer();
   }
 
-  function selectGameTool(id){
+  function selectGameTool(id,fromUI=false){
     if(!TOOLS.some(t=>t.id===id))return;
     activeTool=id;
     cancelFishing();
     buildHeldToolMesh(activeTool);
+    if(fromUI){
+      if(id==='hammer')toolsOpen=true;
+      else if(isCompactScreen())toolsOpen=false;
+    }
     renderHotbar();
     renderBuildBar();
     draw();
@@ -9719,7 +9878,8 @@ const SMART_OBJECT_LIBRARY=[
       showToast(`🏰 ${rc.name} inşa edildi!`);
       return true;
     }
-    if(rc.id!=='bridge'&&rc.id!=='port'&&S.t[ci]===0){
+    const allowWater=rc.id==='bridge'||rc.id==='port'||/boat|gemi|tekne|yelkenli|iskele|köprü|kopru|bridge|liman/i.test((rc.id||'')+' '+(rc.name||''));
+    if(!allowWater&&S.t[ci]===0){
       showToast('🔨 Bu yapı suya inşa edilemez');return false;
     }
     if(S.o[ci]){
@@ -9962,18 +10122,22 @@ const SMART_OBJECT_LIBRARY=[
     gameActive=true;
     gameRoot.visible=true;
     toolHand.visible=true;
+    toolsOpen=!isCompactScreen();
+    mobPadOn=isTouchLike();
     buildHeldToolMesh(activeTool);
     if($('gameHud'))$('gameHud').hidden=false;
     spawnMushrooms();
     renderInvUI();
     renderHotbar();
     renderBuildBar();
+    syncMobPad();
     startGameLoop();
   }
 
   function exitGameMode(){
     if(typeof isInsideHouse==='function'&&isInsideHouse())exitHouse({silent:true});
     gameActive=false;
+    mobMove.f=0;mobMove.r=0;mobMove.turn=0;
     stopGameLoop();
     cancelFishing();
     gameRoot.visible=false;
@@ -9992,11 +10156,74 @@ const SMART_OBJECT_LIBRARY=[
     renderBuildBar();
   }
 
-  /* HUD tıklamalarının harita kamerasına sızmasını önle */
-  for(const id of ['gameInv','gameHotbar','gameBuildBar']){
-    const el=$(id);
-    if(el)el.addEventListener('pointerdown',e=>e.stopPropagation());
+  /* ─── Mobil Sanal Joystick, Açılır Alet Çekmecesi & Dokunmatik Aksiyonlar ─── */
+  function wireMobileAndDrawerUI(){
+    const stopP=el=>{if(el)el.addEventListener('pointerdown',e=>e.stopPropagation())};
+    for(const id of ['gameInv','gameHotbar','gameBuildBar','gameToolsNotch','gameActiveInfo','mobPadToggle','mobJoy','mobTurnL','mobTurnR','mobActBtn']){
+      stopP($(id));
+    }
+    if($('gameToolsNotch'))$('gameToolsNotch').onclick=()=>setToolsOpen(!toolsOpen);
+    if($('gameActiveInfo'))$('gameActiveInfo').onclick=()=>setToolsOpen(!toolsOpen);
+    if($('mobPadToggle'))$('mobPadToggle').onclick=()=>{mobPadOn=!mobPadOn;syncMobPad()};
+
+    /* Sanal Analog Joystick */
+    const joy=$('mobJoy'),knob=$('mobKnob');
+    if(joy&&knob){
+      let joyPid=null;
+      const maxR=36;
+      const updateJoy=(cx,cy)=>{
+        const rc=joy.getBoundingClientRect();
+        const ox=rc.left+rc.width/2,oy=rc.top+rc.height/2;
+        let dx=cx-ox,dy=cy-oy;
+        const d=Math.hypot(dx,dy);
+        if(d>maxR){dx=dx/d*maxR;dy=dy/d*maxR}
+        knob.style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+        const nx=dx/maxR,ny=dy/maxR;
+        mobMove.r=Math.abs(nx)<.12?0:nx;
+        mobMove.f=Math.abs(ny)<.12?0:-ny;
+      };
+      const resetJoy=()=>{
+        joyPid=null;
+        joy.classList.remove('active');
+        knob.style.transform='translate(0px,0px)';
+        mobMove.f=0;mobMove.r=0;
+      };
+      joy.addEventListener('pointerdown',e=>{
+        e.stopPropagation();
+        joyPid=e.pointerId;
+        if(joy.setPointerCapture)try{joy.setPointerCapture(e.pointerId)}catch(_){}
+        joy.classList.add('active');
+        updateJoy(e.clientX,e.clientY);
+      });
+      joy.addEventListener('pointermove',e=>{
+        if(joyPid!==e.pointerId)return;
+        e.stopPropagation();
+        updateJoy(e.clientX,e.clientY);
+      });
+      joy.addEventListener('pointerup',e=>{if(joyPid===e.pointerId){e.stopPropagation();resetJoy()}});
+      joy.addEventListener('pointercancel',e=>{if(joyPid===e.pointerId)resetJoy()});
+    }
+
+    /* Kamera Döndürme Düğmeleri */
+    const bindTurn=(id,dir)=>{
+      const b=$(id);if(!b)return;
+      b.addEventListener('pointerdown',e=>{e.stopPropagation();mobMove.turn=dir});
+      const stopT=()=>{if(mobMove.turn===dir)mobMove.turn=0};
+      b.addEventListener('pointerup',stopT);
+      b.addEventListener('pointercancel',stopT);
+      b.addEventListener('pointerleave',stopT);
+    };
+    bindTurn('mobTurnL',1);
+    bindTurn('mobTurnR',-1);
+
+    /* Sağ Başparmak Kullan / Etkileşim Düğmesi */
+    if($('mobActBtn'))$('mobActBtn').onclick=()=>{
+      if(typeof isInsideHouse==='function'&&isInsideHouse()&&typeof triggerHouseInteract==='function')triggerHouseInteract();
+      else triggerGameAction();
+    };
+    addEventListener('blur',()=>{mobMove.f=0;mobMove.r=0;mobMove.turn=0});
   }
+  wireMobileAndDrawerUI();
 
   window.enterGameMode=enterGameMode;
   window.exitGameMode=exitGameMode;
@@ -10010,7 +10237,15 @@ const SMART_OBJECT_LIBRARY=[
   window.isGameLoopRunning=()=>!!(gameActive&&gameRaf);
   window.renderGameBuildBar=renderBuildBar;
   window.renderGameHotbar=renderHotbar;
-  window.selectGameBuild=id=>{activeBuild=id;selectGameTool('hammer')};
+  window.setGameToolsOpen=setToolsOpen;
+  window.setMobilePadOn=on=>{mobPadOn=!!on;syncMobPad()};
+  window.selectGameBuild=id=>{
+    activeBuild=id;
+    selectGameTool('hammer');
+    setToolsOpen(false);
+    const rc=allRecipes().find(r=>r.id===activeBuild);
+    if(rc)showToast(`🔨 İnşa seçildi: ${rc.icon} ${rc.name} — Zemine dokunarak kur`);
+  };
 
   if(mode==='game')enterGameMode();
 })();

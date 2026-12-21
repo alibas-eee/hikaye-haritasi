@@ -26,22 +26,27 @@ function tick(now){
   requestAnimationFrame(tick);
   const dt=Math.min(.05,Math.max(0,(now-last)/1000)),p=av.position;last=now;
   const has=(...k)=>k.some(v=>held.has(v))?1:0;
-  const f=has('w','arrowup')-has('s','arrowdown'),r=has('d','arrowright')-has('a','arrowleft'),turn=has('q')-has('e');
+  const mm=window.mobMove;
+  const f=clamp(has('w','arrowup')-has('s','arrowdown')+(mm?mm.f:0),-1,1);
+  const r=clamp(has('d','arrowright')-has('a','arrowleft')+(mm?mm.r:0),-1,1);
+  const turn=clamp(has('q')-has('e')+(mm?mm.turn:0),-1,1);
+  const manualMag=Math.min(1,Math.hypot(f,r));
   let vx=r*Math.cos(yaw)-f*Math.sin(yaw),vz=-r*Math.sin(yaw)-f*Math.cos(yaw);
-  if(f||r)goal=null;
+  if(manualMag>.04)goal=null;
   else if(goal){vx=goal[0]-p.x;vz=goal[1]-p.z;if(Math.hypot(vx,vz)<.1){goal=null;vx=vz=0}}
   const len=Math.hypot(vx,vz);
   yaw+=turn*dt*2;
-  if(len){
-    const s=3.5*dt/len,a=step(p.x+vx*s,p.z),b=step(p.x,p.z+vz*s);
+  if(len>.02){
+    const spd=manualMag>.04?3.5*manualMag:3.5;
+    const s=spd*dt/len,a=step(p.x+vx*s,p.z),b=step(p.x,p.z+vz*s);
     if(!a&&!b)goal=null;
     av.rotation.y=Math.atan2(-vx,-vz);
   }
   const inH=typeof isInsideHouse==='function'&&isInsideHouse();
   const hFloorY=inH&&typeof getHouseFloorY==='function'?getHouseFloorY():.02;
   const i=inH?null:cellAt(p.x,p.z),dy=inH?(hFloorY-p.y):(i!=null?walkSurfY(p.x,p.z,p.y)-p.y:0);p.y+=dy*Math.min(1,dt*12);
-  if(len&&!inH&&typeof checkWalkPortal==='function')checkWalkPortal();
-  if(len||turn||Math.abs(dy)>.005)draw(mode==='game'&&typeof isGameLoopRunning==='function'&&isGameLoopRunning());
+  if(len>.02&&!inH&&typeof checkWalkPortal==='function')checkWalkPortal();
+  if(len>.02||Math.abs(turn)>.01||Math.abs(dy)>.005)draw(mode==='game'&&typeof isGameLoopRunning==='function'&&isGameLoopRunning());
 }
 function draw(skipRender=false){
   if(!R)return;

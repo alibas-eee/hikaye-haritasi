@@ -136,20 +136,50 @@ body.playing #news:not(.big) div{display:none}
 .ptForm{display:flex;flex-direction:column;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
 #gameMenuNotch{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:6;padding:2px 14px 4px;font-size:12px;line-height:1.2;border-top:0;border-radius:0 0 10px 10px;background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-color:var(--glass-line);box-shadow:0 2px 10px rgba(0,0,0,.14)}
 #gameMenuNotch:hover{background:var(--glass-btn);border-color:var(--acc)}
-#gameHud{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px}
+#gameHud{position:absolute;inset:0;z-index:4;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;gap:6px;padding:10px}
 .gGlass{background:var(--glass);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--glass-line);border-radius:10px;pointer-events:auto}
-#gameInv{align-self:flex-start;display:flex;flex-wrap:wrap;gap:10px;padding:6px 12px;font-size:13px;font-weight:500}
+#gameTopRow{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+#gameInv{align-self:flex-start;display:flex;flex-wrap:wrap;gap:8px 10px;padding:6px 12px;font-size:13px;font-weight:500;max-width:calc(100% - 48px)}
 #gameInv span{display:inline-flex;align-items:center;gap:4px}
-#gameToast{position:absolute;left:50%;top:34px;transform:translateX(-50%);padding:6px 14px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-left:3px solid var(--acc);pointer-events:none;white-space:nowrap}
-#gameLeft{display:flex;align-items:flex-start;gap:8px;max-height:calc(100% - 92px)}
+#mobPadToggle{padding:5px 9px;font-size:16px;line-height:1.1;flex:none;cursor:pointer}
+#mobPadToggle.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
+#gameToast{position:absolute;left:50%;top:34px;transform:translateX(-50%);padding:6px 14px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-left:3px solid var(--acc);pointer-events:none;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
+#gameLeft{position:absolute;left:10px;top:54px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-height:calc(100% - 118px);pointer-events:none;z-index:5}
+#gameToolsNotch{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;font-size:12.5px;font-weight:600;border-radius:8px;cursor:pointer}
+#gameToolsNotch:hover{border-color:var(--acc);background:var(--panel)}
+#gameLeftDrawer{display:flex;align-items:flex-start;gap:8px;max-height:calc(100% - 36px);pointer-events:none}
+#gameLeftDrawer[hidden]{display:none}
 #gameHotbar{display:flex;flex-direction:column;gap:4px;padding:6px;width:136px;max-height:100%;overflow-y:auto}
 #gameHotbar button{display:flex;align-items:center;gap:6px;width:100%;text-align:left;font-size:13px;padding:5px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
 #gameHotbar button small{opacity:.65;font-size:11px;min-width:10px}
 #gameHotbar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
-#gameBuildBar{display:flex;flex-direction:column;gap:4px;padding:6px;max-height:100%;overflow-y:auto;min-width:168px}
+#gameBuildBar{display:flex;flex-direction:column;gap:4px;padding:6px;max-height:100%;overflow-y:auto;min-width:168px;max-width:min(210px,54vw)}
 #gameBuildBar button{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;text-align:left;font-size:12px;padding:5px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
 #gameBuildBar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 3px 0 var(--acc)}
-#gameHint{align-self:center;padding:3px 10px;font-size:12px;color:var(--mute);pointer-events:none}
+#gameActiveInfo{position:absolute;left:10px;bottom:10px;z-index:5;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;font-size:12.5px;font-weight:600;max-width:min(360px,calc(100vw - 110px));text-align:left;cursor:pointer;border-left:3px solid var(--acc)}
+#gameActiveInfo:hover{background:var(--panel)}
+#gameActiveInfo .gaSub{font-weight:400;color:var(--mute);font-size:11.5px;margin-left:4px}
+#mobPad{position:absolute;inset:0;pointer-events:none;z-index:5}
+#mobPad[hidden]{display:none}
+#mobJoy{position:absolute;left:14px;bottom:54px;width:112px;height:112px;border-radius:50%;touch-action:none;user-select:none;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 16px rgba(0,0,0,.22)}
+#mobJoy::before{content:'';position:absolute;inset:12px;border-radius:50%;border:1px dashed var(--glass-line);pointer-events:none}
+#mobKnob{width:46px;height:46px;border-radius:50%;background:var(--panel);border:2px solid var(--acc);box-shadow:0 3px 10px rgba(0,0,0,.28);pointer-events:none;transform:translate(0,0);transition:background .12s}
+#mobJoy.active #mobKnob{background:var(--acc)}
+#mobRight{position:absolute;right:14px;bottom:18px;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+.mobTurnRow{display:flex;gap:8px;pointer-events:none}
+.mobSmallBtn{width:42px;height:42px;border-radius:50%;font-size:18px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;padding:0;touch-action:none;user-select:none}
+#mobActBtn{width:66px;height:66px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;border:2px solid var(--acc);font-weight:700;touch-action:none;user-select:none;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+#mobActBtn small{font-size:10.5px;line-height:1}
+#mobActBtn:active,.mobSmallBtn:active{transform:scale(.93);background:var(--panel)}
+#gameHint{align-self:center;padding:3px 10px;font-size:12px;color:var(--mute);pointer-events:none;margin-top:auto}
+@media (max-width:820px),(pointer:coarse){
+  #gameInv{padding:4px 8px;gap:4px 8px;font-size:11.5px}
+  #gameLeft{top:46px;max-height:calc(100% - 110px)}
+  #gameHotbar{width:124px;padding:5px}
+  #gameHotbar button{font-size:12px;padding:5px 6px}
+  #gameHint{display:none}
+  #houseHud{top:52px}
+}
 .gIc{display:inline-flex;width:16px;height:16px;flex:none;align-items:center;justify-content:center}
 .gIc svg{width:16px;height:16px;display:block}
 #housePrompt{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);padding:7px 16px;font-family:Alegreya,Georgia,serif;font-size:15px;font-weight:700;border-color:var(--acc);box-shadow:0 4px 18px rgba(0,0,0,.22);z-index:5;cursor:pointer}

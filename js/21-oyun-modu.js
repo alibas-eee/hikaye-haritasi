@@ -55,8 +55,27 @@
   }
 
   let activeTool='axe',activeBuild='house',gameActive=false;
+  let toolsOpen=true,mobPadOn=false;
+  const mobMove={f:0,r:0,turn:0};
+  window.mobMove=mobMove;
   let gameRaf=0,gameLast=0,toastTimer=0,swingT=0,actionCd=0;
   let fishing=null; /* {x,z,t,dur,bobber} */
+
+  function isCompactScreen(){
+    try{
+      if(typeof window==='undefined')return false;
+      if(window.innerWidth&&window.innerWidth<=820)return true;
+      if(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)return true;
+    }catch(e){}
+    return false;
+  }
+  function isTouchLike(){
+    try{
+      if(isCompactScreen())return true;
+      if(typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)return true;
+    }catch(e){}
+    return false;
+  }
   const chopHits=new Map();
   const mineHits=new Map();
   const mushrooms=[];
@@ -178,6 +197,62 @@
     });
   }
 
+  function renderActiveInfo(){
+    const el=$('gameActiveInfo');if(!el)return;
+    el.textContent='';
+    const cur=TOOLS.find(t=>t.id===activeTool)||TOOLS[0];
+    const main=document.createElement('span');
+    if(activeTool==='hammer'){
+      const recipes=allRecipes();
+      const rc=recipes.find(r=>r.id===activeBuild)||recipes[0];
+      main.textContent=`İnşa: ${rc.icon} ${rc.name}`;
+      el.append(makeIcon('hammer'),main);
+      const cost=document.createElement('span');
+      cost.className='gaSub';
+      cost.textContent=`(${rc.wood} Odun, ${rc.stone} Taş) · Zemine dokun`;
+      el.appendChild(cost);
+    }else{
+      main.textContent=cur.name;
+      el.append(makeIcon(cur.id),main);
+      const sub=document.createElement('span');
+      sub.className='gaSub';
+      sub.textContent=cur.hint;
+      el.appendChild(sub);
+    }
+    const actIc=$('mobActIcon');
+    if(actIc){actIc.textContent='';actIc.appendChild(makeIcon(cur.id))}
+  }
+
+  function syncToolsDrawer(){
+    const dr=$('gameLeftDrawer'),notch=$('gameToolsNotch');
+    if(dr)dr.hidden=!toolsOpen;
+    if(notch){
+      notch.setAttribute('aria-expanded',String(toolsOpen));
+      notch.textContent='';
+      if(toolsOpen){
+        notch.textContent='◂ Gizle';
+      }else{
+        notch.append(makeIcon(activeTool),' Aletler ▸');
+      }
+    }
+    renderActiveInfo();
+  }
+
+  function setToolsOpen(open){
+    toolsOpen=!!open;
+    syncToolsDrawer();
+  }
+
+  function syncMobPad(){
+    const pad=$('mobPad'),tgl=$('mobPadToggle');
+    if(pad)pad.hidden=!mobPadOn;
+    if(tgl){
+      tgl.classList.toggle('on',mobPadOn);
+      tgl.setAttribute('aria-pressed',String(mobPadOn));
+    }
+    if(!mobPadOn){mobMove.f=0;mobMove.r=0;mobMove.turn=0}
+  }
+
   function renderBuildBar(){
     const bar=$('gameBuildBar');if(!bar)return;
     bar.hidden=activeTool!=='hammer';
@@ -196,11 +271,30 @@
       if(rc.wood)cost.append(String(rc.wood),makeIcon('wood'));
       if(rc.stone)cost.append(String(rc.stone),makeIcon('stone'));
       b.append(lbl,cost);
-      b.onclick=()=>{activeBuild=rc.id;renderBuildBar()};
+      b.onclick=()=>{
+        activeBuild=rc.id;
+        renderBuildBar();
+        setToolsOpen(false);
+        showToast(`🔨 İnşa seçildi: ${rc.icon} ${rc.name} — Zemine dokunarak kur`);
+      };
       bar.appendChild(b);
     });
+    const objLibBtn=document.createElement('button');
+    objLibBtn.id='gameObjLibBtn';
+    objLibBtn.type='button';objLibBtn.style.justifyContent='center';objLibBtn.style.marginTop='2px';
+    objLibBtn.textContent='📚 Nesne Kütüphanesi';
+    objLibBtn.title='Hazır 3D nesne kütüphanesinden inşa edilecek nesne seç';
+    objLibBtn.onclick=()=>{if(typeof openObjLibrary==='function')openObjLibrary()};
+    bar.appendChild(objLibBtn);
+    const smartLibBtn=document.createElement('button');
+    smartLibBtn.id='gameSmartLibBtn';
+    smartLibBtn.type='button';smartLibBtn.style.justifyContent='center';
+    smartLibBtn.textContent='⚡ Akıllı Kütüphane';
+    smartLibBtn.title='Hareketli / etkileşimli akıllı nesne kütüphanesinden seç';
+    smartLibBtn.onclick=()=>{if(typeof openSmartLibrary==='function')openSmartLibrary()};
+    bar.appendChild(smartLibBtn);
     const newHs=document.createElement('button');
-    newHs.type='button';newHs.style.justifyContent='center';newHs.style.marginTop='2px';
+    newHs.type='button';newHs.style.justifyContent='center';
     newHs.textContent='🏰 + Ev / Kale Tasarla';
     newHs.onclick=()=>{if(typeof openHouseDesigner==='function')openHouseDesigner()};
     bar.appendChild(newHs);
@@ -216,7 +310,7 @@
       b.title=t.hint;
       const sm=document.createElement('small');sm.textContent=t.key;
       b.append(sm,makeIcon(t.id),t.name);
-      b.onclick=()=>selectGameTool(t.id);
+      b.onclick=()=>selectGameTool(t.id,true);
       bar.appendChild(b);
     });
     const act=document.createElement('button');
@@ -232,13 +326,18 @@
     bar.appendChild(hsBtn);
     const cur=TOOLS.find(t=>t.id===activeTool);
     if($('gameHint')&&cur)$('gameHint').textContent=`${cur.name}: ${cur.hint}`;
+    syncToolsDrawer();
   }
 
-  function selectGameTool(id){
+  function selectGameTool(id,fromUI=false){
     if(!TOOLS.some(t=>t.id===id))return;
     activeTool=id;
     cancelFishing();
     buildHeldToolMesh(activeTool);
+    if(fromUI){
+      if(id==='hammer')toolsOpen=true;
+      else if(isCompactScreen())toolsOpen=false;
+    }
     renderHotbar();
     renderBuildBar();
     draw();
@@ -565,7 +664,8 @@
       showToast(`🏰 ${rc.name} inşa edildi!`);
       return true;
     }
-    if(rc.id!=='bridge'&&rc.id!=='port'&&S.t[ci]===0){
+    const allowWater=rc.id==='bridge'||rc.id==='port'||/boat|gemi|tekne|yelkenli|iskele|köprü|kopru|bridge|liman/i.test((rc.id||'')+' '+(rc.name||''));
+    if(!allowWater&&S.t[ci]===0){
       showToast('🔨 Bu yapı suya inşa edilemez');return false;
     }
     if(S.o[ci]){
@@ -808,18 +908,22 @@
     gameActive=true;
     gameRoot.visible=true;
     toolHand.visible=true;
+    toolsOpen=!isCompactScreen();
+    mobPadOn=isTouchLike();
     buildHeldToolMesh(activeTool);
     if($('gameHud'))$('gameHud').hidden=false;
     spawnMushrooms();
     renderInvUI();
     renderHotbar();
     renderBuildBar();
+    syncMobPad();
     startGameLoop();
   }
 
   function exitGameMode(){
     if(typeof isInsideHouse==='function'&&isInsideHouse())exitHouse({silent:true});
     gameActive=false;
+    mobMove.f=0;mobMove.r=0;mobMove.turn=0;
     stopGameLoop();
     cancelFishing();
     gameRoot.visible=false;
@@ -838,11 +942,74 @@
     renderBuildBar();
   }
 
-  /* HUD tıklamalarının harita kamerasına sızmasını önle */
-  for(const id of ['gameInv','gameHotbar','gameBuildBar']){
-    const el=$(id);
-    if(el)el.addEventListener('pointerdown',e=>e.stopPropagation());
+  /* ─── Mobil Sanal Joystick, Açılır Alet Çekmecesi & Dokunmatik Aksiyonlar ─── */
+  function wireMobileAndDrawerUI(){
+    const stopP=el=>{if(el)el.addEventListener('pointerdown',e=>e.stopPropagation())};
+    for(const id of ['gameInv','gameHotbar','gameBuildBar','gameToolsNotch','gameActiveInfo','mobPadToggle','mobJoy','mobTurnL','mobTurnR','mobActBtn']){
+      stopP($(id));
+    }
+    if($('gameToolsNotch'))$('gameToolsNotch').onclick=()=>setToolsOpen(!toolsOpen);
+    if($('gameActiveInfo'))$('gameActiveInfo').onclick=()=>setToolsOpen(!toolsOpen);
+    if($('mobPadToggle'))$('mobPadToggle').onclick=()=>{mobPadOn=!mobPadOn;syncMobPad()};
+
+    /* Sanal Analog Joystick */
+    const joy=$('mobJoy'),knob=$('mobKnob');
+    if(joy&&knob){
+      let joyPid=null;
+      const maxR=36;
+      const updateJoy=(cx,cy)=>{
+        const rc=joy.getBoundingClientRect();
+        const ox=rc.left+rc.width/2,oy=rc.top+rc.height/2;
+        let dx=cx-ox,dy=cy-oy;
+        const d=Math.hypot(dx,dy);
+        if(d>maxR){dx=dx/d*maxR;dy=dy/d*maxR}
+        knob.style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px)`;
+        const nx=dx/maxR,ny=dy/maxR;
+        mobMove.r=Math.abs(nx)<.12?0:nx;
+        mobMove.f=Math.abs(ny)<.12?0:-ny;
+      };
+      const resetJoy=()=>{
+        joyPid=null;
+        joy.classList.remove('active');
+        knob.style.transform='translate(0px,0px)';
+        mobMove.f=0;mobMove.r=0;
+      };
+      joy.addEventListener('pointerdown',e=>{
+        e.stopPropagation();
+        joyPid=e.pointerId;
+        if(joy.setPointerCapture)try{joy.setPointerCapture(e.pointerId)}catch(_){}
+        joy.classList.add('active');
+        updateJoy(e.clientX,e.clientY);
+      });
+      joy.addEventListener('pointermove',e=>{
+        if(joyPid!==e.pointerId)return;
+        e.stopPropagation();
+        updateJoy(e.clientX,e.clientY);
+      });
+      joy.addEventListener('pointerup',e=>{if(joyPid===e.pointerId){e.stopPropagation();resetJoy()}});
+      joy.addEventListener('pointercancel',e=>{if(joyPid===e.pointerId)resetJoy()});
+    }
+
+    /* Kamera Döndürme Düğmeleri */
+    const bindTurn=(id,dir)=>{
+      const b=$(id);if(!b)return;
+      b.addEventListener('pointerdown',e=>{e.stopPropagation();mobMove.turn=dir});
+      const stopT=()=>{if(mobMove.turn===dir)mobMove.turn=0};
+      b.addEventListener('pointerup',stopT);
+      b.addEventListener('pointercancel',stopT);
+      b.addEventListener('pointerleave',stopT);
+    };
+    bindTurn('mobTurnL',1);
+    bindTurn('mobTurnR',-1);
+
+    /* Sağ Başparmak Kullan / Etkileşim Düğmesi */
+    if($('mobActBtn'))$('mobActBtn').onclick=()=>{
+      if(typeof isInsideHouse==='function'&&isInsideHouse()&&typeof triggerHouseInteract==='function')triggerHouseInteract();
+      else triggerGameAction();
+    };
+    addEventListener('blur',()=>{mobMove.f=0;mobMove.r=0;mobMove.turn=0});
   }
+  wireMobileAndDrawerUI();
 
   window.enterGameMode=enterGameMode;
   window.exitGameMode=exitGameMode;
@@ -856,7 +1023,15 @@
   window.isGameLoopRunning=()=>!!(gameActive&&gameRaf);
   window.renderGameBuildBar=renderBuildBar;
   window.renderGameHotbar=renderHotbar;
-  window.selectGameBuild=id=>{activeBuild=id;selectGameTool('hammer')};
+  window.setGameToolsOpen=setToolsOpen;
+  window.setMobilePadOn=on=>{mobPadOn=!!on;syncMobPad()};
+  window.selectGameBuild=id=>{
+    activeBuild=id;
+    selectGameTool('hammer');
+    setToolsOpen(false);
+    const rc=allRecipes().find(r=>r.id===activeBuild);
+    if(rc)showToast(`🔨 İnşa seçildi: ${rc.icon} ${rc.name} — Zemine dokunarak kur`);
+  };
 
   if(mode==='game')enterGameMode();
 })();
