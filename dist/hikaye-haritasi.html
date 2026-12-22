@@ -449,7 +449,9 @@ body.playing #news:not(.big) div{display:none}
     </p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
       <button id="modEmptyPickBtn" type="button" class="on">📂 Mod Dosyası Seç (.js)</button>
-      <button id="modEmptyFetchWarBtn" type="button">⚔ mods/savas-modu.js Yükle</button>
+      <button id="modEmptyFetchWarBtn" type="button">⚔ Savaş Modu</button>
+      <button id="modEmptyFetchConqBtn" type="button">👑 Fetih Modu</button>
+      <button id="modEmptyFetchTankBtn" type="button">🛡️ Tank Savaşı</button>
     </div>
   </div>
 </div></main>
@@ -603,6 +605,18 @@ body.playing #news:not(.big) div{display:none}
           <select id="terrainStyle" aria-label="Arazi görünümü">
             <option value="smooth">Doğal arazi</option>
             <option value="block">Maket (kare)</option>
+          </select>
+        </div>
+        <div class="setRow">
+          <span>
+            <b>Zemin dokusu</b>
+            <small class="mute">Damalı görünüm yerine doğal geçişli, düz veya kılavuz çizgili zemin</small>
+          </span>
+          <select id="groundPattern" aria-label="Zemin dokusu">
+            <option value="organic">Doğal geçiş (önerilen)</option>
+            <option value="flat">Düz sade</option>
+            <option value="grid">İnce kılavuz çizgili</option>
+            <option value="checker">Klasik damalı</option>
           </select>
         </div>
         <div class="setRow">
@@ -1343,7 +1357,7 @@ body.playing #news:not(.big) div{display:none}
 let N=64,seq=1;const HMAX=20,HB=5,HS=32,HM=31,$=id=>document.getElementById(id);
 const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
 const TERR=[['Su','#3f8fb0'],['Kum','#d9c48a'],['Çimen','#7ba45a'],['Orman','#477a4c'],['Kaya','#8b8f91'],['Kar','#eef3f4'],['Toprak','#a07a52'],['Yol','#c7b899'],['Demiryolu','#595d62']];
-const OBJ={tree:'Ağaç',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
+const OBJ={tree:'Ağaç',bush:'Çalı',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
 const G_KINDS=new Set(['box','cyl','cone','pyr','dome','ball','rock','gem']);
 const SMART_TYPES=new Set(['spin','bob','sway','flicker','pulse','nightGlow','nearOpen','nearGlow','dayHide','dayShow']);
 function customObjById(id){return (S?.customObjs||[]).find(o=>o.id===id)||null}
@@ -1886,14 +1900,16 @@ function fallbackDl(filename,data,mime){
 }
 
 /* sahne ve gerçekçi görsel katmanı (Hızlı / Sinematik mod destekli) */
-let renderMode='fast',terrainStyle='smooth',atmoMode='auto',activeAtmo='';
+let renderMode='fast',terrainStyle='smooth',groundPattern='organic',atmoMode='auto',activeAtmo='';
 try{
   const rm=localStorage.getItem('harita_render');if(rm==='fast'||rm==='rich')renderMode=rm;
   const ts=localStorage.getItem('harita_terrain');if(ts==='smooth'||ts==='block')terrainStyle=ts;
+  const gp=localStorage.getItem('harita_ground');if(['organic','flat','grid','checker'].includes(gp))groundPattern=gp;
   const am=localStorage.getItem('harita_atmo');if(['auto','day','golden','mist','night'].includes(am))atmoMode=am;
 }catch(e){}
 if($('renderMode'))$('renderMode').value=renderMode;
 if($('terrainStyle'))$('terrainStyle').value=terrainStyle;
+if($('groundPattern'))$('groundPattern').value=groundPattern;
 if($('atmoSel'))$('atmoSel').value=atmoMode;
 
 const view=$('view'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(44,1,.5,5200);
@@ -1964,6 +1980,43 @@ function makeGrainTex(size,repeat,mode){
 }
 const landBumpTex=makeGrainTex(256,1,.25&&'land');
 const waterBumpTex=makeGrainTex(256,1,'water');
+function makeLandDetailTex(size=256){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;
+  const tau=Math.PI*2;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const ax=(x/size)*tau,ay=(y/size)*tau;
+    const w1=Math.sin(ax*2+Math.cos(ay*2)*.8)*Math.cos(ay*2-ax);
+    const w2=Math.sin(ax*5-ay*3+Math.sin(ax*3+ay*4)*.6);
+    const w3=Math.cos(ax*11+ay*9)*.5;
+    const h=(((Math.imul(x*374761393+y*668265263,1274126177)>>>0)&255)/255-.5)*2;
+    const v=clamp(Math.round(245+w1*5.5+w2*3.5+w3*2.5+h*4.5),228,255);
+    const idx=(y*size+x)*4;
+    d[idx]=v;d[idx+1]=v;d[idx+2]=clamp(v-1,226,255);d[idx+3]=255;
+  }
+  g.putImageData(img,0,0);
+  const tx=new THREE.CanvasTexture(c);
+  tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+  tx.needsUpdate=true;
+  return tx;
+}
+function makeLandGridTex(size=128){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const edge=x===0||y===0||x===size-1||y===size-1;
+    const v=edge?224:255;
+    const idx=(y*size+x)*4;
+    d[idx]=v;d[idx+1]=v;d[idx+2]=v;d[idx+3]=255;
+  }
+  g.putImageData(img,0,0);
+  const tx=new THREE.CanvasTexture(c);
+  tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+  tx.needsUpdate=true;
+  return tx;
+}
+const landDetailTex=makeLandDetailTex(256);
+const landGridTex=makeLandGridTex(128);
 function makeWaterFlowTex(size=256){
   const c=document.createElement('canvas');c.width=c.height=size;
   const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;
@@ -2172,8 +2225,14 @@ function subIntervals(a0,a1,blockers){
 const C=64,chunks=new Map(),dirty=new Set(),pins=new THREE.Group();scene.add(pins);
 const cast=new THREE.Group(),relics=new THREE.Group(),arcs=new THREE.Group(),lettersGroup=new THREE.Group(),trails=new THREE.Group(),placesGroup=new THREE.Group(),tags={};
 scene.add(cast,relics,arcs,lettersGroup,trails,placesGroup);
-const landRich=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:.02,bumpMap:landBumpTex,bumpScale:.045});
-const landFast=new THREE.MeshLambertMaterial({vertexColors:true});
+const landRich=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:.02,bumpMap:landBumpTex,bumpScale:.045,map:landDetailTex});
+const landFast=new THREE.MeshLambertMaterial({vertexColors:true,map:landDetailTex});
+function syncLandMaterials(){
+  const tex=groundPattern==='organic'?landDetailTex:(groundPattern==='grid'?landGridTex:null);
+  if(landFast.map!==tex){landFast.map=tex;landFast.needsUpdate=true}
+  if(landRich.map!==tex){landRich.map=tex;landRich.needsUpdate=true}
+}
+syncLandMaterials();
 const waterMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.14,metalness:.14,transparent:true,opacity:.84,bumpMap:waterBumpTex,bumpScale:.03});
 const waterFlowMat=new THREE.MeshBasicMaterial({map:waterFlowTex,vertexColors:true,transparent:true,opacity:.84,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
 const flowingChunks=new Set(),waterfallDrops=new Map();
@@ -2305,6 +2364,70 @@ function emitQuad(P,Nr,K,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,rt,gt,bt,r
   Nr.push(nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz);
   K.push(rt,gt,bt,rb,gb,bb,rb,gb,bb,rt,gt,bt,rb,gb,bb,rt,gt,bt);
 }
+function emitQuad4(P,Nr,K,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,ra,ga,ba,rb,gb,bb,rc,gc,bc,rd,gd,bd){
+  P.push(ax,ay,az,bx,by,bz,cx,cy,cz,ax,ay,az,cx,cy,cz,dx,dy,dz);
+  Nr.push(nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz);
+  K.push(ra,ga,ba,rb,gb,bb,rc,gc,bc,ra,ga,ba,rc,gc,bc,rd,gd,bd);
+}
+function isNaturalBlendTerr(ti){return ti>=1&&ti<=6}
+function sampleCornerColor(gx,gz,baseTi,baseHi,blendNeighbors,out){
+  let r=0,g=0,b=0,wSum=0;
+  const canBlend=blendNeighbors&&isNaturalBlendTerr(baseTi);
+  if(canBlend){
+    const baseY=baseHi*.4+.4;
+    for(let k=0;k<4;k++){
+      const dx=k&1?0:-1,dz=k&2?0:-1;
+      const ux=clamp(gx+dx,0,N-1),uz=clamp(gz+dz,0,N-1),j=uz*N+ux;
+      const tj=S.t[j];
+      if(!isNaturalBlendTerr(tj))continue;
+      const hj=S.h[j],yj=hj*.4+.4;
+      if(Math.abs(yj-baseY)>.85)continue;
+      const w=tj===baseTi?1.35:.85;
+      const c=COL[tj];
+      let rr=c.r,gg=c.g,bb=c.b;
+      if(tj===4&&hj>=13){
+        const sf=clamp((hj-12)/6,0,.72);
+        rr+=(SNOW_COL.r-rr)*sf;gg+=(SNOW_COL.g-gg)*sf;bb+=(SNOW_COL.b-bb)*sf;
+      }
+      r+=rr*w;g+=gg*w;b+=bb*w;wSum+=w;
+    }
+  }
+  if(wSum<=0){
+    const c=COL[baseTi];
+    r=c.r;g=c.g;b=c.b;
+    if(baseTi===4&&baseHi>=13){
+      const sf=clamp((baseHi-12)/6,0,.72);
+      r+=(SNOW_COL.r-r)*sf;g+=(SNOW_COL.g-g)*sf;b+=(SNOW_COL.b-b)*sf;
+    }
+  }else{
+    r/=wSum;g/=wSum;b/=wSum;
+  }
+  const n1=noise2(gx*.13,gz*.13)-.5;
+  const n2=noise2(gx*.34+17.3,gz*.34-9.1)-.5;
+  const amp=blendNeighbors?1:.45;
+  const lum=(n1*.11+n2*.045)*amp;
+  const warm=(n1*.035-n2*.015)*amp;
+  out[0]=clamp(r+lum+(baseTi===2||baseTi===1?warm:0),0,1);
+  out[1]=clamp(g+lum+(baseTi===2||baseTi===3?warm*.5:0),0,1);
+  out[2]=clamp(b+lum-(baseTi===2||baseTi===1?warm*.7:0),0,1);
+}
+function sampleWaterCorner(gx,gz,out){
+  let nearLand=false;
+  for(let k=0;k<4;k++){
+    const dx=k&1?0:-1,dz=k&2?0:-1;
+    const ux=clamp(gx+dx,0,N-1),uz=clamp(gz+dz,0,N-1);
+    if(S.t[uz*N+ux]!==0){nearLand=true;break}
+  }
+  const base=COL[0];
+  let r=base.r,g=base.g,b=base.b;
+  if(nearLand){
+    r+=(SHALLOW_COL.r-r)*.46;g+=(SHALLOW_COL.g-g)*.46;b+=(SHALLOW_COL.b-b)*.46;
+  }
+  const wv=(noise2(gx*.19,gz*.19)-.5)*.08+(noise2(gx*.43+5.1,gz*.43-3.7)-.5)*.03;
+  out[0]=clamp(r+wv*.7,0,1);
+  out[1]=clamp(g+wv*.95,0,1);
+  out[2]=clamp(b+wv,0,1);
+}
 function emitUV(U,u0,v0,u1,v1){
   U.push(u0,v0,u0,v1,u1,v1,u0,v0,u1,v1,u1,v0);
 }
@@ -2316,9 +2439,14 @@ function emitFlowQuad(P,K,U,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,dx,dy,d
 
 function chunk(cx,cz,s){
   const isRich=renderMode==='rich',isBlock=terrainStyle==='block';
+  const gp=groundPattern||'organic';
+  const isOrganic=gp==='organic',isChecker=gp==='checker',isGrid=gp==='grid';
+  const useUV=isRich||isOrganic||isGrid;
+  const uvScale=isGrid?1:.25;
   const g=new THREE.Group(),P=[],Nr=[],K=[];
-  const UV=isRich?[]:null,WP=isRich?[]:null,WN=isRich?[]:null,WK=isRich?[]:null,WUV=isRich?[]:null;
+  const UV=useUV?[]:null,WP=isRich?[]:null,WN=isRich?[]:null,WK=isRich?[]:null,WUV=isRich?[]:null;
   const FP=[],FK=[],FUV=[],falls=[];
+  const C00=[0,0,0],C01=[0,0,0],C11=[0,0,0],C10=[0,0,0];
   const x1=Math.min(N,(cx+1)*C),z1=Math.min(N,(cz+1)*C),h=N/2;
   const at=(x,z)=>Math.min(N-1,z+(s>>1))*N+Math.min(N-1,x+(s>>1));
 
@@ -2406,13 +2534,25 @@ function chunk(cx,cz,s){
         emitFlowQuad(FP,FK,FUV,a,fy,c,uA,vA,a,fy,d,uB,vB,b,fy,d,uC,vC,b,fy,c,uD,vD,cr,cg,cb,cr,cg,cb);
       }
       if(!isRich){
-        const po=(ti*2+(((x+z)/s)&1))*3;
-        const wr=FAST_PAL[po],wg=FAST_PAL[po+1],wb=FAST_PAL[po+2];
-        emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,wr,wg,wb,wr,wg,wb);
-        if(x+s<N){const low=top_(at(x+s,z));if(low<y)emitQuad(P,Nr,K,b,y,d,b,low,d,b,low,c,b,y,c,1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
-        if(x-s>=0){const low=top_(at(x-s,z));if(low<y)emitQuad(P,Nr,K,a,y,c,a,low,c,a,low,d,a,y,d,-1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
-        if(z+s<N){const low=top_(at(x,z+s));if(low<y)emitQuad(P,Nr,K,a,y,d,a,low,d,b,low,d,b,y,d,0,0,1,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
-        if(z-s>=0){const low=top_(at(x,z-s));if(low<y)emitQuad(P,Nr,K,b,y,c,b,low,c,a,low,c,a,y,c,0,0,-1,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
+        let wr,wg,wb;
+        if(isChecker){
+          const po=(ti*2+(((x+z)/s)&1))*3;
+          wr=FAST_PAL[po];wg=FAST_PAL[po+1];wb=FAST_PAL[po+2];
+          emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,wr,wg,wb,wr,wg,wb);
+        }else{
+          const xEnd=Math.min(N,x+s),zEnd=Math.min(N,z+s);
+          sampleWaterCorner(x,z,C00);sampleWaterCorner(x,zEnd,C01);
+          sampleWaterCorner(xEnd,zEnd,C11);sampleWaterCorner(xEnd,z,C10);
+          wr=(C00[0]+C01[0]+C11[0]+C10[0])*.25;
+          wg=(C00[1]+C01[1]+C11[1]+C10[1])*.25;
+          wb=(C00[2]+C01[2]+C11[2]+C10[2])*.25;
+          emitQuad4(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,C00[0],C00[1],C00[2],C01[0],C01[1],C01[2],C11[0],C11[1],C11[2],C10[0],C10[1],C10[2]);
+        }
+        if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
+        if(x+s<N){const low=top_(at(x+s,z));if(low<y){emitQuad(P,Nr,K,b,y,d,b,low,d,b,low,c,b,y,c,1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
+        if(x-s>=0){const low=top_(at(x-s,z));if(low<y){emitQuad(P,Nr,K,a,y,c,a,low,c,a,low,d,a,y,d,-1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
+        if(z+s<N){const low=top_(at(x,z+s));if(low<y){emitQuad(P,Nr,K,a,y,d,a,low,d,b,low,d,b,y,d,0,0,1,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
+        if(z-s>=0){const low=top_(at(x,z-s));if(low<y){emitQuad(P,Nr,K,b,y,c,b,low,c,a,low,c,a,y,c,0,0,-1,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
         continue;
       }
       const u0=x*.25,v0=z*.25,u1=(x+s)*.25,v1=(z+s)*.25;
@@ -2436,17 +2576,29 @@ function chunk(cx,cz,s){
       continue;
     }
 
-    let cr,cg,cb;
-    if(isRich){
-      const col=cellTint(x,z,ti,hi);
-      cr=col.r;cg=col.g;cb=col.b;
-    }else{
+    let cr,cg,cb,useCornerCols=false;
+    if(isChecker&&!isRich){
       const po=(ti*2+(((x+z)/s)&1))*3;
       cr=FAST_PAL[po];cg=FAST_PAL[po+1];cb=FAST_PAL[po+2];
       if(ti===4&&hi>=13){
         const sf=clamp((hi-12)/6,0,.72);
         cr+=(SNOW_COL.r-cr)*sf;cg+=(SNOW_COL.g-cg)*sf;cb+=(SNOW_COL.b-cb)*sf;
       }
+    }else if(isChecker&&isRich){
+      const col=cellTint(x,z,ti,hi);
+      const cf=(((x+z)/s)&1)?.94:1;
+      cr=col.r*cf;cg=col.g*cf;cb=col.b*cf;
+    }else{
+      const xEnd=Math.min(N,x+s),zEnd=Math.min(N,z+s);
+      const blendN=isOrganic&&!isBlock;
+      sampleCornerColor(x,z,ti,hi,blendN,C00);
+      sampleCornerColor(x,zEnd,ti,hi,blendN,C01);
+      sampleCornerColor(xEnd,zEnd,ti,hi,blendN,C11);
+      sampleCornerColor(xEnd,z,ti,hi,blendN,C10);
+      cr=(C00[0]+C01[0]+C11[0]+C10[0])*.25;
+      cg=(C00[1]+C01[1]+C11[1]+C10[1])*.25;
+      cb=(C00[2]+C01[2]+C11[2]+C10[2])*.25;
+      useCornerCols=true;
     }
 
     const cav=s===1&&S.cav&&S.cav[i]&&S.cav[i][1]>S.cav[i][0]&&S.cav[i][1]<hi?S.cav[i]:null;
@@ -2464,26 +2616,38 @@ function chunk(cx,cz,s){
     }
 
     if(isBlock||(y00===y&&y01===y&&y11===y&&y10===y)){
-      emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,cr,cg,cb,cr,cg,cb);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useCornerCols){
+        emitQuad4(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,C00[0],C00[1],C00[2],C01[0],C01[1],C01[2],C11[0],C11[1],C11[2],C10[0],C10[1],C10[2]);
+      }else{
+        emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,cr,cg,cb,cr,cg,cb);
+      }
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
     }else{
       let e1x=0,e1y=y01-y00,e1z=d-c,e2x=b-a,e2y=y11-y00,e2z=d-c;
       let nx=e1y*e2z-e1z*e2y,ny=e1z*e2x-e1x*e2z,nz=e1x*e2y-e1y*e2x;
       let il=1/(Math.hypot(nx,ny,nz)||1);
-      emitTri(P,Nr,K,a,y00,c,a,y01,d,b,y11,d,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
+      if(useCornerCols){
+        emitTri(P,Nr,K,a,y00,c,a,y01,d,b,y11,d,nx*il,ny*il,nz*il,C00[0],C00[1],C00[2],C01[0],C01[1],C01[2],C11[0],C11[1],C11[2]);
+      }else{
+        emitTri(P,Nr,K,a,y00,c,a,y01,d,b,y11,d,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
+      }
       e1x=b-a;e1y=y11-y00;e1z=d-c;e2x=b-a;e2y=y10-y00;e2z=0;
       nx=e1y*e2z-e1z*e2y;ny=e1z*e2x-e1x*e2z;nz=e1x*e2y-e1y*e2x;
       il=1/(Math.hypot(nx,ny,nz)||1);
-      emitTri(P,Nr,K,a,y00,c,b,y11,d,b,y10,c,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useCornerCols){
+        emitTri(P,Nr,K,a,y00,c,b,y11,d,b,y10,c,nx*il,ny*il,nz*il,C00[0],C00[1],C00[2],C11[0],C11[1],C11[2],C10[0],C10[1],C10[2]);
+      }else{
+        emitTri(P,Nr,K,a,y00,c,b,y11,d,b,y10,c,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
+      }
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
     }
 
     if(cav){
       /* mağara tabanı (+Y) ve tavanı (-Y) */
       emitQuad(P,Nr,K,a,fY,c,a,fY,d,b,fY,d,b,fY,c,0,1,0,.28,.30,.32,.26,.28,.30);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
       emitQuad(P,Nr,K,a,cY,c,b,cY,c,b,cY,d,a,cY,d,0,-1,0,.20,.22,.24,.18,.20,.22);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
     }
 
     const sideDefs=[
@@ -2514,7 +2678,7 @@ function chunk(cx,cz,s){
             const topA=isTopBand?Math.max(s0,Math.min(s1,ay)):s1;
             const topB=isTopBand?Math.max(s0,Math.min(s1,by)):s1;
             emitQuad(P,Nr,K,sd[2],topA,sd[4],sd[2],s0,sd[4],sd[5],s0,sd[7],sd[5],topB,sd[7],sd[8],sd[9],sd[10],wr,wg,wb,wr*.72,wg*.72,wb*.72);
-            if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+            if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
           }
         }
         /* mağara iç duvarları (komşu katı ise içe dönük karanlık kaya duvarı) */
@@ -2522,7 +2686,7 @@ function chunk(cx,cz,s){
           const lo=Math.max(fY,nSolids[k][0]),hi2=Math.min(cY,nSolids[k][1]);
           if(hi2>lo+.01){
             emitQuad(P,Nr,K,sd[5],hi2,sd[7],sd[5],lo,sd[7],sd[2],lo,sd[4],sd[2],hi2,sd[4],-sd[8],0,-sd[10],.26,.28,.30,.18,.20,.22);
-            if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+            if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
           }
         }
       }else if(low<topMax-.01){
@@ -2532,7 +2696,7 @@ function chunk(cx,cz,s){
         }
         const aLow=ay<low?ay:low,bLow=by<low?by:low;
         emitQuad(P,Nr,K,sd[2],ay,sd[4],sd[2],aLow,sd[4],sd[5],bLow,sd[7],sd[5],by,sd[7],sd[8],sd[9],sd[10],wr,wg,wb,wr*.72,wg*.72,wb*.72);
-        if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+        if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
       }
     }
   }
@@ -2541,7 +2705,7 @@ function chunk(cx,cz,s){
   geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
   geo.setAttribute('normal',new THREE.Float32BufferAttribute(Nr,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(K,3));
-  if(isRich)geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
+  if(useUV)geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
   const landMesh=new THREE.Mesh(geo,isRich?landRich:landFast);
   if(isRich){
     landMesh.receiveShadow=true;
@@ -2572,9 +2736,9 @@ function chunk(cx,cz,s){
   }
   g.userData={geo,wGeo,fGeo,falls,s};
 
-  /* yakın görünümde nesneler: ağaç ve kayalar InstancedMesh ile toplu çizilir */
+  /* yakın görünümde nesneler: ağaç, çalı ve kayalar InstancedMesh ile toplu çizilir */
   if(s<3){
-    const pineTrees=[],leafTrees=[],boulders=[];
+    const pineTrees=[],leafTrees=[],bushes=[],boulders=[];
     for(let cz2=cz*C;cz2<z1;cz2++)for(let cx2=cx*C;cx2<x1;cx2++){
       const i=cz2*N+cx2,o=S.o[i];if(!o)continue;
       const [x,z]=pos(i),y=surfY(x,z);
@@ -2584,6 +2748,10 @@ function chunk(cx,cz,s){
         const sc=.82+r1*.55,rot=explicitRot??r2*Math.PI*2;
         if(S.t[i]===3||S.h[i]>=6)pineTrees.push({x,y,z,sc,rot,r3});
         else leafTrees.push({x,y,z,sc,rot,r3});
+        continue;
+      }
+      if(o==='bush'){
+        bushes.push({x,y,z,sc:.85+r1*.45,rot:explicitRot??r2*Math.PI*2,r3});
         continue;
       }
       if(o==='rock'){
@@ -2818,6 +2986,31 @@ function chunk(cx,cz,s){
         crn.setColorAt(idx,INST_COL);
       });
       g.add(trk,crn);
+    }
+
+    if(bushes.length){
+      const bsh=new THREE.InstancedMesh(G.dome,mat('#ffffff',{r:.88}),bushes.length*3);
+      if(isRich)bsh.castShadow=bsh.receiveShadow=true;
+      bushes.forEach((b,idx)=>{
+        const ca=Math.cos(b.rot),sa=Math.sin(b.rot);
+        DUMMY.rotation.set(0,b.rot,0);
+        DUMMY.position.set(b.x,b.y+.06*b.sc,b.z);
+        DUMMY.scale.set(.74*b.sc,.56*b.sc,.70*b.sc);DUMMY.updateMatrix();
+        bsh.setMatrixAt(idx*3,DUMMY.matrix);
+        DUMMY.position.set(b.x+ca*.26*b.sc,b.y+.04*b.sc,b.z+sa*.26*b.sc);
+        DUMMY.scale.set(.52*b.sc,.44*b.sc,.50*b.sc);DUMMY.updateMatrix();
+        bsh.setMatrixAt(idx*3+1,DUMMY.matrix);
+        DUMMY.position.set(b.x-ca*.22*b.sc+sa*.18*b.sc,b.y+.04*b.sc,b.z-sa*.22*b.sc-ca*.18*b.sc);
+        DUMMY.scale.set(.48*b.sc,.42*b.sc,.48*b.sc);DUMMY.updateMatrix();
+        bsh.setMatrixAt(idx*3+2,DUMMY.matrix);
+        INST_COL.set('#386f34').offsetHSL((b.r3-.5)*.05,.04,(b.r3-.5)*.08);
+        bsh.setColorAt(idx*3,INST_COL);
+        INST_COL.offsetHSL(.02,0,.05);
+        bsh.setColorAt(idx*3+1,INST_COL);
+        INST_COL.offsetHSL(-.02,0,-.04);
+        bsh.setColorAt(idx*3+2,INST_COL);
+      });
+      g.add(bsh);
     }
 
     if(boulders.length){
@@ -3148,7 +3341,7 @@ function draw(skipRender=false){
     const ceilY=avCav[1]*.4+.4;
     cam.position.y=clamp(cam.position.y,av.position.y+.18,ceilY-.12);
   }else if(walk&&under!=null){
-    cam.position.y=Math.max(cam.position.y,surfY(cam.position.x,cam.position.z)+(S.o[under]&&S.o[under]!=='tree'&&S.o[under]!=='bridge'?2.4:.6));
+    cam.position.y=Math.max(cam.position.y,surfY(cam.position.x,cam.position.z)+(S.o[under]&&S.o[under]!=='tree'&&S.o[under]!=='bush'&&S.o[under]!=='bridge'?2.4:.6));
   }
   cam.lookAt(target);
   skyDome.position.copy(cam.position);
@@ -6575,6 +6768,14 @@ if($('cinePlayBtn'))$('cinePlayBtn').onclick=()=>setRenderMode(renderMode==='ric
 if($('terrainStyle'))$('terrainStyle').onchange=()=>{
   terrainStyle=$('terrainStyle').value==='block'?'block':'smooth';
   try{localStorage.setItem('harita_terrain',terrainStyle)}catch(e){}
+  wipe();
+  if(playing){drawCast(playPos);draw()}else build();
+};
+if($('groundPattern'))$('groundPattern').onchange=()=>{
+  const v=$('groundPattern').value;
+  groundPattern=['organic','flat','grid','checker'].includes(v)?v:'organic';
+  try{localStorage.setItem('harita_ground',groundPattern)}catch(e){}
+  if(typeof syncLandMaterials==='function')syncLandMaterials();
   wipe();
   if(playing){drawCast(playPos);draw()}else build();
 };
@@ -12362,7 +12563,7 @@ const SMART_OBJECT_LIBRARY=[
 (function(){
   const STORE_KEY='harita_ext_mods_v1';
   const registry=new Map(); /* id -> { def, source, code, styleEl, mounted, state } */
-  let modTabActive=false,activeModId='',autoTried=false,lastRegisteredId='';
+  let modTabActive=false,activeModId='',autoTried=false,lastRegisteredId='',suppressAutoMount=false;
 
   function getApi(modId=activeModId){
     return {
@@ -12464,25 +12665,30 @@ const SMART_OBJECT_LIBRARY=[
       mounted:false
     });
     lastRegisteredId=id;
-    if(!activeModId||activeModId===id||modTabActive){
+    if(!suppressAutoMount&&(!activeModId||activeModId===id||modTabActive)){
       mountMod(id);
     }else{
+      if(!activeModId)activeModId=id;
       syncModUI();
     }
     return registry.get(id).def;
   }
 
-  function loadFromCode(code,sourceLabel='',persist=true){
+  function loadFromCode(code,sourceLabel='',persist=true,activate=true){
     if(typeof code!=='string'||!code.trim())return null;
     lastRegisteredId='';
+    const prevSuppress=suppressAutoMount;
+    suppressAutoMount=!activate;
     try{
       const fn=new Function('HaritaMods','api',code);
       fn(window.HaritaMods,getApi());
     }catch(e){
+      suppressAutoMount=prevSuppress;
       console.error('Mod load error:',e);
       if($('status'))$('status').textContent='Mod yükleme hatası: '+(e.message||e);
       return null;
     }
+    suppressAutoMount=prevSuppress;
     const id=lastRegisteredId;
     if(!id||!registry.has(id)){
       if($('status'))$('status').textContent='Dosya HaritaMods.register(...) çağrısı içermiyor';
@@ -12495,9 +12701,14 @@ const SMART_OBJECT_LIBRARY=[
     if(persist&&typeof HaritaVault!=='undefined'&&HaritaVault.saveMod&&typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn()){
       HaritaVault.saveMod({id:entry.def.id,name:entry.def.name||entry.def.id,icon:entry.def.icon||'🧩',version:entry.def.version||'',source:entry.source,code:entry.code});
     }
-    if(modTabActive)mountMod(id);
-    else{activeModId=id;syncModUI()}
-    if($('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
+    if(activate){
+      if(modTabActive)mountMod(id);
+      else{activeModId=id;syncModUI()}
+    }else{
+      if(!activeModId){activeModId=id;if(modTabActive)mountMod(id)}
+      syncModUI();
+    }
+    if(activate&&$('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
     return entry.def;
   }
 
@@ -12511,7 +12722,7 @@ const SMART_OBJECT_LIBRARY=[
       if(clean.toLowerCase().endsWith('.json')){
         return loadDataJson(text,clean);
       }
-      return loadFromCode(text,clean,opts.persist!==false);
+      return loadFromCode(text,clean,opts.persist!==false,opts.activate!==false);
     }catch(e){
       if(!opts.silent&&$('status')){
         $('status').textContent=location.protocol==='file:'
@@ -12575,7 +12786,7 @@ const SMART_OBJECT_LIBRARY=[
   }
 
   async function tryAutoDiscoverMods(){
-    if(autoTried||registry.size>0)return;
+    if(autoTried)return;
     autoTried=true;
     if(typeof location!=='undefined'&&location.protocol==='file:')return;
     try{
@@ -12584,8 +12795,26 @@ const SMART_OBJECT_LIBRARY=[
       const idx=await res.json();
       const list=Array.isArray(idx?.mods)?idx.mods:[];
       for(const item of list){
+        const id=typeof item==='object'?item?.id:'';
         const path=typeof item==='string'?item:item?.file;
-        if(path)await loadFromUrl(path,{persist:false,silent:true});
+        if(!path)continue;
+        const existing=id?registry.get(id):null;
+        if(existing){
+          /* Katalogdaki güncel sürüm sunucuda değiştiyse eski localStorage önbelleğini otomatik yenile */
+          try{
+            const fRes=await fetch(path,{cache:'no-store'});
+            if(fRes.ok){
+              const freshCode=await fRes.text();
+              if(freshCode&&freshCode!==existing.code){
+                const wasActive=activeModId===id;
+                loadFromCode(freshCode,path,false,wasActive);
+                saveStoredMods();
+              }
+            }
+          }catch(_){}
+          continue;
+        }
+        await loadFromUrl(path,{persist:false,silent:true,activate:!activeModId});
       }
     }catch(e){}
   }
@@ -12593,7 +12822,7 @@ const SMART_OBJECT_LIBRARY=[
   function enterModMode(){
     modTabActive=true;
     if($('modHudHost'))$('modHudHost').hidden=false;
-    if(!registry.size)tryAutoDiscoverMods();
+    tryAutoDiscoverMods();
     if(activeModId&&registry.has(activeModId))mountMod(activeModId);
     else if(registry.size)mountMod([...registry.keys()][0]);
     else syncModUI();
@@ -12630,6 +12859,8 @@ const SMART_OBJECT_LIBRARY=[
   if($('modLoadBtn'))$('modLoadBtn').onclick=()=>$('modFile')?.click();
   if($('modEmptyPickBtn'))$('modEmptyPickBtn').onclick=()=>$('modFile')?.click();
   if($('modEmptyFetchWarBtn'))$('modEmptyFetchWarBtn').onclick=()=>loadFromUrl('mods/savas-modu.js');
+  if($('modEmptyFetchConqBtn'))$('modEmptyFetchConqBtn').onclick=()=>loadFromUrl('mods/fetih-modu.js');
+  if($('modEmptyFetchTankBtn'))$('modEmptyFetchTankBtn').onclick=()=>loadFromUrl('mods/tank-savas-modu.js');
   if($('modFile'))$('modFile').onchange=async e=>{
     const files=[...(e.target.files||[])];
     for(const f of files)await loadFromFile(f);

@@ -75,8 +75,14 @@ function subIntervals(a0,a1,blockers){
 const C=64,chunks=new Map(),dirty=new Set(),pins=new THREE.Group();scene.add(pins);
 const cast=new THREE.Group(),relics=new THREE.Group(),arcs=new THREE.Group(),lettersGroup=new THREE.Group(),trails=new THREE.Group(),placesGroup=new THREE.Group(),tags={};
 scene.add(cast,relics,arcs,lettersGroup,trails,placesGroup);
-const landRich=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:.02,bumpMap:landBumpTex,bumpScale:.045});
-const landFast=new THREE.MeshLambertMaterial({vertexColors:true});
+const landRich=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:.02,bumpMap:landBumpTex,bumpScale:.045,map:landDetailTex});
+const landFast=new THREE.MeshLambertMaterial({vertexColors:true,map:landDetailTex});
+function syncLandMaterials(){
+  const tex=groundPattern==='organic'?landDetailTex:(groundPattern==='grid'?landGridTex:null);
+  if(landFast.map!==tex){landFast.map=tex;landFast.needsUpdate=true}
+  if(landRich.map!==tex){landRich.map=tex;landRich.needsUpdate=true}
+}
+syncLandMaterials();
 const waterMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.14,metalness:.14,transparent:true,opacity:.84,bumpMap:waterBumpTex,bumpScale:.03});
 const waterFlowMat=new THREE.MeshBasicMaterial({map:waterFlowTex,vertexColors:true,transparent:true,opacity:.84,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
 const flowingChunks=new Set(),waterfallDrops=new Map();
@@ -208,6 +214,70 @@ function emitQuad(P,Nr,K,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,rt,gt,bt,r
   Nr.push(nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz);
   K.push(rt,gt,bt,rb,gb,bb,rb,gb,bb,rt,gt,bt,rb,gb,bb,rt,gt,bt);
 }
+function emitQuad4(P,Nr,K,ax,ay,az,bx,by,bz,cx,cy,cz,dx,dy,dz,nx,ny,nz,ra,ga,ba,rb,gb,bb,rc,gc,bc,rd,gd,bd){
+  P.push(ax,ay,az,bx,by,bz,cx,cy,cz,ax,ay,az,cx,cy,cz,dx,dy,dz);
+  Nr.push(nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz,nx,ny,nz);
+  K.push(ra,ga,ba,rb,gb,bb,rc,gc,bc,ra,ga,ba,rc,gc,bc,rd,gd,bd);
+}
+function isNaturalBlendTerr(ti){return ti>=1&&ti<=6}
+function sampleCornerColor(gx,gz,baseTi,baseHi,blendNeighbors,out){
+  let r=0,g=0,b=0,wSum=0;
+  const canBlend=blendNeighbors&&isNaturalBlendTerr(baseTi);
+  if(canBlend){
+    const baseY=baseHi*.4+.4;
+    for(let k=0;k<4;k++){
+      const dx=k&1?0:-1,dz=k&2?0:-1;
+      const ux=clamp(gx+dx,0,N-1),uz=clamp(gz+dz,0,N-1),j=uz*N+ux;
+      const tj=S.t[j];
+      if(!isNaturalBlendTerr(tj))continue;
+      const hj=S.h[j],yj=hj*.4+.4;
+      if(Math.abs(yj-baseY)>.85)continue;
+      const w=tj===baseTi?1.35:.85;
+      const c=COL[tj];
+      let rr=c.r,gg=c.g,bb=c.b;
+      if(tj===4&&hj>=13){
+        const sf=clamp((hj-12)/6,0,.72);
+        rr+=(SNOW_COL.r-rr)*sf;gg+=(SNOW_COL.g-gg)*sf;bb+=(SNOW_COL.b-bb)*sf;
+      }
+      r+=rr*w;g+=gg*w;b+=bb*w;wSum+=w;
+    }
+  }
+  if(wSum<=0){
+    const c=COL[baseTi];
+    r=c.r;g=c.g;b=c.b;
+    if(baseTi===4&&baseHi>=13){
+      const sf=clamp((baseHi-12)/6,0,.72);
+      r+=(SNOW_COL.r-r)*sf;g+=(SNOW_COL.g-g)*sf;b+=(SNOW_COL.b-b)*sf;
+    }
+  }else{
+    r/=wSum;g/=wSum;b/=wSum;
+  }
+  const n1=noise2(gx*.13,gz*.13)-.5;
+  const n2=noise2(gx*.34+17.3,gz*.34-9.1)-.5;
+  const amp=blendNeighbors?1:.45;
+  const lum=(n1*.11+n2*.045)*amp;
+  const warm=(n1*.035-n2*.015)*amp;
+  out[0]=clamp(r+lum+(baseTi===2||baseTi===1?warm:0),0,1);
+  out[1]=clamp(g+lum+(baseTi===2||baseTi===3?warm*.5:0),0,1);
+  out[2]=clamp(b+lum-(baseTi===2||baseTi===1?warm*.7:0),0,1);
+}
+function sampleWaterCorner(gx,gz,out){
+  let nearLand=false;
+  for(let k=0;k<4;k++){
+    const dx=k&1?0:-1,dz=k&2?0:-1;
+    const ux=clamp(gx+dx,0,N-1),uz=clamp(gz+dz,0,N-1);
+    if(S.t[uz*N+ux]!==0){nearLand=true;break}
+  }
+  const base=COL[0];
+  let r=base.r,g=base.g,b=base.b;
+  if(nearLand){
+    r+=(SHALLOW_COL.r-r)*.46;g+=(SHALLOW_COL.g-g)*.46;b+=(SHALLOW_COL.b-b)*.46;
+  }
+  const wv=(noise2(gx*.19,gz*.19)-.5)*.08+(noise2(gx*.43+5.1,gz*.43-3.7)-.5)*.03;
+  out[0]=clamp(r+wv*.7,0,1);
+  out[1]=clamp(g+wv*.95,0,1);
+  out[2]=clamp(b+wv,0,1);
+}
 function emitUV(U,u0,v0,u1,v1){
   U.push(u0,v0,u0,v1,u1,v1,u0,v0,u1,v1,u1,v0);
 }
@@ -219,9 +289,14 @@ function emitFlowQuad(P,K,U,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,dx,dy,d
 
 function chunk(cx,cz,s){
   const isRich=renderMode==='rich',isBlock=terrainStyle==='block';
+  const gp=groundPattern||'organic';
+  const isOrganic=gp==='organic',isChecker=gp==='checker',isGrid=gp==='grid';
+  const useUV=isRich||isOrganic||isGrid;
+  const uvScale=isGrid?1:.25;
   const g=new THREE.Group(),P=[],Nr=[],K=[];
-  const UV=isRich?[]:null,WP=isRich?[]:null,WN=isRich?[]:null,WK=isRich?[]:null,WUV=isRich?[]:null;
+  const UV=useUV?[]:null,WP=isRich?[]:null,WN=isRich?[]:null,WK=isRich?[]:null,WUV=isRich?[]:null;
   const FP=[],FK=[],FUV=[],falls=[];
+  const C00=[0,0,0],C01=[0,0,0],C11=[0,0,0],C10=[0,0,0];
   const x1=Math.min(N,(cx+1)*C),z1=Math.min(N,(cz+1)*C),h=N/2;
   const at=(x,z)=>Math.min(N-1,z+(s>>1))*N+Math.min(N-1,x+(s>>1));
 
@@ -309,13 +384,25 @@ function chunk(cx,cz,s){
         emitFlowQuad(FP,FK,FUV,a,fy,c,uA,vA,a,fy,d,uB,vB,b,fy,d,uC,vC,b,fy,c,uD,vD,cr,cg,cb,cr,cg,cb);
       }
       if(!isRich){
-        const po=(ti*2+(((x+z)/s)&1))*3;
-        const wr=FAST_PAL[po],wg=FAST_PAL[po+1],wb=FAST_PAL[po+2];
-        emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,wr,wg,wb,wr,wg,wb);
-        if(x+s<N){const low=top_(at(x+s,z));if(low<y)emitQuad(P,Nr,K,b,y,d,b,low,d,b,low,c,b,y,c,1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
-        if(x-s>=0){const low=top_(at(x-s,z));if(low<y)emitQuad(P,Nr,K,a,y,c,a,low,c,a,low,d,a,y,d,-1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
-        if(z+s<N){const low=top_(at(x,z+s));if(low<y)emitQuad(P,Nr,K,a,y,d,a,low,d,b,low,d,b,y,d,0,0,1,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
-        if(z-s>=0){const low=top_(at(x,z-s));if(low<y)emitQuad(P,Nr,K,b,y,c,b,low,c,a,low,c,a,y,c,0,0,-1,wr,wg,wb,wr*.78,wg*.78,wb*.78)}
+        let wr,wg,wb;
+        if(isChecker){
+          const po=(ti*2+(((x+z)/s)&1))*3;
+          wr=FAST_PAL[po];wg=FAST_PAL[po+1];wb=FAST_PAL[po+2];
+          emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,wr,wg,wb,wr,wg,wb);
+        }else{
+          const xEnd=Math.min(N,x+s),zEnd=Math.min(N,z+s);
+          sampleWaterCorner(x,z,C00);sampleWaterCorner(x,zEnd,C01);
+          sampleWaterCorner(xEnd,zEnd,C11);sampleWaterCorner(xEnd,z,C10);
+          wr=(C00[0]+C01[0]+C11[0]+C10[0])*.25;
+          wg=(C00[1]+C01[1]+C11[1]+C10[1])*.25;
+          wb=(C00[2]+C01[2]+C11[2]+C10[2])*.25;
+          emitQuad4(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,C00[0],C00[1],C00[2],C01[0],C01[1],C01[2],C11[0],C11[1],C11[2],C10[0],C10[1],C10[2]);
+        }
+        if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
+        if(x+s<N){const low=top_(at(x+s,z));if(low<y){emitQuad(P,Nr,K,b,y,d,b,low,d,b,low,c,b,y,c,1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
+        if(x-s>=0){const low=top_(at(x-s,z));if(low<y){emitQuad(P,Nr,K,a,y,c,a,low,c,a,low,d,a,y,d,-1,0,0,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
+        if(z+s<N){const low=top_(at(x,z+s));if(low<y){emitQuad(P,Nr,K,a,y,d,a,low,d,b,low,d,b,y,d,0,0,1,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
+        if(z-s>=0){const low=top_(at(x,z-s));if(low<y){emitQuad(P,Nr,K,b,y,c,b,low,c,a,low,c,a,y,c,0,0,-1,wr,wg,wb,wr*.78,wg*.78,wb*.78);if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale)}}
         continue;
       }
       const u0=x*.25,v0=z*.25,u1=(x+s)*.25,v1=(z+s)*.25;
@@ -339,17 +426,29 @@ function chunk(cx,cz,s){
       continue;
     }
 
-    let cr,cg,cb;
-    if(isRich){
-      const col=cellTint(x,z,ti,hi);
-      cr=col.r;cg=col.g;cb=col.b;
-    }else{
+    let cr,cg,cb,useCornerCols=false;
+    if(isChecker&&!isRich){
       const po=(ti*2+(((x+z)/s)&1))*3;
       cr=FAST_PAL[po];cg=FAST_PAL[po+1];cb=FAST_PAL[po+2];
       if(ti===4&&hi>=13){
         const sf=clamp((hi-12)/6,0,.72);
         cr+=(SNOW_COL.r-cr)*sf;cg+=(SNOW_COL.g-cg)*sf;cb+=(SNOW_COL.b-cb)*sf;
       }
+    }else if(isChecker&&isRich){
+      const col=cellTint(x,z,ti,hi);
+      const cf=(((x+z)/s)&1)?.94:1;
+      cr=col.r*cf;cg=col.g*cf;cb=col.b*cf;
+    }else{
+      const xEnd=Math.min(N,x+s),zEnd=Math.min(N,z+s);
+      const blendN=isOrganic&&!isBlock;
+      sampleCornerColor(x,z,ti,hi,blendN,C00);
+      sampleCornerColor(x,zEnd,ti,hi,blendN,C01);
+      sampleCornerColor(xEnd,zEnd,ti,hi,blendN,C11);
+      sampleCornerColor(xEnd,z,ti,hi,blendN,C10);
+      cr=(C00[0]+C01[0]+C11[0]+C10[0])*.25;
+      cg=(C00[1]+C01[1]+C11[1]+C10[1])*.25;
+      cb=(C00[2]+C01[2]+C11[2]+C10[2])*.25;
+      useCornerCols=true;
     }
 
     const cav=s===1&&S.cav&&S.cav[i]&&S.cav[i][1]>S.cav[i][0]&&S.cav[i][1]<hi?S.cav[i]:null;
@@ -367,26 +466,38 @@ function chunk(cx,cz,s){
     }
 
     if(isBlock||(y00===y&&y01===y&&y11===y&&y10===y)){
-      emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,cr,cg,cb,cr,cg,cb);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useCornerCols){
+        emitQuad4(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,C00[0],C00[1],C00[2],C01[0],C01[1],C01[2],C11[0],C11[1],C11[2],C10[0],C10[1],C10[2]);
+      }else{
+        emitQuad(P,Nr,K,a,y,c,a,y,d,b,y,d,b,y,c,0,1,0,cr,cg,cb,cr,cg,cb);
+      }
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
     }else{
       let e1x=0,e1y=y01-y00,e1z=d-c,e2x=b-a,e2y=y11-y00,e2z=d-c;
       let nx=e1y*e2z-e1z*e2y,ny=e1z*e2x-e1x*e2z,nz=e1x*e2y-e1y*e2x;
       let il=1/(Math.hypot(nx,ny,nz)||1);
-      emitTri(P,Nr,K,a,y00,c,a,y01,d,b,y11,d,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
+      if(useCornerCols){
+        emitTri(P,Nr,K,a,y00,c,a,y01,d,b,y11,d,nx*il,ny*il,nz*il,C00[0],C00[1],C00[2],C01[0],C01[1],C01[2],C11[0],C11[1],C11[2]);
+      }else{
+        emitTri(P,Nr,K,a,y00,c,a,y01,d,b,y11,d,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
+      }
       e1x=b-a;e1y=y11-y00;e1z=d-c;e2x=b-a;e2y=y10-y00;e2z=0;
       nx=e1y*e2z-e1z*e2y;ny=e1z*e2x-e1x*e2z;nz=e1x*e2y-e1y*e2x;
       il=1/(Math.hypot(nx,ny,nz)||1);
-      emitTri(P,Nr,K,a,y00,c,b,y11,d,b,y10,c,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useCornerCols){
+        emitTri(P,Nr,K,a,y00,c,b,y11,d,b,y10,c,nx*il,ny*il,nz*il,C00[0],C00[1],C00[2],C11[0],C11[1],C11[2],C10[0],C10[1],C10[2]);
+      }else{
+        emitTri(P,Nr,K,a,y00,c,b,y11,d,b,y10,c,nx*il,ny*il,nz*il,cr,cg,cb,cr,cg,cb,cr,cg,cb);
+      }
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
     }
 
     if(cav){
       /* mağara tabanı (+Y) ve tavanı (-Y) */
       emitQuad(P,Nr,K,a,fY,c,a,fY,d,b,fY,d,b,fY,c,0,1,0,.28,.30,.32,.26,.28,.30);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
       emitQuad(P,Nr,K,a,cY,c,b,cY,c,b,cY,d,a,cY,d,0,-1,0,.20,.22,.24,.18,.20,.22);
-      if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+      if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
     }
 
     const sideDefs=[
@@ -417,7 +528,7 @@ function chunk(cx,cz,s){
             const topA=isTopBand?Math.max(s0,Math.min(s1,ay)):s1;
             const topB=isTopBand?Math.max(s0,Math.min(s1,by)):s1;
             emitQuad(P,Nr,K,sd[2],topA,sd[4],sd[2],s0,sd[4],sd[5],s0,sd[7],sd[5],topB,sd[7],sd[8],sd[9],sd[10],wr,wg,wb,wr*.72,wg*.72,wb*.72);
-            if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+            if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
           }
         }
         /* mağara iç duvarları (komşu katı ise içe dönük karanlık kaya duvarı) */
@@ -425,7 +536,7 @@ function chunk(cx,cz,s){
           const lo=Math.max(fY,nSolids[k][0]),hi2=Math.min(cY,nSolids[k][1]);
           if(hi2>lo+.01){
             emitQuad(P,Nr,K,sd[5],hi2,sd[7],sd[5],lo,sd[7],sd[2],lo,sd[4],sd[2],hi2,sd[4],-sd[8],0,-sd[10],.26,.28,.30,.18,.20,.22);
-            if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+            if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
           }
         }
       }else if(low<topMax-.01){
@@ -435,7 +546,7 @@ function chunk(cx,cz,s){
         }
         const aLow=ay<low?ay:low,bLow=by<low?by:low;
         emitQuad(P,Nr,K,sd[2],ay,sd[4],sd[2],aLow,sd[4],sd[5],bLow,sd[7],sd[5],by,sd[7],sd[8],sd[9],sd[10],wr,wg,wb,wr*.72,wg*.72,wb*.72);
-        if(isRich)emitUV(UV,x*.25,z*.25,(x+s)*.25,(z+s)*.25);
+        if(useUV)emitUV(UV,x*uvScale,z*uvScale,(x+s)*uvScale,(z+s)*uvScale);
       }
     }
   }
@@ -444,7 +555,7 @@ function chunk(cx,cz,s){
   geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
   geo.setAttribute('normal',new THREE.Float32BufferAttribute(Nr,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(K,3));
-  if(isRich)geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
+  if(useUV)geo.setAttribute('uv',new THREE.Float32BufferAttribute(UV,2));
   const landMesh=new THREE.Mesh(geo,isRich?landRich:landFast);
   if(isRich){
     landMesh.receiveShadow=true;
@@ -475,9 +586,9 @@ function chunk(cx,cz,s){
   }
   g.userData={geo,wGeo,fGeo,falls,s};
 
-  /* yakın görünümde nesneler: ağaç ve kayalar InstancedMesh ile toplu çizilir */
+  /* yakın görünümde nesneler: ağaç, çalı ve kayalar InstancedMesh ile toplu çizilir */
   if(s<3){
-    const pineTrees=[],leafTrees=[],boulders=[];
+    const pineTrees=[],leafTrees=[],bushes=[],boulders=[];
     for(let cz2=cz*C;cz2<z1;cz2++)for(let cx2=cx*C;cx2<x1;cx2++){
       const i=cz2*N+cx2,o=S.o[i];if(!o)continue;
       const [x,z]=pos(i),y=surfY(x,z);
@@ -487,6 +598,10 @@ function chunk(cx,cz,s){
         const sc=.82+r1*.55,rot=explicitRot??r2*Math.PI*2;
         if(S.t[i]===3||S.h[i]>=6)pineTrees.push({x,y,z,sc,rot,r3});
         else leafTrees.push({x,y,z,sc,rot,r3});
+        continue;
+      }
+      if(o==='bush'){
+        bushes.push({x,y,z,sc:.85+r1*.45,rot:explicitRot??r2*Math.PI*2,r3});
         continue;
       }
       if(o==='rock'){
@@ -721,6 +836,31 @@ function chunk(cx,cz,s){
         crn.setColorAt(idx,INST_COL);
       });
       g.add(trk,crn);
+    }
+
+    if(bushes.length){
+      const bsh=new THREE.InstancedMesh(G.dome,mat('#ffffff',{r:.88}),bushes.length*3);
+      if(isRich)bsh.castShadow=bsh.receiveShadow=true;
+      bushes.forEach((b,idx)=>{
+        const ca=Math.cos(b.rot),sa=Math.sin(b.rot);
+        DUMMY.rotation.set(0,b.rot,0);
+        DUMMY.position.set(b.x,b.y+.06*b.sc,b.z);
+        DUMMY.scale.set(.74*b.sc,.56*b.sc,.70*b.sc);DUMMY.updateMatrix();
+        bsh.setMatrixAt(idx*3,DUMMY.matrix);
+        DUMMY.position.set(b.x+ca*.26*b.sc,b.y+.04*b.sc,b.z+sa*.26*b.sc);
+        DUMMY.scale.set(.52*b.sc,.44*b.sc,.50*b.sc);DUMMY.updateMatrix();
+        bsh.setMatrixAt(idx*3+1,DUMMY.matrix);
+        DUMMY.position.set(b.x-ca*.22*b.sc+sa*.18*b.sc,b.y+.04*b.sc,b.z-sa*.22*b.sc-ca*.18*b.sc);
+        DUMMY.scale.set(.48*b.sc,.42*b.sc,.48*b.sc);DUMMY.updateMatrix();
+        bsh.setMatrixAt(idx*3+2,DUMMY.matrix);
+        INST_COL.set('#386f34').offsetHSL((b.r3-.5)*.05,.04,(b.r3-.5)*.08);
+        bsh.setColorAt(idx*3,INST_COL);
+        INST_COL.offsetHSL(.02,0,.05);
+        bsh.setColorAt(idx*3+1,INST_COL);
+        INST_COL.offsetHSL(-.02,0,-.04);
+        bsh.setColorAt(idx*3+2,INST_COL);
+      });
+      g.add(bsh);
     }
 
     if(boulders.length){

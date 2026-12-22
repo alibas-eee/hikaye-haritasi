@@ -182,7 +182,9 @@
     </p>
     <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
       <button id="modEmptyPickBtn" type="button" class="on">📂 Mod Dosyası Seç (.js)</button>
-      <button id="modEmptyFetchWarBtn" type="button">⚔ mods/savas-modu.js Yükle</button>
+      <button id="modEmptyFetchWarBtn" type="button">⚔ Savaş Modu</button>
+      <button id="modEmptyFetchConqBtn" type="button">👑 Fetih Modu</button>
+      <button id="modEmptyFetchTankBtn" type="button">🛡️ Tank Savaşı</button>
     </div>
   </div>
 </div></main>
@@ -336,6 +338,18 @@
           <select id="terrainStyle" aria-label="Arazi görünümü">
             <option value="smooth">Doğal arazi</option>
             <option value="block">Maket (kare)</option>
+          </select>
+        </div>
+        <div class="setRow">
+          <span>
+            <b>Zemin dokusu</b>
+            <small class="mute">Damalı görünüm yerine doğal geçişli, düz veya kılavuz çizgili zemin</small>
+          </span>
+          <select id="groundPattern" aria-label="Zemin dokusu">
+            <option value="organic">Doğal geçiş (önerilen)</option>
+            <option value="flat">Düz sade</option>
+            <option value="grid">İnce kılavuz çizgili</option>
+            <option value="checker">Klasik damalı</option>
           </select>
         </div>
         <div class="setRow">

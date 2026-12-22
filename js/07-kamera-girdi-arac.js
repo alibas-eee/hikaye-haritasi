@@ -80,7 +80,7 @@ function draw(skipRender=false){
     const ceilY=avCav[1]*.4+.4;
     cam.position.y=clamp(cam.position.y,av.position.y+.18,ceilY-.12);
   }else if(walk&&under!=null){
-    cam.position.y=Math.max(cam.position.y,surfY(cam.position.x,cam.position.z)+(S.o[under]&&S.o[under]!=='tree'&&S.o[under]!=='bridge'?2.4:.6));
+    cam.position.y=Math.max(cam.position.y,surfY(cam.position.x,cam.position.z)+(S.o[under]&&S.o[under]!=='tree'&&S.o[under]!=='bush'&&S.o[under]!=='bridge'?2.4:.6));
   }
   cam.lookAt(target);
   skyDome.position.copy(cam.position);

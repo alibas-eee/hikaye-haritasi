@@ -1,12 +1,14 @@
 /* sahne ve gerçekçi görsel katmanı (Hızlı / Sinematik mod destekli) */
-let renderMode='fast',terrainStyle='smooth',atmoMode='auto',activeAtmo='';
+let renderMode='fast',terrainStyle='smooth',groundPattern='organic',atmoMode='auto',activeAtmo='';
 try{
   const rm=localStorage.getItem('harita_render');if(rm==='fast'||rm==='rich')renderMode=rm;
   const ts=localStorage.getItem('harita_terrain');if(ts==='smooth'||ts==='block')terrainStyle=ts;
+  const gp=localStorage.getItem('harita_ground');if(['organic','flat','grid','checker'].includes(gp))groundPattern=gp;
   const am=localStorage.getItem('harita_atmo');if(['auto','day','golden','mist','night'].includes(am))atmoMode=am;
 }catch(e){}
 if($('renderMode'))$('renderMode').value=renderMode;
 if($('terrainStyle'))$('terrainStyle').value=terrainStyle;
+if($('groundPattern'))$('groundPattern').value=groundPattern;
 if($('atmoSel'))$('atmoSel').value=atmoMode;
 
 const view=$('view'),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(44,1,.5,5200);
@@ -77,6 +79,43 @@ function makeGrainTex(size,repeat,mode){
 }
 const landBumpTex=makeGrainTex(256,1,.25&&'land');
 const waterBumpTex=makeGrainTex(256,1,'water');
+function makeLandDetailTex(size=256){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;
+  const tau=Math.PI*2;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const ax=(x/size)*tau,ay=(y/size)*tau;
+    const w1=Math.sin(ax*2+Math.cos(ay*2)*.8)*Math.cos(ay*2-ax);
+    const w2=Math.sin(ax*5-ay*3+Math.sin(ax*3+ay*4)*.6);
+    const w3=Math.cos(ax*11+ay*9)*.5;
+    const h=(((Math.imul(x*374761393+y*668265263,1274126177)>>>0)&255)/255-.5)*2;
+    const v=clamp(Math.round(245+w1*5.5+w2*3.5+w3*2.5+h*4.5),228,255);
+    const idx=(y*size+x)*4;
+    d[idx]=v;d[idx+1]=v;d[idx+2]=clamp(v-1,226,255);d[idx+3]=255;
+  }
+  g.putImageData(img,0,0);
+  const tx=new THREE.CanvasTexture(c);
+  tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+  tx.needsUpdate=true;
+  return tx;
+}
+function makeLandGridTex(size=128){
+  const c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const edge=x===0||y===0||x===size-1||y===size-1;
+    const v=edge?224:255;
+    const idx=(y*size+x)*4;
+    d[idx]=v;d[idx+1]=v;d[idx+2]=v;d[idx+3]=255;
+  }
+  g.putImageData(img,0,0);
+  const tx=new THREE.CanvasTexture(c);
+  tx.wrapS=tx.wrapT=THREE.RepeatWrapping;
+  tx.needsUpdate=true;
+  return tx;
+}
+const landDetailTex=makeLandDetailTex(256);
+const landGridTex=makeLandGridTex(128);
 function makeWaterFlowTex(size=256){
   const c=document.createElement('canvas');c.width=c.height=size;
   const g=c.getContext('2d'),img=g.createImageData(size,size),d=img.data;

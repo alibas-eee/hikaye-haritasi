@@ -43,6 +43,14 @@ if($('terrainStyle'))$('terrainStyle').onchange=()=>{
   wipe();
   if(playing){drawCast(playPos);draw()}else build();
 };
+if($('groundPattern'))$('groundPattern').onchange=()=>{
+  const v=$('groundPattern').value;
+  groundPattern=['organic','flat','grid','checker'].includes(v)?v:'organic';
+  try{localStorage.setItem('harita_ground',groundPattern)}catch(e){}
+  if(typeof syncLandMaterials==='function')syncLandMaterials();
+  wipe();
+  if(playing){drawCast(playPos);draw()}else build();
+};
 if($('atmoSel'))$('atmoSel').onchange=()=>{
   atmoMode=$('atmoSel').value||'auto';
   try{localStorage.setItem('harita_atmo',atmoMode)}catch(e){}

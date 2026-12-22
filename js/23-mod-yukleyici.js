@@ -2,7 +2,7 @@
 (function(){
   const STORE_KEY='harita_ext_mods_v1';
   const registry=new Map(); /* id -> { def, source, code, styleEl, mounted, state } */
-  let modTabActive=false,activeModId='',autoTried=false,lastRegisteredId='';
+  let modTabActive=false,activeModId='',autoTried=false,lastRegisteredId='',suppressAutoMount=false;
 
   function getApi(modId=activeModId){
     return {
@@ -104,25 +104,30 @@
       mounted:false
     });
     lastRegisteredId=id;
-    if(!activeModId||activeModId===id||modTabActive){
+    if(!suppressAutoMount&&(!activeModId||activeModId===id||modTabActive)){
       mountMod(id);
     }else{
+      if(!activeModId)activeModId=id;
       syncModUI();
     }
     return registry.get(id).def;
   }
 
-  function loadFromCode(code,sourceLabel='',persist=true){
+  function loadFromCode(code,sourceLabel='',persist=true,activate=true){
     if(typeof code!=='string'||!code.trim())return null;
     lastRegisteredId='';
+    const prevSuppress=suppressAutoMount;
+    suppressAutoMount=!activate;
     try{
       const fn=new Function('HaritaMods','api',code);
       fn(window.HaritaMods,getApi());
     }catch(e){
+      suppressAutoMount=prevSuppress;
       console.error('Mod load error:',e);
       if($('status'))$('status').textContent='Mod yükleme hatası: '+(e.message||e);
       return null;
     }
+    suppressAutoMount=prevSuppress;
     const id=lastRegisteredId;
     if(!id||!registry.has(id)){
       if($('status'))$('status').textContent='Dosya HaritaMods.register(...) çağrısı içermiyor';
@@ -135,9 +140,14 @@
     if(persist&&typeof HaritaVault!=='undefined'&&HaritaVault.saveMod&&typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn()){
       HaritaVault.saveMod({id:entry.def.id,name:entry.def.name||entry.def.id,icon:entry.def.icon||'🧩',version:entry.def.version||'',source:entry.source,code:entry.code});
     }
-    if(modTabActive)mountMod(id);
-    else{activeModId=id;syncModUI()}
-    if($('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
+    if(activate){
+      if(modTabActive)mountMod(id);
+      else{activeModId=id;syncModUI()}
+    }else{
+      if(!activeModId){activeModId=id;if(modTabActive)mountMod(id)}
+      syncModUI();
+    }
+    if(activate&&$('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
     return entry.def;
   }
 
@@ -151,7 +161,7 @@
       if(clean.toLowerCase().endsWith('.json')){
         return loadDataJson(text,clean);
       }
-      return loadFromCode(text,clean,opts.persist!==false);
+      return loadFromCode(text,clean,opts.persist!==false,opts.activate!==false);
     }catch(e){
       if(!opts.silent&&$('status')){
         $('status').textContent=location.protocol==='file:'
@@ -215,7 +225,7 @@
   }
 
   async function tryAutoDiscoverMods(){
-    if(autoTried||registry.size>0)return;
+    if(autoTried)return;
     autoTried=true;
     if(typeof location!=='undefined'&&location.protocol==='file:')return;
     try{
@@ -224,8 +234,26 @@
       const idx=await res.json();
       const list=Array.isArray(idx?.mods)?idx.mods:[];
       for(const item of list){
+        const id=typeof item==='object'?item?.id:'';
         const path=typeof item==='string'?item:item?.file;
-        if(path)await loadFromUrl(path,{persist:false,silent:true});
+        if(!path)continue;
+        const existing=id?registry.get(id):null;
+        if(existing){
+          /* Katalogdaki güncel sürüm sunucuda değiştiyse eski localStorage önbelleğini otomatik yenile */
+          try{
+            const fRes=await fetch(path,{cache:'no-store'});
+            if(fRes.ok){
+              const freshCode=await fRes.text();
+              if(freshCode&&freshCode!==existing.code){
+                const wasActive=activeModId===id;
+                loadFromCode(freshCode,path,false,wasActive);
+                saveStoredMods();
+              }
+            }
+          }catch(_){}
+          continue;
+        }
+        await loadFromUrl(path,{persist:false,silent:true,activate:!activeModId});
       }
     }catch(e){}
   }
@@ -233,7 +261,7 @@
   function enterModMode(){
     modTabActive=true;
     if($('modHudHost'))$('modHudHost').hidden=false;
-    if(!registry.size)tryAutoDiscoverMods();
+    tryAutoDiscoverMods();
     if(activeModId&&registry.has(activeModId))mountMod(activeModId);
     else if(registry.size)mountMod([...registry.keys()][0]);
     else syncModUI();
@@ -270,6 +298,8 @@
   if($('modLoadBtn'))$('modLoadBtn').onclick=()=>$('modFile')?.click();
   if($('modEmptyPickBtn'))$('modEmptyPickBtn').onclick=()=>$('modFile')?.click();
   if($('modEmptyFetchWarBtn'))$('modEmptyFetchWarBtn').onclick=()=>loadFromUrl('mods/savas-modu.js');
+  if($('modEmptyFetchConqBtn'))$('modEmptyFetchConqBtn').onclick=()=>loadFromUrl('mods/fetih-modu.js');
+  if($('modEmptyFetchTankBtn'))$('modEmptyFetchTankBtn').onclick=()=>loadFromUrl('mods/tank-savas-modu.js');
   if($('modFile'))$('modFile').onchange=async e=>{
     const files=[...(e.target.files||[])];
     for(const f of files)await loadFromFile(f);

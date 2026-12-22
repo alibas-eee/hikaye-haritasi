@@ -5,6 +5,18 @@
       "name": "Savaş Modu",
       "file": "mods/savas-modu.js",
       "description": "6 Orta Çağ asker sınıfı, savaş düzeni yerleştirme ve 4 taktik muharebe komutu."
+    },
+    {
+      "id": "conquest",
+      "name": "Fetih Modu",
+      "file": "mods/fetih-modu.js",
+      "description": "Haritadaki şehir ve bölgeleri 3B ordularla fethet, kaleleri yükselt, diplomasi kur (Tek Oyunculu + Online)."
+    },
+    {
+      "id": "tankwar",
+      "name": "Tank Savaşı",
+      "file": "mods/tank-savas-modu.js",
+      "description": "Hafif, Orta ve Ağır tank sınıfları: zırh (ön/yan/arka), motor gücü, arazi sürtünmesi, bağımsız taret, balistik mermi delişi ve doğrudan sürüş."
     }
   ]
 }

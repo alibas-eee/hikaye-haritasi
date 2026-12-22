@@ -1,7 +1,7 @@
 let N=64,seq=1;const HMAX=20,HB=5,HS=32,HM=31,$=id=>document.getElementById(id);
 const uid=p=>p+Date.now().toString(36)+(seq++).toString(36);
 const TERR=[['Su','#3f8fb0'],['Kum','#d9c48a'],['Çimen','#7ba45a'],['Orman','#477a4c'],['Kaya','#8b8f91'],['Kar','#eef3f4'],['Toprak','#a07a52'],['Yol','#c7b899'],['Demiryolu','#595d62']];
-const OBJ={tree:'Ağaç',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
+const OBJ={tree:'Ağaç',bush:'Çalı',house:'Ev',tower:'Kule',rock:'Kayalık',port:'Liman',camp:'Ordugâh',bridge:'Köprü'};
 const G_KINDS=new Set(['box','cyl','cone','pyr','dome','ball','rock','gem']);
 const SMART_TYPES=new Set(['spin','bob','sway','flicker','pulse','nightGlow','nearOpen','nearGlow','dayHide','dayShow']);
 function customObjById(id){return (S?.customObjs||[]).find(o=>o.id===id)||null}
