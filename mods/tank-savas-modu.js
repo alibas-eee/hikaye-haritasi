@@ -79,6 +79,27 @@ body.tankDriveNoCursor #view{cursor:none !important}
   let TANK_DATA={
     tanklar:[
       {
+        id:'tekerli',
+        isim:'Tekerlekli Tank (Keşif)',
+        sinif:'tekerli',
+        maliyet:{altin:110,celik:50,yakit:45},
+        can:220,
+        zirh:{on:30,yan:16,arka:12},
+        vurus_gucu:65,
+        isabet:0.98,
+        hiz:8.6,
+        motor_gucu:480,
+        agirlik:11,
+        govde_donme_hizi:3.1,
+        taret_donme_hizi:4.2,
+        dolum_suresi:2.0,
+        menzil:22,
+        gorus_mesafesi:74,
+        kamuflaj:0.42,
+        arazi_surtunme:{yol:0.09,demiryolu:0.13,cimen:0.18,toprak:0.24,kum:0.34,orman:0.38,kar:0.40,kaya:0.44,su:0.52},
+        shell:{hiz:36,delis_gucu:74,hasar:65,patlama_yaricap:0.75}
+      },
+      {
         id:'hafif',
         isim:'Hafif Tank (Akıncı)',
         sinif:'hafif',
@@ -86,12 +107,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
         can:320,
         zirh:{on:45,yan:25,arka:18},
         vurus_gucu:65,
+        isabet:0.86,
         hiz:6.2,
         motor_gucu:420,
         agirlik:14,
         govde_donme_hizi:2.6,
         taret_donme_hizi:3.8,
-        dolum_suresi:5.0,
+        dolum_suresi:2.0,
         menzil:18,
         gorus_mesafesi:68,
         kamuflaj:0.38,
@@ -106,12 +128,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
         can:560,
         zirh:{on:95,yan:55,arka:32},
         vurus_gucu:125,
+        isabet:0.90,
         hiz:4.4,
         motor_gucu:650,
         agirlik:34,
         govde_donme_hizi:1.65,
         taret_donme_hizi:2.2,
-        dolum_suresi:7.5,
+        dolum_suresi:3.0,
         menzil:24,
         gorus_mesafesi:56,
         kamuflaj:0.22,
@@ -126,12 +149,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
         can:980,
         zirh:{on:165,yan:95,arka:52},
         vurus_gucu:230,
+        isabet:0.84,
         hiz:2.8,
         motor_gucu:880,
         agirlik:62,
         govde_donme_hizi:0.95,
         taret_donme_hizi:1.15,
-        dolum_suresi:10.0,
+        dolum_suresi:5.0,
         menzil:29,
         gorus_mesafesi:46,
         kamuflaj:0.10,
@@ -142,11 +166,11 @@ body.tankDriveNoCursor #view{cursor:none !important}
   };
 
   let SPEC_BY_ID=new Map(TANK_DATA.tanklar.map(t=>[t.id,t]));
-  const TANK_ICON={hafif:'⚡',orta:'🛡',agir:'🔥'};
+  const TANK_ICON={tekerli:'🛞',hafif:'⚡',orta:'🛡',agir:'🔥'};
   const PRESETS={
-    recon:{blue:{hafif:4,orta:2,agir:0},red:{hafif:4,orta:2,agir:0}},
-    armored:{blue:{hafif:2,orta:3,agir:1},red:{hafif:2,orta:3,agir:1}},
-    heavy:{blue:{hafif:1,orta:3,agir:3},red:{hafif:1,orta:3,agir:3}}
+    recon:{blue:{tekerli:2,hafif:3,orta:1,agir:0},red:{tekerli:2,hafif:3,orta:1,agir:0}},
+    armored:{blue:{tekerli:1,hafif:1,orta:3,agir:1},red:{tekerli:1,hafif:1,orta:3,agir:1}},
+    heavy:{blue:{tekerli:0,hafif:1,orta:3,agir:3},red:{tekerli:0,hafif:1,orta:3,agir:3}}
   };
 
   let A=null,mounted=false,phase='prep'; /* prep | deploy | battle | over */
@@ -171,10 +195,11 @@ body.tankDriveNoCursor #view{cursor:none !important}
   let lockedTargetId=null; /* Sağ tıkla kilitlenilen düşman tank ID */
   const SNIPER_FOVS=[44,22,12,7];
   const SNIPER_LABELS=['1x','2x','4x','8x'];
-  let lastDriveMouse=null,driveEdgeTurn=0,savedCam=null;
+  let lastDriveMouse=null,driveEdgeTurn=0,savedCam=null,freeCursorHold=false;
+  let cruiseThrottle=0,lastTapFwdTs=0,lastTapBackTs=0; /* Çift W/↑ veya S/↓ otomatik sürüş */
   let remoteDrive={tankId:null,throttle:0,turn:0,aimX:0,aimZ:0,fire:false,ts:0};
   let netUnsubs=[];
-  let movePointerFn=null,downPointerFn=null,wheelDriveFn=null,keyUpFn=null;
+  let movePointerFn=null,downPointerFn=null,wheelDriveFn=null,keyDownCtrlFn=null,keyUpFn=null,blurFn=null;
 
   const el=id=>document.getElementById(id);
   function isOnline(){return !!(A?.net&&A.net.isOnline&&A.net.isOnline())}
@@ -223,6 +248,289 @@ body.tankDriveNoCursor #view{cursor:none !important}
     return typeof map[terrKey]==='number'?map[terrKey]:0.30;
   }
 
+  /* ─── Katı Engel Algılama, A* Yol Bulma & Yerel Engellerden Kaçınma Motoru ─── */
+  function isSolidObstacleObj(o){
+    if(!o)return false;
+    if(o==='bush'||o==='tree'||isBridgeObj(o))return false;
+    if(o==='rock'||o==='house'||o==='tower'||o==='port'||o==='camp')return true;
+    if(typeof o==='string'&&o.startsWith('@:'))return true;
+    if(A?.houseById?.(o))return true;
+    const co=A?.customObjById?.(o);
+    if(co)return !(co.solid===false||(co.behaviors||[]).some(b=>b.type==='nearOpen'));
+    return true;
+  }
+
+  function isSolidObstacleCell(ci){
+    if(ci==null)return true;
+    return isSolidObstacleObj(A.S.o[ci]);
+  }
+
+  function isSolidObstacleAt(wx,wz){
+    return isSolidObstacleCell(A.cellAt(wx,wz));
+  }
+
+  function tankMaxClimb(typeId){
+    return typeId==='tekerli'?0.62:(typeId==='hafif'?0.58:(typeId==='orta'?0.48:0.40));
+  }
+
+  function tankCellY(ci){
+    if(ci==null)return 0.4;
+    const o=A.S.o[ci];
+    const br=isBridgeObj(o);
+    const h=A.S.h[ci]||0;
+    if(A.S.t[ci]===0&&!br)return h*0.4+0.11;
+    return h*0.4+0.4+(br?0.26:0);
+  }
+
+  function isTankFootprintClear(wx,wz,rad=0.45){
+    if(isSolidObstacleAt(wx,wz))return false;
+    if(rad<=0)return true;
+    if(isSolidObstacleAt(wx+rad,wz)||isSolidObstacleAt(wx-rad,wz)||isSolidObstacleAt(wx,wz+rad)||isSolidObstacleAt(wx,wz-rad))return false;
+    const d=rad*0.72;
+    return !isSolidObstacleAt(wx+d,wz+d)&&!isSolidObstacleAt(wx-d,wz+d)&&!isSolidObstacleAt(wx+d,wz-d)&&!isSolidObstacleAt(wx-d,wz-d);
+  }
+
+  function findNearestNavCell(wx,wz,avoidWater=false){
+    const N=A.getN();
+    const scx=A.clamp(Math.floor(wx+N/2),1,N-2);
+    const scz=A.clamp(Math.floor(wz+N/2),1,N-2);
+    const ok=ci=>!isSolidObstacleCell(ci)&&(!avoidWater||A.S.t[ci]!==0||isBridgeObj(A.S.o[ci]));
+    const c0=scz*N+scx;
+    if(ok(c0))return c0;
+    for(let r=1;r<=16;r++){
+      for(let dz=-r;dz<=r;dz++){
+        for(let dx=-r;dx<=r;dx++){
+          if(Math.abs(dx)!==r&&Math.abs(dz)!==r)continue;
+          const nx=scx+dx,nz=scz+dz;
+          if(nx<1||nz<1||nx>=N-1||nz>=N-1)continue;
+          const ci=nz*N+nx;
+          if(ok(ci))return ci;
+        }
+      }
+    }
+    return null;
+  }
+
+  function canStepTankCell(fromCi,toCi,maxClimb){
+    if(isSolidObstacleCell(toCi))return false;
+    const br=isBridgeObj(A.S.o[toCi])||isBridgeObj(A.S.o[fromCi]);
+    if(!br){
+      const dy=tankCellY(toCi)-tankCellY(fromCi);
+      if(dy>maxClimb*1.02)return false;
+      if(dy<-1.05)return false;
+    }
+    return true;
+  }
+
+  function hasClearTankLine(sx,sz,tx,tz,maxClimb,avoidWater=true){
+    const d=Math.hypot(tx-sx,tz-sz);
+    const steps=Math.max(2,Math.ceil(d/0.55));
+    let prevY=getTerrainInfoAt(sx,sz).y;
+    let prevBridge=getTerrainInfoAt(sx,sz).isBridge;
+    for(let i=1;i<=steps;i++){
+      const k=i/steps,px=sx+(tx-sx)*k,pz=sz+(tz-sz)*k;
+      if(!isTankFootprintClear(px,pz,0.48))return false;
+      const ti=getTerrainInfoAt(px,pz);
+      if(!ti.walkable)return false;
+      if(avoidWater&&ti.inWater)return false;
+      if(!ti.isBridge&&!prevBridge){
+        const dy=ti.y-prevY;
+        if(dy>maxClimb*1.05||dy<-1.05)return false;
+      }
+      prevY=ti.y;prevBridge=ti.isBridge;
+    }
+    return true;
+  }
+
+  const NAV_DIRS=[[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+  function findTankPath(sx,sz,tx,tz,spec,maxExp=3200){
+    const N=A.getN();
+    const sCi=findNearestNavCell(sx,sz,false);
+    const gCi=findNearestNavCell(tx,tz,true)??findNearestNavCell(tx,tz,false);
+    if(sCi==null||gCi==null||sCi===gCi)return null;
+
+    const maxClimb=tankMaxClimb(spec?.id||'orta');
+    const total=N*N;
+    const gScore=new Float32Array(total);
+    gScore.fill(1e9);
+    const parent=new Int32Array(total);
+    parent.fill(-1);
+    const closed=new Uint8Array(total);
+
+    const gx=gCi%N,gz=Math.floor(gCi/N);
+    const heur=ci=>{
+      const dx=Math.abs((ci%N)-gx),dz=Math.abs(Math.floor(ci/N)-gz);
+      return Math.max(dx,dz)+0.414*Math.min(dx,dz);
+    };
+
+    /* Hızlı ikili min-heap (128x128 haritalarda <1ms) */
+    const heapN=[],heapF=[];
+    const hPush=(ci,f)=>{
+      let i=heapN.length;heapN.push(ci);heapF.push(f);
+      while(i>0){
+        const p=(i-1)>>1;
+        if(heapF[p]<=heapF[i])break;
+        let tn=heapN[p];heapN[p]=heapN[i];heapN[i]=tn;
+        let tf=heapF[p];heapF[p]=heapF[i];heapF[i]=tf;
+        i=p;
+      }
+    };
+    const hPop=()=>{
+      const top=heapN[0];
+      const ln=heapN.pop(),lf=heapF.pop();
+      if(heapN.length){
+        heapN[0]=ln;heapF[0]=lf;
+        let i=0,len=heapN.length;
+        while(true){
+          let l=i*2+1,r=l+1,s=i;
+          if(l<len&&heapF[l]<heapF[s])s=l;
+          if(r<len&&heapF[r]<heapF[s])s=r;
+          if(s===i)break;
+          let tn=heapN[s];heapN[s]=heapN[i];heapN[i]=tn;
+          let tf=heapF[s];heapF[s]=heapF[i];heapF[i]=tf;
+          i=s;
+        }
+      }
+      return top;
+    };
+
+    gScore[sCi]=0;
+    const h0=heur(sCi);
+    hPush(sCi,h0);
+    let bestNode=sCi,bestH=h0,exp=0,found=false;
+
+    while(heapN.length&&exp<maxExp){
+      const cur=hPop();
+      if(closed[cur])continue;
+      closed[cur]=1;
+      exp++;
+      if(cur===gCi){found=true;bestNode=cur;break}
+      const ch=heur(cur);
+      if(ch<bestH){bestH=ch;bestNode=cur}
+
+      const cx=cur%N,cz=Math.floor(cur/N);
+      const curG=gScore[cur];
+
+      for(let d=0;d<8;d++){
+        const dx=NAV_DIRS[d][0],dz=NAV_DIRS[d][1],baseStep=NAV_DIRS[d][2];
+        const nx=cx+dx,nz=cz+dz;
+        if(nx<1||nz<1||nx>=N-1||nz>=N-1)continue;
+        const ni=nz*N+nx;
+        if(closed[ni])continue;
+        if(!canStepTankCell(cur,ni,maxClimb))continue;
+        /* Çapraz geçişte iki kaya/engel köşesinin arasından sıkışmayı önle */
+        if(dx&&dz){
+          const cA=cz*N+nx,cB=nz*N+cx;
+          if(isSolidObstacleCell(cA)||isSolidObstacleCell(cB))continue;
+          if(!canStepTankCell(cur,cA,maxClimb)&&!canStepTankCell(cur,cB,maxClimb))continue;
+        }
+
+        let cost=baseStep;
+        /* Kaya / bina bitişik hücrelere yumuşak kaçınma cezası (geniş kavis al) */
+        if(isSolidObstacleCell(ni-1)||isSolidObstacleCell(ni+1)||isSolidObstacleCell(ni-N)||isSolidObstacleCell(ni+N)){
+          cost+=1.35;
+        }
+        /* Suyu olabildiğince dolan (köprü varsa köprüyü seç) */
+        const br=isBridgeObj(A.S.o[ni]);
+        if(A.S.t[ni]===0&&!br)cost+=9.0;
+        else if(spec){
+          const tk=br?'yol':(TERR_KEYS[A.S.t[ni]]||'cimen');
+          cost+=getFriction(spec,tk)*0.85;
+        }
+
+        const ng=curG+cost;
+        if(ng<gScore[ni]){
+          gScore[ni]=ng;
+          parent[ni]=cur;
+          hPush(ni,ng+heur(ni));
+        }
+      }
+    }
+
+    const endNode=found?gCi:bestNode;
+    if(endNode===sCi)return null;
+    const raw=[];
+    let p=endNode;
+    while(p>=0&&p!==sCi){
+      raw.push(A.pos(p));
+      p=parent[p];
+    }
+    raw.reverse();
+    if(raw.length<=2)return raw;
+
+    /* Gereksiz ara noktaları çizgi kontrolüyle sadeleştir (düzgün sürüş) */
+    const smooth=[];
+    let anchorX=sx,anchorZ=sz,idx=0;
+    while(idx<raw.length){
+      let far=idx;
+      const limit=Math.min(raw.length-1,idx+8);
+      for(let j=limit;j>idx;j--){
+        if(hasClearTankLine(anchorX,anchorZ,raw[j][0],raw[j][1],maxClimb,true)){
+          far=j;break;
+        }
+      }
+      smooth.push(raw[far]);
+      anchorX=raw[far][0];anchorZ=raw[far][1];
+      idx=far+1;
+    }
+    return smooth;
+  }
+
+  function evalDirectionClearance(t,ang,maxDist,maxClimb){
+    const N=A.getN();
+    const curTi=getTerrainInfoAt(t.x,t.z);
+    const sx=Math.sin(ang),sz=Math.cos(ang);
+    const probes=[0.85,1.55,2.35,3.2];
+    let prevY=curTi.y,prevBridge=curTi.isBridge,clearDist=maxDist,hitWater=false,hitSolid=false,hitTank=false,hitCliff=false;
+    for(const d of probes){
+      if(d>maxDist)break;
+      const px=t.x+sx*d,pz=t.z+sz*d;
+      if(Math.abs(px)>N/2-1.5||Math.abs(pz)>N/2-1.5){clearDist=Math.min(clearDist,d-0.5);hitSolid=true;break}
+      if(!isTankFootprintClear(px,pz,0.48)){clearDist=Math.min(clearDist,d-0.45);hitSolid=true;break}
+      const pti=getTerrainInfoAt(px,pz);
+      if(!pti.walkable){clearDist=Math.min(clearDist,d-0.45);hitSolid=true;break}
+      if(!pti.isBridge&&!prevBridge){
+        const dy=pti.y-prevY;
+        if(dy>maxClimb*1.05||dy<-1.05){clearDist=Math.min(clearDist,d-0.45);hitCliff=true;break}
+      }
+      if(pti.inWater&&!curTi.inWater)hitWater=true;
+      /* Diğer canlı tanklarla çarpışmayı öngör */
+      let tBlock=false;
+      for(const o of tanks){
+        if(!o.alive||o.id===t.id)continue;
+        const minSep=((t.mesh?.sc||1)+(o.mesh?.sc||1))*0.86+0.32;
+        if(Math.hypot(px-o.x,pz-o.z)<minSep){tBlock=true;break}
+      }
+      if(tBlock){clearDist=Math.min(clearDist,d-0.45);hitTank=true;break}
+      prevY=pti.y;prevBridge=pti.isBridge;
+    }
+    return {clearDist:Math.max(0,clearDist),hitSolid,hitTank,hitCliff,hitWater};
+  }
+
+  const STEER_OFFSETS=[0,0.34,-0.34,0.72,-0.72,1.15,-1.15,1.62,-1.62,2.15,-2.15];
+  function computeAvoidSteer(t,goalX,goalZ,maxClimb){
+    const baseAng=Math.atan2(goalX-t.x,goalZ-t.z);
+    const distToGoal=Math.hypot(goalX-t.x,goalZ-t.z);
+    const lookDist=Math.min(3.2,Math.max(1.6,distToGoal));
+    const direct=evalDirectionClearance(t,baseAng,lookDist,maxClimb);
+    if(direct.clearDist>=lookDist-0.15&&!direct.hitWater){
+      return {steerAng:baseAng,blockedAhead:false,frontClear:direct.clearDist};
+    }
+    let bestAng=baseAng,bestScore=-1e9,bestOff=0;
+    for(const off of STEER_OFFSETS){
+      const ang=baseAng+off;
+      const ev=evalDirectionClearance(t,ang,lookDist,maxClimb);
+      let sc=ev.clearDist*2.3-Math.abs(off)*1.05;
+      if(ev.hitWater)sc-=2.6;
+      if(ev.hitSolid||ev.hitCliff)sc-=0.65;
+      if(off!==0&&Math.sign(off)===(t.avoidSide||1))sc+=0.32;
+      if(sc>bestScore){bestScore=sc;bestAng=ang;bestOff=off}
+    }
+    if(bestOff!==0)t.avoidSide=Math.sign(bestOff);
+    const noseEv=evalDirectionClearance(t,t.hullYaw,1.65,maxClimb);
+    return {steerAng:bestAng,blockedAhead:noseEv.clearDist<1.25,frontClear:noseEv.clearDist};
+  }
+
   /* ─── Görüş Hattı (LOS), Tepe/Kaya Engeli & Çalı/Ağaç Kamuflaj Motoru ─── */
   function getLocalFoliageCover(wx,wz){
     const N=A.getN();
@@ -247,7 +555,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const spec=SPEC_BY_ID.get(t.typeId);
     const base=spec?.kamuflaj??0.20;
     const moving=Math.abs(t.speed||0)>0.35;
-    const moveFactor=moving?(t.typeId==='hafif'?0.86:0.62):1.0;
+    const moveFactor=moving?(t.typeId==='tekerli'?0.90:(t.typeId==='hafif'?0.86:0.62)):1.0;
     const local=getLocalFoliageCover(t.x,t.z);
     const foliage=Math.min(0.52,local.bonus+rayFoliageBonus);
     const firePen=(t.fireRevealTimer||0)>0?0.34:0;
@@ -288,10 +596,10 @@ body.tankDriveNoCursor #view{cursor:none !important}
       const o=A.S.o[cell];
       if(!o)continue;
 
-      /* 2. Kaya veya katı bina görüşü keser! */
+      /* 2. Kaya veya katı bina/nesne görüşü keser! */
       if(o==='rock'){
         if(gY+1.05>ry)return {visible:false,blockedBy:'kaya',dist,effCamo:1,spotRange:0};
-      }else if(o==='house'||o==='tower'||A.houseById?.(o)){
+      }else if(isSolidObstacleObj(o)){
         return {visible:false,blockedBy:'bina',dist,effCamo:1,spotRange:0};
       }else if((o==='bush'||o==='tree')&&dFromObs>1.65&&!seenFoliage.has(cell)){
         /* 3. Ağaç veya çalı arkasındaysa kamuflaj bonusu artar (gözlemcinin burnunun dibindeki çalı kendini kör etmez) */
@@ -438,7 +746,10 @@ body.tankDriveNoCursor #view{cursor:none !important}
     if(g.setLineDash)g.setLineDash(dashed?[2,2]:[]);
     const r=typeId==='agir'?5.6:(typeId==='orta'?4.6:4.0);
     g.beginPath();
-    if(typeId==='hafif'){
+    if(typeId==='tekerli'){
+      /* Tekerlekli tank: sivri keşif üçgeni */
+      g.moveTo(x,y-r-1.5);g.lineTo(x+r+1,y+r);g.lineTo(x-r-1,y+r);g.closePath();
+    }else if(typeId==='hafif'){
       /* Hafif tank: baklava (diamond) */
       g.moveTo(x,y-r-1);g.lineTo(x+r+1,y);g.lineTo(x,y+r+1);g.lineTo(x-r-1,y);g.closePath();
     }else if(typeId==='agir'){
@@ -603,16 +914,17 @@ body.tankDriveNoCursor #view{cursor:none !important}
       broadcastFx({kind:'boom',x:+target.x.toFixed(2),y:+(target.y+0.85).toFixed(2),z:+target.z.toFixed(2),col:0xf97316,cnt:10,sc:0.34,text:txt,tcol:'#fdba74'});
       if(target.id===driveTankId)A.notify('🔥 Motorun vuruldu! 5 saniye hareketsiz tamir ediliyor…');
     }
-    /* 3. Palet isabeti (alt gövde veya yan palet hattı — sekiş olsa bile paleti koparabilir!) */
+    /* 3. Palet / Tekerlek isabeti (alt gövde veya yan hat — sekiş olsa bile hareketsiz bırakabilir!) */
     else if(localH<0.34*sc||(Math.abs(sideDot)>0.30*sc&&localH<0.44*sc)){
       hitMod='track';
       target.trackRepair=5.0;
       target.speed=0;
-      const txt='⚙ PALET KOPTU! (5s tamir)';
+      const isWh=target.typeId==='tekerli';
+      const txt=isWh?'🛞 TEKERLEK PATLADI! (5s tamir)':'⚙ PALET KOPTU! (5s tamir)';
       spawnExplosion(shell.x,shell.y,shell.z,0xfbbf24,9,0.30);
       spawnFloatText(target.x,target.y+0.85,target.z,txt,'#fde68a');
       broadcastFx({kind:'boom',x:+target.x.toFixed(2),y:+(target.y+0.85).toFixed(2),z:+target.z.toFixed(2),col:0xfbbf24,cnt:9,sc:0.30,text:txt,tcol:'#fde68a'});
-      if(target.id===driveTankId)A.notify('⚙ Paletin koptu! 5 saniye hareketsiz tamir ediliyor…');
+      if(target.id===driveTankId)A.notify(isWh?'🛞 Tekerleğin vuruldu! 5 saniye hareketsiz tamir ediliyor…':'⚙ Paletin koptu! 5 saniye hareketsiz tamir ediliyor…');
     }
     return hitMod;
   }
@@ -675,8 +987,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
   function createTankMesh(t){
     ensureSceneRoot();
     const THREE=A.THREE;
-    const isLight=t.typeId==='hafif',isHeavy=t.typeId==='agir';
-    const sc=isLight?0.86:(isHeavy?1.26:1.04);
+    const isWheeled=t.typeId==='tekerli',isLight=t.typeId==='hafif',isHeavy=t.typeId==='agir';
+    const sc=isWheeled?0.88:(isLight?0.86:(isHeavy?1.26:1.04));
     const teamHex=t.team==='blue'?0x2563eb:0xdc2626;
     const hullHex=t.team==='blue'?0x365573:0x7d3b3f;
     const hullDarkHex=t.team==='blue'?0x243b52:0x572629;
@@ -699,55 +1011,79 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const matSteel=mkMat(steelHex);
     const matLamp=mkMat(0xfef08a,true);
 
-    /* Palet blokları + 5'er tekerlek & metal jant + yan zırh etekleri */
-    const trW=0.24*sc,trH=0.30*sc,trL=(isHeavy?1.64:(isLight?1.38:1.52))*sc;
-    const trX=0.45*sc;
-    [-1,1].forEach(side=>{
-      const tr=new THREE.Mesh(new THREE.BoxGeometry(trW,trH,trL),matTrack);
-      tr.position.set(side*trX,trH*0.5,0);
-      hull.add(tr);
-      /* Tekerlekler (5 adet) */
-      const wCnt=isLight?4:5;
-      for(let wi=0;wi<wCnt;wi++){
-        const wz=((wi/(wCnt-1))-0.5)*(trL*0.78);
-        const wh=new THREE.Mesh(new THREE.CylinderGeometry(0.115*sc,0.115*sc,trW+0.03*sc,8),matSteel);
-        wh.rotation.z=Math.PI/2;
-        wh.position.set(side*trX,0.12*sc,wz);
-        hull.add(wh);
-      }
-      /* Yan zırh eteği (skirt) */
-      const sk=new THREE.Mesh(new THREE.BoxGeometry(0.06*sc,0.18*sc,trL*0.92),matHullDark);
-      sk.position.set(side*(trX+trW*0.48),0.26*sc,0);
-      hull.add(sk);
-    });
+    /* Alt yürüyüş aksamı: Tekerlekli tankta 8x8 büyük kauçuk lastikler + çamurluk; paletlilerde palet + jant */
+    const trW=0.24*sc,trH=0.30*sc,trL=(isHeavy?1.64:(isWheeled?1.62:(isLight?1.38:1.52)))*sc;
+    const trX=(isWheeled?0.47:0.45)*sc;
+    const wheelPivots=[];
+    if(isWheeled){
+      [-1,1].forEach(side=>{
+        /* Üst çamurluk / tekerlek davlumbazı */
+        const fender=new THREE.Mesh(new THREE.BoxGeometry(0.22*sc,0.08*sc,trL*0.96),matHullDark);
+        fender.position.set(side*trX,0.38*sc,0);
+        hull.add(fender);
+        /* 4'er büyük zırhlı arazi lastiği (toplam 8x8) */
+        const wCnt=4;
+        for(let wi=0;wi<wCnt;wi++){
+          const wz=((wi/(wCnt-1))-0.5)*(trL*0.76);
+          const wp=new THREE.Group();
+          wp.position.set(side*trX,0.175*sc,wz);
+          const tire=new THREE.Mesh(new THREE.CylinderGeometry(0.175*sc,0.175*sc,0.19*sc,10),matTrack);
+          tire.rotation.z=Math.PI/2;
+          const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.095*sc,0.095*sc,0.205*sc,8),matSteel);
+          hub.rotation.z=Math.PI/2;
+          wp.add(tire,hub);
+          hull.add(wp);
+          wheelPivots.push(wp);
+        }
+      });
+    }else{
+      [-1,1].forEach(side=>{
+        const tr=new THREE.Mesh(new THREE.BoxGeometry(trW,trH,trL),matTrack);
+        tr.position.set(side*trX,trH*0.5,0);
+        hull.add(tr);
+        /* Tekerlekler */
+        const wCnt=isLight?4:5;
+        for(let wi=0;wi<wCnt;wi++){
+          const wz=((wi/(wCnt-1))-0.5)*(trL*0.78);
+          const wh=new THREE.Mesh(new THREE.CylinderGeometry(0.115*sc,0.115*sc,trW+0.03*sc,8),matSteel);
+          wh.rotation.z=Math.PI/2;
+          wh.position.set(side*trX,0.12*sc,wz);
+          hull.add(wh);
+        }
+        /* Yan zırh eteği (skirt) */
+        const sk=new THREE.Mesh(new THREE.BoxGeometry(0.06*sc,0.18*sc,trL*0.92),matHullDark);
+        sk.position.set(side*(trX+trW*0.48),0.26*sc,0);
+        hull.add(sk);
+      });
+    }
 
     /* Ana gövde şasisi + eğimli üst/alt ön zırh plakası */
-    const bodyW=0.78*sc,bodyH=0.34*sc,bodyL=trL*0.88;
+    const bodyW=(isWheeled?0.74:0.78)*sc,bodyH=(isWheeled?0.30:0.34)*sc,bodyL=trL*(isWheeled?0.90:0.88);
     const body=new THREE.Mesh(new THREE.BoxGeometry(bodyW,bodyH,bodyL),matHull);
-    body.position.set(0,0.36*sc,-0.02*sc);
+    body.position.set(0,(isWheeled?0.40:0.36)*sc,-0.02*sc);
     const glacis=new THREE.Mesh(new THREE.BoxGeometry(bodyW*0.96,0.22*sc,0.34*sc),matAcc);
-    glacis.position.set(0,0.35*sc,bodyL*0.5+0.04*sc);
-    glacis.rotation.x=0.52;
+    glacis.position.set(0,(isWheeled?0.39:0.35)*sc,bodyL*0.5+0.04*sc);
+    glacis.rotation.x=isWheeled?0.62:0.52;
     const lowerGlacis=new THREE.Mesh(new THREE.BoxGeometry(bodyW*0.92,0.18*sc,0.22*sc),matHullDark);
-    lowerGlacis.position.set(0,0.18*sc,bodyL*0.5+0.08*sc);
+    lowerGlacis.position.set(0,(isWheeled?0.22:0.18)*sc,bodyL*0.5+0.08*sc);
     lowerGlacis.rotation.x=-0.45;
     /* Ön farlar + takım şeridi */
     const lampL=new THREE.Mesh(new THREE.BoxGeometry(0.08*sc,0.07*sc,0.06*sc),matLamp);
-    lampL.position.set(-0.32*sc,0.44*sc,bodyL*0.48);
+    lampL.position.set(-0.32*sc,(isWheeled?0.46:0.44)*sc,bodyL*0.48);
     const lampR=new THREE.Mesh(new THREE.BoxGeometry(0.08*sc,0.07*sc,0.06*sc),matLamp);
-    lampR.position.set(0.32*sc,0.44*sc,bodyL*0.48);
+    lampR.position.set(0.32*sc,(isWheeled?0.46:0.44)*sc,bodyL*0.48);
     const stripe=new THREE.Mesh(new THREE.BoxGeometry(bodyW*0.65,0.025*sc,0.14*sc),matTrim);
-    stripe.position.set(0,0.54*sc,bodyL*0.32);
+    stripe.position.set(0,(isWheeled?0.56:0.54)*sc,bodyL*0.32);
 
     /* Arka motor kapağı ızgarası + egzozlar (+ Orta/Ağır yakıt varili) */
     const grill=new THREE.Mesh(new THREE.BoxGeometry(bodyW*0.72,0.05*sc,0.36*sc),matTrack);
-    grill.position.set(0,0.53*sc,-bodyL*0.34);
+    grill.position.set(0,(isWheeled?0.55:0.53)*sc,-bodyL*0.34);
     const exhL=new THREE.Mesh(new THREE.CylinderGeometry(0.045*sc,0.045*sc,0.24*sc,6),matSteel);
     exhL.rotation.x=Math.PI/2;exhL.position.set(-0.26*sc,0.36*sc,-bodyL*0.54);
     const exhR=new THREE.Mesh(new THREE.CylinderGeometry(0.045*sc,0.045*sc,0.24*sc,6),matSteel);
     exhR.rotation.x=Math.PI/2;exhR.position.set(0.26*sc,0.36*sc,-bodyL*0.54);
     hull.add(body,glacis,lowerGlacis,lampL,lampR,stripe,grill,exhL,exhR);
-    if(!isLight){
+    if(!isLight&&!isWheeled){
       const drum=new THREE.Mesh(new THREE.CylinderGeometry(0.09*sc,0.09*sc,0.52*sc,8),matHullDark);
       drum.rotation.z=Math.PI/2;drum.position.set(0,0.42*sc,-bodyL*0.56);
       hull.add(drum);
@@ -755,10 +1091,10 @@ body.tankDriveNoCursor #view{cursor:none !important}
 
     /* Bağımsız dönen Taret: çok parçalı zırhlı taret + arka sandık + kalkan + komutan kulesi + anten */
     const turretPivot=new THREE.Group();
-    turretPivot.position.set(0,0.55*sc,0.02*sc);
-    const turW=(isHeavy?0.72:(isLight?0.52:0.62))*sc;
-    const turH=(isHeavy?0.32:(isLight?0.25:0.29))*sc;
-    const turL=(isHeavy?0.88:(isLight?0.64:0.76))*sc;
+    turretPivot.position.set(0,(isWheeled?0.57:0.55)*sc,0.02*sc);
+    const turW=(isHeavy?0.72:(isWheeled?0.50:(isLight?0.52:0.62)))*sc;
+    const turH=(isHeavy?0.32:(isWheeled?0.23:(isLight?0.25:0.29)))*sc;
+    const turL=(isHeavy?0.88:(isWheeled?0.68:(isLight?0.64:0.76)))*sc;
     const turMain=new THREE.Mesh(new THREE.BoxGeometry(turW,turH,turL),matAcc);
     turMain.position.y=turH*0.5;
     const turFront=new THREE.Mesh(new THREE.BoxGeometry(turW*0.84,turH*0.82,0.20*sc),matHullDark);
@@ -776,8 +1112,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
     ant.position.set(-turW*0.36,turH+0.42*sc,-turL*0.36);
 
     /* Namlu + duman tahliye şişkinliği + namlu ağzı freni */
-    const barrelLen=(isLight?0.95:(isHeavy?1.65:1.30))*sc;
-    const barrelRad=(isHeavy?0.072:(isLight?0.044:0.058))*sc;
+    const barrelLen=(isWheeled?1.24:(isLight?0.95:(isHeavy?1.65:1.30)))*sc;
+    const barrelRad=(isHeavy?0.072:(isWheeled?0.040:(isLight?0.044:0.058)))*sc;
     const barrelPivot=new THREE.Group();
     barrelPivot.position.set(0,turH*0.52,turL*0.52);
     const mantlet=new THREE.Mesh(new THREE.BoxGeometry(0.28*sc,0.18*sc,0.18*sc),matSteel);
@@ -790,7 +1126,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     evac.position.z=barrelLen*0.48;
     barrelPivot.add(mantlet,barrel,evac);
     if(!isLight){
-      const brake=new THREE.Mesh(new THREE.BoxGeometry((isHeavy?0.20:0.15)*sc,(isHeavy?0.16:0.12)*sc,(isHeavy?0.22:0.16)*sc),matSteel);
+      const brake=new THREE.Mesh(new THREE.BoxGeometry((isHeavy?0.20:(isWheeled?0.12:0.15))*sc,(isHeavy?0.16:(isWheeled?0.10:0.12))*sc,(isHeavy?0.22:(isWheeled?0.14:0.16))*sc),matSteel);
       brake.position.z=barrelLen;
       barrelPivot.add(brake);
     }
@@ -816,7 +1152,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
 
     grp.position.set(t.x,t.y,t.z);
     rootGroup.add(grp);
-    t.mesh={grp,hull,turretPivot,barrelPivot,barrelBaseZ:turL*0.52,selRing,selMat,hpSp,spMat,sc,barrelLen,lastHpSig:''};
+    t.mesh={grp,hull,turretPivot,barrelPivot,wheelPivots,barrelBaseZ:turL*0.52,selRing,selMat,hpSp,spMat,sc,barrelLen,lastHpSig:''};
   }
 
   function updateTankHpBar(t,force=false){
@@ -887,10 +1223,11 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const t={
       id:'tk_'+(tankSeq++),
       team,typeId,
-      x:wx,z:wz,y:ti.y,
+      x:wx,z:wz,y:ti.y,visY:ti.y,
       hullYaw:yaw,
       turretYaw:yaw,
       hullPitch:0,
+      smoothSlope:0,
       speed:0,
       vy:0,
       fallStartY:null,
@@ -915,6 +1252,16 @@ body.tankDriveNoCursor #view{cursor:none !important}
       order:'attack', /* attack | move | flank | hold | retreat */
       goal:null,
       focusTargetId:null,
+      path:null,
+      pathGoal:null,
+      repathTimer:0,
+      avoidSide:Math.random()<0.5?1:-1,
+      stuckTimer:0,
+      stuckCheckX:wx,
+      stuckCheckZ:wz,
+      stuckCheckClock:0,
+      unstuckTimer:0,
+      unstuckTurn:1,
       alive:true,
       mesh:null
     };
@@ -933,7 +1280,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     }
     const N=A.getN();
     const list=[];
-    ['agir','orta','hafif'].forEach(id=>{
+    ['agir','orta','hafif','tekerli'].forEach(id=>{
       const n=roster[team]?.[id]||0;
       for(let k=0;k<n;k++)list.push(id);
     });
@@ -942,12 +1289,31 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const spacing=2.35;
     const yaw=team==='blue'?Math.PI*0.5:-Math.PI*0.5;
     let placed=0;
+    const occupied=[];
     list.forEach((id,idx)=>{
       const row=Math.floor(idx/cols),col=idx%cols;
       let tx=A.clamp(cx+(col-(cols-1)*0.5)*spacing,-N/2+2,N/2-2);
       let tz=A.clamp(cz+(row-Math.floor(list.length/cols)*0.5)*spacing,-N/2+2,N/2-2);
-      const tiChk=getTerrainInfoAt(tx,tz);
-      if(!tiChk.walkable||tiChk.inWater){tx=cx;tz=cz}
+      const isClearSpot=(x,z)=>{
+        const tiChk=getTerrainInfoAt(x,z);
+        if(!tiChk.walkable||tiChk.inWater||!isTankFootprintClear(x,z,0.42))return false;
+        return occupied.every(p=>Math.hypot(p[0]-x,p[1]-z)>=1.7);
+      };
+      if(!isClearSpot(tx,tz)){
+        let foundSpot=false;
+        for(let rad=1.2;rad<=12&&!foundSpot;rad+=1.2){
+          for(let a=0;a<12;a++){
+            const px=A.clamp(tx+Math.cos(a*Math.PI/6)*rad,-N/2+2,N/2-2);
+            const pz=A.clamp(tz+Math.sin(a*Math.PI/6)*rad,-N/2+2,N/2-2);
+            if(isClearSpot(px,pz)){tx=px;tz=pz;foundSpot=true;break}
+          }
+        }
+        if(!foundSpot){
+          const nc=findNearestNavCell(cx,cz,true)??findNearestNavCell(cx,cz,false);
+          if(nc!=null)[tx,tz]=A.pos(nc);
+        }
+      }
+      occupied.push([tx,tz]);
       if(spawnTank(team,id,tx,tz,yaw))placed++;
     });
     return placed;
@@ -1032,9 +1398,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
 
     const sh=spec.shell||{hiz:30,delis_gucu:90,hasar:90,patlama_yaricap:1.0};
     const blen=(tank.mesh?.barrelLen||1.2)+0.42;
-    /* Top hasarlıysa isabet düşer: namlu açısına ve yüksekliğe rastgele sapma (bloom) ekle */
-    const yawSpread=tank.gunDamaged?(Math.random()-0.5)*0.19:0;
-    const pitchSpread=tank.gunDamaged?(Math.random()-0.5)*2.4:0;
+    /* Sınıf isabeti (tekerli en isabetli!) + hareket sapması + top hasarı sapması */
+    const acc=A.clamp(spec.isabet??0.90,0.4,1.0);
+    const moveBloom=Math.abs(tank.speed||0)>0.35?(tank.typeId==='tekerli'?0.004:0.022):0;
+    const baseYawSpread=(1-acc)*0.095+moveBloom;
+    const basePitchSpread=(1-acc)*0.85+moveBloom*8;
+    const yawSpread=(Math.random()-0.5)*(baseYawSpread+(tank.gunDamaged?0.19:0));
+    const pitchSpread=(Math.random()-0.5)*(basePitchSpread+(tank.gunDamaged?2.4:0));
     const fireYaw=tank.turretYaw+yawSpread;
     const dirX=Math.sin(fireYaw),dirZ=Math.cos(fireYaw);
     const sx=tank.x+Math.sin(tank.turretYaw)*blen,sz=tank.z+Math.cos(tank.turretYaw)*blen;
@@ -1189,7 +1559,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     /* Modül tamir sayaçları (Palet 5s, Motor 5s, Top 10s) */
     if(t.trackRepair>0){
       t.trackRepair=Math.max(0,t.trackRepair-dt);
-      if(t.trackRepair===0&&t.id===driveTankId)A.notify('✓ Palet tamir edildi — hareket edebilirsin!');
+      if(t.trackRepair===0&&t.id===driveTankId)A.notify(t.typeId==='tekerli'?'✓ Tekerlek tamir edildi — hareket edebilirsin!':'✓ Palet tamir edildi — hareket edebilirsin!');
     }
     if(t.engineRepair>0){
       t.engineRepair=Math.max(0,t.engineRepair-dt);
@@ -1211,21 +1581,26 @@ body.tankDriveNoCursor #view{cursor:none !important}
 
     const fwdX=Math.sin(t.hullYaw),fwdZ=Math.cos(t.hullYaw);
     const yAhead=A.surfY(t.x+fwdX*0.75,t.z+fwdZ*0.75);
-    const slope=(yAhead-ti.y)/0.75; /* >0 yokuş yukarı, <0 yokuş aşağı */
+    const yBehind=A.surfY(t.x-fwdX*0.75,t.z-fwdZ*0.75);
+    const rawSlope=A.clamp((yAhead-yBehind)/1.5,-1.2,1.2); /* >0 yokuş yukarı, <0 yokuş aşağı */
+    t.smoothSlope=(t.smoothSlope??rawSlope)+(rawSlope-(t.smoothSlope??rawSlope))*(1-Math.exp(-10*dt));
+    const slope=t.smoothSlope;
 
     /* 2. Motor gücü / ağırlık ivmesi + zemin sürtünmesi + yokuş direnci */
     const powerToWeight=(spec.motor_gucu||500)/Math.max(8,spec.agirlik||25);
     const accel=powerToWeight*0.24;
     const maxSpd=(spec.hiz||4.0)*A.clamp(1.12-mu*0.68-Math.max(0,slope)*0.45,0.28,1.15);
+    const minSpd=-maxSpd*0.48;
 
     if(Math.abs(throttle)>0.01){
       const slopeResist=slope*Math.sign(throttle)*(spec.agirlik/Math.max(200,spec.motor_gucu))*12;
       t.speed+=(throttle*accel-slopeResist)*dt;
     }
-    /* Arazi sürtünmesi hızı sönümler */
-    const dragFactor=Math.max(0,1-(mu*4.8+(Math.abs(throttle)<0.05?2.8:0))*dt);
+    /* Arazi sürtünmesi hızı sönümler; tümsek geçişlerinde ani hız sıçraması olmadan yumuşak sınırla */
+    const dragFactor=Math.exp(-(mu*4.8+(Math.abs(throttle)<0.05?2.8:0))*dt);
     t.speed*=dragFactor;
-    t.speed=A.clamp(t.speed,-maxSpd*0.48,maxSpd);
+    if(t.speed>maxSpd)t.speed-=(t.speed-maxSpd)*(1-Math.exp(-8*dt));
+    else if(t.speed<minSpd)t.speed+=(minSpd-t.speed)*(1-Math.exp(-8*dt));
 
     /* 3. Gövde dönme hızı (sürtünme yüksekse biraz ağırlaşır) */
     if(Math.abs(turnInput)>0.01){
@@ -1241,34 +1616,58 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const nz=A.clamp(t.z+stepDz,-N/2+1.2,N/2-1.2);
     const nextTi=getTerrainInfoAt(nx,nz);
     const nextObj=nextTi.cell!=null?A.S.o[nextTi.cell]:null;
-    const solidObstacle=nextObj==='rock'||nextObj==='house'||nextObj==='tower'||!!A.houseById?.(nextObj);
+    const solidObstacle=isSolidObstacleObj(nextObj);
 
-    /* Dik yükselti kontrolü (sınıfa göre tırmanma limiti: Hafif > Orta > Ağır) */
-    const maxClimb=t.typeId==='hafif'?0.58:(t.typeId==='orta'?0.48:0.40);
+    /* Dik yükselti kontrolü (sınıfa göre tırmanma limiti: Tekerlekli > Hafif > Orta > Ağır) */
+    const maxClimb=tankMaxClimb(t.typeId);
     const moveDir=t.speed>=0?1:-1;
-    const probeX=A.clamp(nx+Math.sin(t.hullYaw)*moveDir*0.62,-N/2+1.2,N/2-1.2);
-    const probeZ=A.clamp(nz+Math.cos(t.hullYaw)*moveDir*0.62,-N/2+1.2,N/2-1.2);
+    const probeDist=Math.max(0.55,Math.abs(t.speed)*dt+0.32);
+    const probeX=A.clamp(t.x+Math.sin(t.hullYaw)*moveDir*probeDist,-N/2+1.2,N/2-1.2);
+    const probeZ=A.clamp(t.z+Math.cos(t.hullYaw)*moveDir*probeDist,-N/2+1.2,N/2-1.2);
     const probeTi=getTerrainInfoAt(probeX,probeZ);
-    const stepUp=nextTi.y-t.y;
-    const probeUp=probeTi.y-t.y;
+    const baseGroundY=ti.y;
+    const stepUp=nextTi.y-baseGroundY;
+    const probeUp=probeTi.y-baseGroundY;
     const tooSteep=!nextTi.isBridge&&Math.abs(t.speed)>0.05&&(stepUp>maxClimb||(probeUp>maxClimb*1.25&&probeUp>0.55));
 
+    const canOccupyPos=(px,pz)=>{
+      const pti=getTerrainInfoAt(px,pz);
+      const pobj=pti.cell!=null?A.S.o[pti.cell]:null;
+      if(!pti.walkable||isSolidObstacleObj(pobj))return false;
+      if(!pti.isBridge&&(pti.y-t.y)>maxClimb)return false;
+      for(const o of tanks){
+        if(!o.alive||o.id===t.id)continue;
+        const minSep=((t.mesh?.sc||1)+(o.mesh?.sc||1))*0.82;
+        const d=Math.hypot(px-o.x,pz-o.z);
+        const curD=Math.hypot(t.x-o.x,t.z-o.z);
+        if(d<minSep&&d<curD-0.001)return false;
+      }
+      return true;
+    };
+
     if(nextTi.walkable&&!solidObstacle&&!tooSteep){
-      /* Diğer tanklarla yumuşak çarpışma ayrıştırması */
+      /* Diğer tanklarla yumuşak çarpışma ayrıştırması (birbirinden uzaklaşmaya daima izin ver) */
       let blocked=false;
       for(const o of tanks){
         if(!o.alive||o.id===t.id)continue;
         const minSep=((t.mesh?.sc||1)+(o.mesh?.sc||1))*0.82;
         const dx=nx-o.x,dz=nz-o.z,d=Math.hypot(dx,dz);
-        if(d<minSep&&d>0.01){blocked=true;t.speed*=0.35;break}
+        const curD=Math.hypot(t.x-o.x,t.z-o.z);
+        if(d<minSep&&d>0.01&&d<curD-0.001){blocked=true;t.speed*=0.35;break}
       }
       if(!blocked){t.x=nx;t.z=nz}
     }else{
-      if(tooSteep&&t.id===driveTankId&&Date.now()-(t.cliffNotifyTs||0)>1800){
-        t.cliffNotifyTs=Date.now();
-        A.notify('⛰ Yükselti çok dik — bu tank buradan tırmanamaz!');
+      /* Köşe takılmasını önlemek için tek eksenli yumuşak kayma dene */
+      let slid=false;
+      if(Math.abs(stepDx)>0.004&&canOccupyPos(nx,t.z)){t.x=nx;t.speed*=0.72;slid=true}
+      else if(Math.abs(stepDz)>0.004&&canOccupyPos(t.x,nz)){t.z=nz;t.speed*=0.72;slid=true}
+      if(!slid){
+        if(tooSteep&&t.id===driveTankId&&Date.now()-(t.cliffNotifyTs||0)>1800){
+          t.cliffNotifyTs=Date.now();
+          A.notify('⛰ Yükselti çok dik — bu tank buradan tırmanamaz!');
+        }
+        t.speed*=-0.15;
       }
-      t.speed*=-0.15;
     }
 
     /* Yerçekimi & yüksekten düşme hasarı + su içi 10 sn boğulma sayacı */
@@ -1294,7 +1693,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     }else if(t.waterTimer>0){
       t.waterTimer=Math.max(0,t.waterTimer-dt*2.5);
     }
-    if(t.fallStartY!=null||t.y>curGround+0.18){
+    if(t.fallStartY!=null||t.y>curGround+0.36){
       if(t.fallStartY==null)t.fallStartY=t.y;
       t.vy=(t.vy||0)-16.0*dt;
       t.y+=t.vy*dt;
@@ -1315,6 +1714,9 @@ body.tankDriveNoCursor #view{cursor:none !important}
     }else{
       t.y=curGround;t.vy=0;t.fallStartY=null;
     }
+    /* Süspansiyon yumuşatması: hızlı geçişlerde hücre dikişlerindeki dikey zıplamayı sönümler */
+    if(t.fallStartY!=null)t.visY=t.y;
+    else t.visY=(t.visY??t.y)+(t.y-(t.visY??t.y))*(1-Math.exp(-20*dt));
 
     /* Hasarlı tanktan (%45 can altı veya motor tamirindeyken) motor dumanı çıksın */
     if((t.hp<t.maxHp*0.45||t.engineRepair>0)&&fxGroup&&A){
@@ -1341,15 +1743,19 @@ body.tankDriveNoCursor #view{cursor:none !important}
       }
     }
 
-    /* 6. 3B Mesh Güncellemesi (arazi eğimine hafif gövde yatışı dahil) */
+    /* 6. 3B Mesh Güncellemesi (arazi eğimine yumuşak gövde yatışı + süspansiyon yüksekliği) */
     if(t.mesh){
       const targetPitch=A.clamp(-Math.atan(slope)*0.55,-0.28,0.28);
-      t.hullPitch=(t.hullPitch||0)+(targetPitch-(t.hullPitch||0))*Math.min(1,dt*8);
-      t.mesh.grp.position.set(t.x,t.y,t.z);
+      t.hullPitch=(t.hullPitch||0)+(targetPitch-(t.hullPitch||0))*(1-Math.exp(-9*dt));
+      t.mesh.grp.position.set(t.x,t.visY??t.y,t.z);
       t.mesh.hull.rotation.y=t.hullYaw;
       t.mesh.hull.rotation.x=t.hullPitch;
       t.mesh.turretPivot.rotation.y=t.turretYaw;
       t.mesh.barrelPivot.position.z=(t.mesh.barrelBaseZ??0.42*t.mesh.sc)-t.recoil*0.26*t.mesh.sc;
+      if(t.mesh.wheelPivots&&t.mesh.wheelPivots.length&&Math.abs(t.speed)>0.02){
+        const dRot=(t.speed*dt)/Math.max(0.1,0.175*t.mesh.sc);
+        for(const wp of t.mesh.wheelPivots)wp.rotation.x+=dRot;
+      }
     }
   }
 
@@ -1389,39 +1795,129 @@ body.tankDriveNoCursor #view{cursor:none !important}
       if(bestD<=spec.menzil&&hasClearShot)wantFire=true;
     }
 
-    /* Hedef nokta / komuta göre gövde sürüşü */
+    /* Hedef nokta / komuta göre gövde sürüşü (A* yol bulma + yerel kaya/nesne kaçınma + takılma kurtarma) */
+    const curTi=getTerrainInfoAt(t.x,t.z);
+    const maxClimb=tankMaxClimb(t.typeId);
+    const immobilized=(t.trackRepair>0||t.engineRepair>0);
     let gx=null,gz=null;
-    if(t.order==='move'&&t.goal){
-      gx=t.goal.x;gz=t.goal.z;
-      if(Math.hypot(gx-t.x,gz-t.z)<1.6){t.goal=null;t.order='attack';gx=null}
-    }else if(t.order==='retreat'&&enemy){
-      const away=Math.atan2(t.x-enemy.x,t.z-enemy.z);
-      gx=t.x+Math.sin(away)*6;gz=t.z+Math.cos(away)*6;
-    }else if(t.order==='flank'&&enemy){
-      /* Hafif/Orta tanklar düşmanın yan/arka zırhına dolanır! */
-      const flankAng=enemy.hullYaw+(t.id.charCodeAt(t.id.length-1)%2?Math.PI*0.65:-Math.PI*0.65);
-      const flankDist=Math.min(spec.menzil*0.65,10);
-      gx=enemy.x+Math.sin(flankAng)*flankDist;
-      gz=enemy.z+Math.cos(flankAng)*flankDist;
-    }else if(t.order==='attack'&&enemy){
-      const idealRange=spec.menzil*(t.typeId==='hafif'?0.65:0.78);
-      if(bestD>idealRange||!hasClearShot){gx=enemy.x;gz=enemy.z}
-      else{
-        /* Ön zırhı düşmana çevir! */
-        const diff=angleDiff(Math.atan2(enemy.x-t.x,enemy.z-t.z),t.hullYaw);
-        if(Math.abs(diff)>0.15)turnInput=Math.sign(diff);
-      }
-    }else if(t.order==='attack'&&!enemy){
-      /* Tespit edilmiş düşman yoksa harita merkezine / karşı cepheye keşfe ilerle */
-      const scoutX=t.team==='blue'?6:-6;
-      if(Math.hypot(scoutX-t.x,-t.z)>4){gx=scoutX;gz=0}
+
+    /* Acil sudan çıkış: bot 3.5 sn'den uzun süredir sudaysa en yakın kuru karaya yönel */
+    if(curTi.inWater&&(t.waterTimer||0)>3.5){
+      const dryCi=findNearestNavCell(t.x,t.z,true);
+      if(dryCi!=null)[gx,gz]=A.pos(dryCi);
     }
 
-    if(gx!=null){
-      const toGoal=Math.atan2(gx-t.x,gz-t.z);
-      const diff=angleDiff(toGoal,t.hullYaw);
-      turnInput=A.clamp(diff*2.2,-1,1);
-      throttle=Math.abs(diff)<1.05?1.0:(Math.abs(diff)<1.7?0.35:0);
+    if(gx==null){
+      if(t.order==='move'&&t.goal){
+        gx=t.goal.x;gz=t.goal.z;
+        if(Math.hypot(gx-t.x,gz-t.z)<1.6){t.goal=null;t.path=null;t.order='attack';gx=null}
+      }else if(t.order==='retreat'&&enemy){
+        const away=Math.atan2(t.x-enemy.x,t.z-enemy.z);
+        const N=A.getN();
+        gx=A.clamp(t.x+Math.sin(away)*7,-N/2+2,N/2-2);
+        gz=A.clamp(t.z+Math.cos(away)*7,-N/2+2,N/2-2);
+      }else if(t.order==='flank'&&enemy){
+        /* Hafif/Orta tanklar düşmanın yan/arka zırhına dolanır! */
+        const flankAng=enemy.hullYaw+(t.id.charCodeAt(t.id.length-1)%2?Math.PI*0.65:-Math.PI*0.65);
+        const flankDist=Math.min(spec.menzil*0.65,10);
+        const N=A.getN();
+        gx=A.clamp(enemy.x+Math.sin(flankAng)*flankDist,-N/2+2,N/2-2);
+        gz=A.clamp(enemy.z+Math.cos(flankAng)*flankDist,-N/2+2,N/2-2);
+      }else if(t.order==='attack'&&enemy){
+        const idealRange=spec.menzil*(t.typeId==='tekerli'||t.typeId==='hafif'?0.68:0.78);
+        if(bestD>idealRange||!hasClearShot){gx=enemy.x;gz=enemy.z}
+        else{
+          /* Ön zırhı düşmana çevir! */
+          const diff=angleDiff(Math.atan2(enemy.x-t.x,enemy.z-t.z),t.hullYaw);
+          if(Math.abs(diff)>0.15)turnInput=Math.sign(diff);
+          t.path=null;t.stuckTimer=0;
+        }
+      }else if(t.order==='attack'&&!enemy){
+        /* Son görülen düşman konumu varsa oraya doğru ilerle, yoksa harita merkezine keşfe çık */
+        const lkMap=lastKnownEnemies[t.team];
+        let lkBest=null,lkD=1e9;
+        if(lkMap){
+          for(const [,lk] of lkMap){
+            const d=Math.hypot(lk.x-t.x,lk.z-t.z);
+            if(d>3.5&&d<lkD){lkD=d;lkBest=lk}
+          }
+        }
+        if(lkBest){
+          gx=lkBest.x;gz=lkBest.z;
+        }else{
+          const scoutX=t.team==='blue'?Math.min(10,A.getN()*0.12):-Math.min(10,A.getN()*0.12);
+          if(Math.hypot(scoutX-t.x,-t.z)>4){gx=scoutX;gz=0}
+        }
+      }
+    }
+
+    t.repathTimer=Math.max(0,(t.repathTimer||0)-dt);
+
+    if(gx!=null&&!immobilized){
+      /* 1. Takılma kurtarma manevrası aktifse geri çık + dön */
+      if((t.unstuckTimer||0)>0){
+        t.unstuckTimer=Math.max(0,t.unstuckTimer-dt);
+        if(t.unstuckTimer>0.45){
+          throttle=-0.85;
+          turnInput=t.unstuckTurn||1;
+        }else{
+          throttle=0.75;
+          turnInput=-(t.unstuckTurn||1)*0.45;
+        }
+      }else{
+        /* 2. A* rota hesaplama (doğrudan hat kaya/nesne/dik yokuşla kapalıysa veya uzak hedefse) */
+        const goalDist=Math.hypot(gx-t.x,gz-t.z);
+        const goalShifted=!t.pathGoal||Math.hypot(t.pathGoal.x-gx,t.pathGoal.z-gz)>2.4;
+        const directClear=goalDist<18&&hasClearTankLine(t.x,t.z,gx,gz,maxClimb,!curTi.inWater);
+        if(directClear){
+          t.path=null;
+        }else if((!t.path||!t.path.length||goalShifted)&&t.repathTimer<=0){
+          t.path=findTankPath(t.x,t.z,gx,gz,spec);
+          t.pathGoal={x:gx,z:gz};
+          t.repathTimer=0.85+Math.random()*0.3;
+        }
+
+        let wpX=gx,wpZ=gz;
+        if(t.path&&t.path.length){
+          while(t.path.length>1&&Math.hypot(t.path[0][0]-t.x,t.path[0][1]-t.z)<1.55)t.path.shift();
+          wpX=t.path[0][0];wpZ=t.path[0][1];
+        }
+
+        /* 3. Gerçek zamanlı yerel engel & tank kaçınma direksiyonu */
+        const steer=computeAvoidSteer(t,wpX,wpZ,maxClimb);
+        const diff=angleDiff(steer.steerAng,t.hullYaw);
+        if(steer.blockedAhead&&Math.abs(diff)>0.65){
+          /* Burnunun dibinde kaya/engel varsa geri manevrayla dönüp sıyrıl */
+          turnInput=Math.sign(diff)||(t.avoidSide||1);
+          throttle=-0.58;
+        }else{
+          turnInput=A.clamp(diff*2.4,-1,1);
+          throttle=Math.abs(diff)<0.95?1.0:(Math.abs(diff)<1.6?0.38:0);
+        }
+
+        /* 4. İlerleme izleme & takılma tespiti */
+        t.stuckCheckClock=(t.stuckCheckClock||0)+dt;
+        if(t.stuckCheckClock>=0.45){
+          const moved=Math.hypot(t.x-(t.stuckCheckX??t.x),t.z-(t.stuckCheckZ??t.z));
+          t.stuckCheckX=t.x;t.stuckCheckZ=t.z;t.stuckCheckClock=0;
+          if(moved<0.24)t.stuckTimer=(t.stuckTimer||0)+0.45;
+          else t.stuckTimer=Math.max(0,(t.stuckTimer||0)-0.35);
+          if((t.stuckTimer||0)>=0.90){
+            const leftEv=evalDirectionClearance(t,t.hullYaw+1.35,2.6,maxClimb);
+            const rightEv=evalDirectionClearance(t,t.hullYaw-1.35,2.6,maxClimb);
+            t.unstuckTurn=leftEv.clearDist>=rightEv.clearDist?1:-1;
+            t.avoidSide=t.unstuckTurn;
+            t.unstuckTimer=1.15;
+            t.stuckTimer=0;
+            t.path=null;
+            t.repathTimer=0;
+          }
+        }
+      }
+    }else{
+      t.stuckTimer=0;
+      t.stuckCheckClock=0;
+      t.stuckCheckX=t.x;t.stuckCheckZ=t.z;
     }
 
     stepTankPhysics(t,dt,throttle,turnInput,desiredTurret,wantFire,aimX,aimZ);
@@ -1519,7 +2015,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const fx=Math.sin(driveCamYaw),fz=Math.cos(driveCamYaw);
     const cp=Math.cos(driveCamPitch),spPitch=Math.sin(driveCamPitch);
     const sc=t.mesh?.sc||1;
-    const pivotY=t.y+1.15*sc;
+    const baseY=t.visY??t.y;
+    const pivotY=baseY+1.15*sc;
     const isSniper=sniperLevel>0;
 
     let camX,camY,camZ,rdx,rdy,rdz,rayStart;
@@ -1527,7 +2024,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       /* 🎯 Nişancı Dürbün Kamerası: taret üstü optik bakış (kendi tankı optiği kapatmasın) */
       if(t.mesh)t.mesh.grp.visible=false;
       camX=t.x+fx*0.45*sc;
-      camY=t.y+0.92*sc;
+      camY=baseY+0.92*sc;
       camZ=t.z+fz*0.45*sc;
       const snPitch=A.clamp(driveCamPitch-0.18,-0.25,0.45);
       const lcp=Math.cos(snPitch),lsp=Math.sin(snPitch);
@@ -1535,11 +2032,14 @@ body.tankDriveNoCursor #view{cursor:none !important}
       rayStart=1.4;
     }else{
       if(t.mesh)t.mesh.grp.visible=true;
-      /* 3. şahıs omuz üstü kamera: tankın arkasında, baktığın yöne çevrili */
+      /* 3. şahıs omuz üstü kamera: tankın güncel (hareket sonrası) konumuna tam kilitli, titremesiz takip */
       camX=t.x-fx*cp*driveCamDist;
       camZ=t.z-fz*cp*driveCamDist;
       const minGroundY=A.surfY(camX,camZ)+0.75;
-      camY=Math.max(minGroundY,pivotY+spPitch*driveCamDist);
+      const targetCamY=Math.max(minGroundY,pivotY+spPitch*driveCamDist);
+      camY=t._camY!=null?(t._camY+(targetCamY-t._camY)*(1-Math.exp(-18*dt))):targetCamY;
+      if(camY<minGroundY)camY=minGroundY;
+      t._camY=camY;
       const lookPitch=A.clamp(driveCamPitch-0.14,-0.12,0.72);
       const lcp=Math.cos(lookPitch),lsp=Math.sin(lookPitch);
       rdx=fx*lcp;rdy=-lsp;rdz=fz*lcp;
@@ -1579,7 +2079,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
       const dAim=Math.hypot(effAim.x-t.x,effAim.z-t.z);
       const relStr=t.gunRepair>0?`💥 TOP TAMİR ${t.gunRepair.toFixed(1)}s`:(t.reload<=0.02?'🟢 HAZIR':`⏳ ${t.reload.toFixed(1)}s`);
       const lkStr=effAim.locked?` · 🔒 ${SPEC_BY_ID.get(effAim.locked.typeId)?.sinif?.toUpperCase()||'KİLİTLİ'}`:'';
-      scInfo.textContent=`🔍 ${SNIPER_LABELS[sniperLevel]||'1x'} · 📏 ${dAim.toFixed(0)} m · ${relStr}${lkStr}`;
+      const crStr=cruiseThrottle>0?' · 🚀 OTO İLERİ':(cruiseThrottle<0?' · 🚀 OTO GERİ':'');
+      scInfo.textContent=`🔍 ${SNIPER_LABELS[sniperLevel]||'1x'} · 📏 ${dAim.toFixed(0)} m · ${relStr}${lkStr}${crStr}`;
     }
 
     /* Kilitli düşman etrafında kırmızı takip karesi + taret gerçek namlu halkası */
@@ -1625,13 +2126,15 @@ body.tankDriveNoCursor #view{cursor:none !important}
   }
 
   function stepManualDrive(t,dt){
-    updateDriveCamera(t,dt);
-    const throttle=(keysDown.has('w')||keysDown.has('arrowup')?1:0)-(keysDown.has('s')||keysDown.has('arrowdown')?1:0);
+    const manualThrottle=(keysDown.has('w')||keysDown.has('arrowup')?1:0)-(keysDown.has('s')||keysDown.has('arrowdown')?1:0);
+    const throttle=manualThrottle||cruiseThrottle;
     const turn=(keysDown.has('a')||keysDown.has('arrowleft')?1:0)-(keysDown.has('d')||keysDown.has('arrowright')?1:0);
     const effAim=getEffectiveDriveAim(t);
     const desiredTurret=Math.atan2(effAim.x-t.x,effAim.z-t.z);
     const wantFire=keysDown.has(' ');
+    /* Önce tank fiziği & konumunu güncelle, sonra kamerayı YENİ konuma yerleştir (yüksek hızda 1-kare titremeyi yok eder!) */
     stepTankPhysics(t,dt,throttle,turn,desiredTurret,wantFire,effAim.x,effAim.z,effAim.y??null);
+    if(t.alive)updateDriveCamera(t,dt);
   }
 
   /* ─── Ana Döngü ─── */
@@ -1688,11 +2191,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
         tanks.forEach(t=>{
           if(!t.alive||!t.mesh)return;
           if(t.netX!=null){
-            t.x+=(t.netX-t.x)*Math.min(1,dt*14);
-            t.z+=(t.netZ-t.z)*Math.min(1,dt*14);
-            t.y+=(t.netY-t.y)*Math.min(1,dt*14);
-            t.hullYaw+=angleDiff(t.netHY,t.hullYaw)*Math.min(1,dt*14);
-            t.turretYaw+=angleDiff(t.netTY,t.turretYaw)*Math.min(1,dt*14);
+            const alpha=1-Math.exp(-16*dt);
+            t.x+=(t.netX-t.x)*alpha;
+            t.z+=(t.netZ-t.z)*alpha;
+            t.y+=(t.netY-t.y)*alpha;
+            t.visY=t.y;
+            t.hullYaw+=angleDiff(t.netHY,t.hullYaw)*alpha;
+            t.turretYaw+=angleDiff(t.netTY,t.turretYaw)*alpha;
           }
           t.mesh.grp.position.set(t.x,t.y,t.z);
           t.mesh.hull.rotation.y=t.hullYaw;
@@ -1706,7 +2211,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
           if(driveNetTimer>=0.07){
             driveNetTimer=0;
             const effAim=dtTank?getEffectiveDriveAim(dtTank):aimWorld;
-            const throttle=(keysDown.has('w')||keysDown.has('arrowup')?1:0)-(keysDown.has('s')||keysDown.has('arrowdown')?1:0);
+            const manualThrottle=(keysDown.has('w')||keysDown.has('arrowup')?1:0)-(keysDown.has('s')||keysDown.has('arrowdown')?1:0);
+            const throttle=manualThrottle||cruiseThrottle;
             const turn=(keysDown.has('a')||keysDown.has('arrowleft')?1:0)-(keysDown.has('d')||keysDown.has('arrowright')?1:0);
             A.net.send('cmd',{kind:'drive',tankId:driveTankId,throttle,turn,aimX:+effAim.x.toFixed(2),aimZ:+effAim.z.toFixed(2),fire:keysDown.has(' ')});
           }
@@ -1864,7 +2370,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
         const wx=A.clamp(sx+Math.cos(a*Math.PI/4)*rad,-N/2+3,N/2-3);
         const wz=A.clamp(sz+Math.sin(a*Math.PI/4)*rad,-N/2+3,N/2-3);
         const ti=getTerrainInfoAt(wx,wz);
-        if(ti.walkable&&!ti.inWater)return [wx,wz];
+        if(ti.walkable&&!ti.inWater&&isTankFootprintClear(wx,wz,0.42))return [wx,wz];
       }
     }
     return [0,0];
@@ -1924,7 +2430,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     const cur=tanks.find(t=>t.team==='blue'&&t.alive);
     const cx=cur?cur.x:0,cz=cur?cur.z:0;
     const ang=driveTankId?driveCamYaw:(cur?cur.turretYaw:0);
-    const types=['hafif','orta','agir'];
+    const types=['tekerli','hafif','orta','agir'];
     const tid=types[(dummyCycle++)%types.length];
     const [tx,tz]=findWalkableNear(cx+Math.sin(ang)*13,cz+Math.cos(ang)*13);
     const dt=spawnTank('red',tid,tx,tz,ang+Math.PI);
@@ -1996,6 +2502,10 @@ body.tankDriveNoCursor #view{cursor:none !important}
       const t=tanks.find(x=>x.id===id);
       if(!t)return;
       t.order=order;
+      t.path=null;
+      t.repathTimer=0;
+      t.stuckTimer=0;
+      t.unstuckTimer=0;
       if(goal)t.goal={...goal};
       if(focusId!==undefined)t.focusTargetId=focusId;
     });
@@ -2045,8 +2555,9 @@ body.tankDriveNoCursor #view{cursor:none !important}
     }
 
     if(phase==='battle'){
-      /* Doğrudan sürüş modundaysa tıklama = nişangâhın baktığı yere ateş et! */
+      /* Doğrudan sürüş modundaysa tıklama = nişangâhın baktığı yere ateş et! (Ctrl basılıyken serbest imleç -> ateş etme) */
       if(driveTankId){
+        if(freeCursorHold)return true;
         if(isGuest()){
           A.net.send('cmd',{kind:'fire',tankId:driveTankId,x:aimWorld.x,z:aimWorld.z});
         }else{
@@ -2099,7 +2610,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
     return true;
   }
 
-  function onKeydown(k){
+  function onKeydown(k,e){
+    const isFresh=!(e&&e.repeat)&&!keysDown.has(k);
     keysDown.add(k);
     if((phase==='battle'||phase==='deploy')&&k==='m'){
       if(minimapHidden){minimapHidden=false;minimapBig=false}
@@ -2117,6 +2629,30 @@ body.tankDriveNoCursor #view{cursor:none !important}
       return true;
     }
     if(k==='escape'&&driveTankId){exitDriveMode();return true}
+    if(driveTankId&&isFresh){
+      const nowMs=Date.now();
+      if(k==='w'||k==='arrowup'){
+        if(cruiseThrottle<0){
+          cruiseThrottle=0;lastTapFwdTs=0;
+          A.notify('⏹ Otomatik geri sürüş durduruldu.');
+        }else if(nowMs-lastTapFwdTs<=380){
+          cruiseThrottle=1;lastTapFwdTs=0;
+          A.notify('🚀 Otomatik ileri sürüş aktif (durdurmak için S / ↓)');
+        }else{
+          lastTapFwdTs=nowMs;
+        }
+      }else if(k==='s'||k==='arrowdown'){
+        if(cruiseThrottle>0){
+          cruiseThrottle=0;lastTapBackTs=0;
+          A.notify('⏹ Otomatik ileri sürüş durduruldu.');
+        }else if(nowMs-lastTapBackTs<=380){
+          cruiseThrottle=-1;lastTapBackTs=0;
+          A.notify('🚀 Otomatik geri sürüş aktif (durdurmak için W / ↑)');
+        }else{
+          lastTapBackTs=nowMs;
+        }
+      }
+    }
     if(driveTankId&&['w','a','s','d',' ','arrowup','arrowdown','arrowleft','arrowright'].includes(k))return true;
     return false;
   }
@@ -2128,6 +2664,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
     driveTankId=null;
     sniperLevel=0;
     lockedTargetId=null;
+    freeCursorHold=false;
+    cruiseThrottle=0;lastTapFwdTs=0;lastTapBackTs=0;
     lastDriveMouse=null;driveEdgeTurn=0;
     setDriveCursorHidden(false);
     try{if(typeof document!=='undefined'&&document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock()}catch(_){}
@@ -2159,10 +2697,11 @@ body.tankDriveNoCursor #view{cursor:none !important}
       driveCamYaw=first.turretYaw||first.hullYaw||0;
       driveCamPitch=0.22;
       driveCamDist=8.8;
-      lastDriveMouse=null;driveEdgeTurn=0;
+      lastDriveMouse=null;driveEdgeTurn=0;freeCursorHold=false;
+      cruiseThrottle=0;lastTapFwdTs=0;lastTapBackTs=0;
       setDriveCursorHidden(true);
       try{if(A.view?.requestPointerLock)A.view.requestPointerLock()}catch(_){}
-      A.notify(`🎮 Sürüş: ${SPEC_BY_ID.get(first.typeId)?.isim} — Fare: Kamera & Taret · Shift/Sağ Tık/Tekerlek: 2x/4x/8x Zoom · Sol Tık/Boşluk: Ateş · K/ESC: Çık`);
+      A.notify(`🎮 Sürüş: ${SPEC_BY_ID.get(first.typeId)?.isim} — Fare: Kamera & Taret · Shift/Sağ Tık/Tekerlek: 2x/4x/8x Zoom · Sol Tık/Boşluk: Ateş · Ctrl: İmleci Göster · K/ESC: Çık`);
       tanks.forEach(t=>updateTankHpBar(t));
       syncHud();
     }
@@ -2258,6 +2797,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       <div class="tankCmdRow" id="tankBattleCmdRow">
         <div class="tankGrp">
           <button id="tankSelAllBtn" type="button">Tümü</button>
+          <button id="tankSelWheelBtn" type="button">🛞 Tekerlekli</button>
           <button id="tankSelLightBtn" type="button">⚡ Hafif</button>
           <button id="tankSelMedBtn" type="button">🛡 Orta</button>
           <button id="tankSelHvyBtn" type="button">🔥 Ağır</button>
@@ -2274,6 +2814,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       </div>
       <div class="tankCmdRow" id="tankFreeCmdRow" hidden>
         <div class="tankGrp">
+          <button id="tankFreeWheelBtn" type="button">🛞 Tekerlekli</button>
           <button id="tankFreeLightBtn" type="button">⚡ Hafif</button>
           <button id="tankFreeMedBtn" type="button">🛡 Orta</button>
           <button id="tankFreeHvyBtn" type="button">🔥 Ağır</button>
@@ -2400,6 +2941,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       beginBattle();
     };
     el('tankFreeRoamBtn').onclick=()=>startFreeRoam('orta');
+    el('tankFreeWheelBtn').onclick=()=>switchFreeRoamTank('tekerli');
     el('tankFreeLightBtn').onclick=()=>switchFreeRoamTank('hafif');
     el('tankFreeMedBtn').onclick=()=>switchFreeRoamTank('orta');
     el('tankFreeHvyBtn').onclick=()=>switchFreeRoamTank('agir');
@@ -2443,6 +2985,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       selectedIds.clear();tanks.forEach(t=>{if(t.alive&&t.team===myTeam()&&t.typeId===tid)selectedIds.add(t.id)});
       tanks.forEach(t=>updateTankHpBar(t));syncHud();
     };
+    el('tankSelWheelBtn').onclick=()=>selByType('tekerli');
     el('tankSelLightBtn').onclick=()=>selByType('hafif');
     el('tankSelMedBtn').onclick=()=>selByType('orta');
     el('tankSelHvyBtn').onclick=()=>selByType('agir');
@@ -2472,6 +3015,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
         <td>${t.motor_gucu} BG / ${t.agirlik}t</td>
         <td>${t.hiz}</td>
         <td>${t.govde_donme_hizi} / ${t.taret_donme_hizi}</td>
+        <td>%${Math.round((t.isabet??0.90)*100)}</td>
         <td>${t.gorus_mesafesi||26} m / %${Math.round((t.kamuflaj||0)*100)}</td>
         <td>Yol:${f.yol} Çim:${f.cimen} Kum:${f.kum} Kaya:${f.kaya}</td>
         <td>Hız:${s.hiz} · Deliş:${s.delis_gucu}mm · Hasar:${s.hasar}</td>
@@ -2479,7 +3023,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     }).join('');
     wrap.innerHTML=`<table class="tankTbl"><thead><tr>
       <th>Sınıf</th><th>Maliyet</th><th>Can</th><th>Zırh (Ö/Y/A)</th><th>Motor / Ağırlık</th>
-      <th>Maks Hız</th><th>Gövde/Taret Dön.</th><th>Görüş / Kamuflaj</th><th>Arazi Sürtünme</th><th>Shell (Hız / Deliş / Hasar)</th>
+      <th>Maks Hız</th><th>Gövde/Taret Dön.</th><th>İsabet</th><th>Görüş / Kamuflaj</th><th>Arazi Sürtünme</th><th>Shell (Hız / Deliş / Hasar)</th>
     </tr></thead><tbody>${rows}</tbody></table>`;
   }
 
@@ -2501,7 +3045,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       const meta=document.createElement('div');meta.className='tankMeta';
       meta.innerHTML=`<b>${TANK_ICON[sp.id]||''} ${sp.isim}</b>
         <small>💰${sp.maliyet.altin} · ⚙${sp.maliyet.celik} · ⛽${sp.maliyet.yakit} | ❤${sp.can} · 🛡${sp.zirh.on}/${sp.zirh.yan}/${sp.zirh.arka}mm</small>
-        <small>⚡${sp.motor_gucu}BG · Hız ${sp.hiz} · 👁${sp.gorus_mesafesi||26}m · 🌿%${Math.round((sp.kamuflaj||0)*100)} | Deliş ${sp.shell.delis_gucu}mm</small>`;
+        <small>⚡${sp.motor_gucu}BG · Hız ${sp.hiz} · 🎯%${Math.round((sp.isabet??0.90)*100)} · 👁${sp.gorus_mesafesi||26}m · 🌿%${Math.round((sp.kamuflaj||0)*100)} | Hasar ${sp.shell.hasar}</small>`;
       const step=document.createElement('div');step.className='tankStep';
       const minus=document.createElement('button');minus.type='button';minus.textContent='−';
       const cnt=document.createElement('span');cnt.textContent=String(n);
@@ -2545,7 +3089,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       }
     }
     const modParts=[];
-    if(t.trackRepair>0.02)modParts.push(`⚙ Palet tamiri: ${t.trackRepair.toFixed(1)}s (Hareketsiz)`);
+    if(t.trackRepair>0.02)modParts.push(`${t.typeId==='tekerli'?'🛞 Tekerlek':'⚙ Palet'} tamiri: ${t.trackRepair.toFixed(1)}s (Hareketsiz)`);
     if(t.engineRepair>0.02)modParts.push(`🔥 Motor tamiri: ${t.engineRepair.toFixed(1)}s (Hareketsiz)`);
     if(t.gunRepair>0.02)modParts.push(`💥 Top tamiri: ${t.gunRepair.toFixed(1)}s (Ateş yok)`);
     else if(t.gunDamaged)modParts.push(`⚠ Top Hasarlı (İsabet ↓)`);
@@ -2577,6 +3121,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
         <span>Zemin / Sürtünme</span><b>${TERR_LABELS[t.terrKey]||t.terrKey} (${t.curFriction.toFixed(2)})</b>
         <span>Gövde / Taret Dön.</span><b>${sp.govde_donme_hizi} / ${sp.taret_donme_hizi} rad/s</b>
         <span>Shell (Hız/Deliş/Hasar)</span><b>${sp.shell.hiz} / ${sp.shell.delis_gucu}mm / ${sp.shell.hasar}</b>
+        <span>Top İsabeti</span><b>🎯 %${Math.round((sp.isabet??0.90)*100)}${t.gunDamaged?' (Hasarlı ↓)':''}</b>
         <span>Namlu Dolum</span><b>${t.reload<=0.02?'🟢 HAZIR':`⏳ ${t.reload.toFixed(1)}s (%${relPct})`}</b>
       </div>
     `;
@@ -2659,6 +3204,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       if(el('tankFreeCmdRow'))el('tankFreeCmdRow').hidden=!freeRoam;
       if(freeRoam){
         const myT=tanks.find(t=>t.team==='blue'&&t.alive);
+        if(el('tankFreeWheelBtn'))el('tankFreeWheelBtn').classList.toggle('on',myT?.typeId==='tekerli');
         if(el('tankFreeLightBtn'))el('tankFreeLightBtn').classList.toggle('on',myT?.typeId==='hafif');
         if(el('tankFreeMedBtn'))el('tankFreeMedBtn').classList.toggle('on',myT?.typeId==='orta');
         if(el('tankFreeHvyBtn'))el('tankFreeHvyBtn').classList.toggle('on',myT?.typeId==='agir');
@@ -2670,9 +3216,9 @@ body.tankDriveNoCursor #view{cursor:none !important}
       }
       if(el('tankSelInfo')){
         el('tankSelInfo').textContent=freeRoam
-          ?(driveTankId?'🧭 SERBEST GEZİ — WASD: Sür · Fare: Kamera & Taret · Sol Tık/Boşluk: Ateş · Tekerlek: Yakınlaştır · K/ESC: Serbest Kamera':'🧭 SERBEST GEZİ — Tankı sürmek için K tuşuna bas veya yukarıdan tank değiştir')
+          ?(driveTankId?'🧭 SERBEST GEZİ — WASD: Sür · Fare: Kamera & Taret · Sol Tık/Boşluk: Ateş · Ctrl (basılı): İmleç · K/ESC: Serbest Kamera':'🧭 SERBEST GEZİ — Tankı sürmek için K tuşuna bas veya yukarıdan tank değiştir')
           :(driveTankId
-            ?'🎮 DOĞRUDAN SÜRÜŞ — WASD: Hareket · Fare: Taret · Boşluk/Tıkla: Ateş · K/ESC: Çık'
+            ?'🎮 DOĞRUDAN SÜRÜŞ — WASD: Hareket · Fare: Taret · Boşluk/Tıkla: Ateş · Ctrl (basılı): İmleç · K/ESC: Çık'
             :(selectedIds.size?`${selectedIds.size} tank seçili — Emir ver, sağ tıkla yönlendir veya 🎮 Sür (K)`:'Tank seçip emir ver · Sağ tık: Yönlendir / Odak ateş'));
       }
       renderTelemetry();
@@ -2695,7 +3241,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     name:'Tank Savaşı',
     icon:'🛡️',
     version:'1.0',
-    description:'Hafif/Orta/Ağır tank sınıfları, ön/yan/arka zırh delişi, arazi sürtünmesi, motor gücü, bağımsız taret ve doğrudan sürüş.',
+    description:'Tekerlekli/Hafif/Orta/Ağır tank sınıfları, ön/yan/arka zırh delişi, isabet, arazi sürtünmesi, motor gücü, bağımsız taret ve doğrudan sürüş.',
     styles:TANK_CSS,
     mount(api){
       A=api;mounted=true;phase='prep';
@@ -2703,7 +3249,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       wireNet();
       syncHud();
       movePointerFn=e=>{
-        if(!mounted||!driveTankId||phase!=='battle')return;
+        if(!mounted||!driveTankId||phase!=='battle'||freeCursorHold)return;
         const sensScale=sniperLevel>0?(SNIPER_FOVS[sniperLevel]/44):1;
         if(e.movementX!=null&&typeof document!=='undefined'&&document.pointerLockElement===A.view){
           driveCamYaw-=e.movementX*0.0042*sensScale;
@@ -2728,7 +3274,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
         if(e.stopImmediatePropagation)e.stopImmediatePropagation();
       };
       downPointerFn=e=>{
-        if(!mounted||!driveTankId||phase!=='battle')return;
+        if(!mounted||!driveTankId||phase!=='battle'||freeCursorHold)return;
         if(e.button===0){
           if(e.stopImmediatePropagation)e.stopImmediatePropagation();
           if(e.preventDefault)e.preventDefault();
@@ -2784,13 +3330,43 @@ body.tankDriveNoCursor #view{cursor:none !important}
         if(e.stopImmediatePropagation)e.stopImmediatePropagation();
         if(e.preventDefault)e.preventDefault();
       };
-      keyUpFn=e=>keysDown.delete((e.key||'').toLowerCase());
+      keyDownCtrlFn=e=>{
+        if(!mounted||!driveTankId||phase!=='battle')return;
+        if((e.key==='Control'||e.ctrlKey)&&!freeCursorHold){
+          freeCursorHold=true;
+          lastDriveMouse=null;driveEdgeTurn=0;
+          setDriveCursorHidden(false);
+          try{if(typeof document!=='undefined'&&document.pointerLockElement&&document.exitPointerLock)document.exitPointerLock()}catch(_){}
+        }
+      };
+      keyUpFn=e=>{
+        const k=(e.key||'').toLowerCase();
+        keysDown.delete(k);
+        if((k==='control'||!e.ctrlKey)&&freeCursorHold){
+          freeCursorHold=false;
+          lastDriveMouse=null;driveEdgeTurn=0;
+          if(mounted&&driveTankId&&phase==='battle')setDriveCursorHidden(true);
+        }
+      };
+      blurFn=()=>{
+        keysDown.clear();
+        cruiseThrottle=0;lastTapFwdTs=0;lastTapBackTs=0;
+        if(freeCursorHold){
+          freeCursorHold=false;
+          lastDriveMouse=null;driveEdgeTurn=0;
+          if(mounted&&driveTankId&&phase==='battle')setDriveCursorHidden(true);
+        }
+      };
       if(A.view&&A.view.addEventListener){
         A.view.addEventListener('pointermove',movePointerFn,true);
         A.view.addEventListener('pointerdown',downPointerFn,true);
         A.view.addEventListener('wheel',wheelDriveFn,{capture:true,passive:false});
       }
-      if(typeof addEventListener==='function')addEventListener('keyup',keyUpFn);
+      if(typeof addEventListener==='function'){
+        addEventListener('keydown',keyDownCtrlFn,true);
+        addEventListener('keyup',keyUpFn,true);
+        addEventListener('blur',blurFn);
+      }
       lastTs=0;
       rafId=requestAnimationFrame(stepLoop);
       A.notify('🛡️ Tank Savaşı Modu hazır — filonu seç, "⚡ Hızlı Başlat" veya "📍 Haritaya Yerleştir"e bas!');
@@ -2803,7 +3379,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
         if(downPointerFn)A.view.removeEventListener('pointerdown',downPointerFn,true);
         if(wheelDriveFn)A.view.removeEventListener('wheel',wheelDriveFn,{capture:true});
       }
-      if(typeof removeEventListener==='function'&&keyUpFn)removeEventListener('keyup',keyUpFn);
+      if(typeof removeEventListener==='function'){
+        if(keyDownCtrlFn)removeEventListener('keydown',keyDownCtrlFn,true);
+        if(keyUpFn)removeEventListener('keyup',keyUpFn,true);
+        if(blurFn)removeEventListener('blur',blurFn);
+      }
+      freeCursorHold=false;
+      cruiseThrottle=0;lastTapFwdTs=0;lastTapBackTs=0;
       exitDriveMode();
       freeRoam=false;
       keysDown.clear();
