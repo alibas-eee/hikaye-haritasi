@@ -31,6 +31,7 @@ function save(scope='both'){
     clearTimeout(timerStory);
     timerStory=setTimeout(()=>pushPart('story'),600);
   }
+  if(typeof HaritaVault!=='undefined'&&HaritaVault.queueAutosave)HaritaVault.queueAutosave();
   $('status').textContent='Kaydediliyor…';
 }
 async function pushPart(part){

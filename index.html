@@ -23,6 +23,7 @@
   <button id="loadMenuBtn" type="button" class="on" title="Hikâye paketi, harita, olay veya PNG görseli yükle">Yükle</button>
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
   <button id="onlineBtn" type="button" title="Çok oyunculu oda kur veya oda koduyla katıl">🌐 Online</button>
+  <button id="profileBtn" type="button" title="Kullanıcı profili, giriş yap ve kişisel kayıt alanın">👤 Giriş Yap</button>
   <button id="settingsBtn" type="button" title="Uygulama ve canlı dünya ayarları">⚙ Ayarlar</button>
   <input id="fileMap" type="file" accept=".json,application/json" hidden>
   <input id="fileStory" type="file" accept=".json,application/json" hidden>
@@ -253,6 +254,10 @@
     <div class="wBox">
       <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Yükle</strong>
       <div class="saveGrid">
+        <button id="loadFromProfBtn" type="button" class="saveCard">
+          <b>👤 Profilimden Yükle (Kişisel Alanım)</b>
+          <small id="loadFromProfMeta">Giriş yaparak kendi kayıtlarını aç</small>
+        </button>
         <button id="impBundle" type="button" class="saveCard">
           <b>📦 Hikâye Yükle (.hikaye.json)</b>
           <small>Harita ve olayları tek dosyadan birlikte yükle</small>
@@ -277,6 +282,10 @@
     <div class="wBox">
       <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Kaydet ve Dışa Aktar</strong>
       <div class="saveGrid">
+        <button id="saveToProfBtn" type="button" class="saveCard">
+          <b>👤 Profilime Kaydet (Kişisel Alanım)</b>
+          <small id="saveToProfMeta">Giriş yaparak kendi alanına kaydet</small>
+        </button>
         <button id="saveBundleBtn" type="button" class="saveCard">
           <b>📦 Birleşik Hikaye (.hikaye.json)</b>
           <small>Harita ve olayları tek dosyada indir</small>
@@ -841,34 +850,52 @@
           <label for="netColorInput" class="mute" style="font-size:13px">Renk:</label>
           <input id="netColorInput" type="color" value="#2d68c4" style="width:38px;height:28px;padding:2px">
         </div>
+
+        <div id="netMyRoomsBox" class="netCard" style="gap:6px">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong style="font-size:13.5px">🏠 Kayıtlı Odalarım (Kodsuz Direkt Giriş)</strong>
+            <button id="netRefreshRoomsBtn" type="button" style="margin-left:auto;padding:2px 8px;font-size:11.5px">↻ Yenile</button>
+          </div>
+          <div id="netMyRoomsList" class="netRoomsList"></div>
+        </div>
+
         <div class="netSplit">
           <div class="netCard">
             <strong>🏠 Yeni Oda Kur</strong>
-            <p class="mute" style="margin:0;font-size:12.5px;line-height:1.4">Mevcut haritanla 6 haneli bir oda oluştur. Arkadaşın kodla katıldığında haritan otomatik aktarılır.</p>
+            <input id="netRoomNameInput" maxlength="40" placeholder="Oda adı (ör. Kuzey Krallığı)">
             <button id="netHostBtn" type="button" class="on" style="width:100%;font-weight:600">🏠 Oda Kur (Host)</button>
           </div>
           <div class="netCard">
-            <strong>🚪 Odaya Katıl</strong>
-            <p class="mute" style="margin:0;font-size:12.5px;line-height:1.4">Arkadaşının paylaştığı 6 haneli oda kodunu girerek mevcut odaya bağlan.</p>
+            <strong>🚪 Kod ile Odaya Katıl</strong>
+            <p class="mute" style="margin:0;font-size:12px;line-height:1.35">İlk kez kodla katıldığın oda profiline kaydedilir; sonra tek tıkla girebilirsin.</p>
             <div style="display:flex;gap:6px">
               <input id="netCodeInput" maxlength="8" placeholder="Örn: K7M3P9" style="flex:1;text-transform:uppercase;letter-spacing:2px;font-weight:700">
               <button id="netJoinBtn" type="button" class="on">Katıl</button>
             </div>
           </div>
         </div>
-        <div class="mute" style="font-size:12px;line-height:1.4">💡 <strong>Ortak Oda Altyapısı:</strong> Harita, Hikâye, Oyun ve harici Modlar aynı oda üzerinden çalışır. Sunucu gerektirmez (WebRTC P2P). Kendi bilgisayarında 2 tarayıcı sekmesi açarak hemen test edebilirsin.</div>
+        <div class="mute" style="font-size:12px;line-height:1.4">💡 <strong>Ortak Oda Altyapısı:</strong> Harita, Hikâye, Oyun ve harici Modlar aynı oda üzerinden çalışır. Profilinle giriş yaptığında kayıtlı olduğun odalara kod yazmadan direkt katılabilirsin.</div>
       </div>
 
       <div id="netOnlineBox" class="netStack" hidden>
         <div class="netRoomBar">
           <div>
-            <div class="mute" style="font-size:11.5px">Oda Kodu</div>
+            <div id="netRoomNameTitle" class="mute" style="font-size:11.5px">Oda Kodu</div>
             <strong id="netRoomCodeText" class="netCodeBig">—</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
             <button id="netCopyCodeBtn" type="button" style="font-size:12.5px">📋 Kodu Kopyala</button>
             <button id="netCopyLinkBtn" type="button" style="font-size:12.5px">🔗 Linki Kopyala</button>
           </div>
+        </div>
+
+        <div id="netMemberBox" class="netCard" style="gap:6px;padding:8px 10px" hidden>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong style="font-size:12.5px">🔑 Kayıtlı Oda Üyeleri</strong>
+            <input id="netAddMemberInput" maxlength="24" placeholder="Kullanıcı adı ekle (ör. zeynep)" style="flex:1;min-width:140px;font-size:12px">
+            <button id="netAddMemberBtn" type="button" class="on" style="font-size:12px;padding:3px 9px">+ Üye Ekle</button>
+          </div>
+          <div id="netMemberChips" class="profQuickRow"></div>
         </div>
 
         <div id="netHostTools" class="netHostBar" hidden>
@@ -903,6 +930,147 @@
       <button id="netShut" type="button" style="margin-left:auto">Kapat</button>
     </div>
   </dialog>
+  <dialog id="profileDlg" aria-label="Kullanıcı Profili ve Kişisel Kayıt Alanı">
+    <div class="wBox">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-family:Alegreya,Georgia,serif;font-size:18px">👤 Profil ve Kişisel Kayıt Alanı</strong>
+        <span id="profProviderBadge" class="mute" style="margin-left:auto;font-size:11.5px">💾 Yerel Kasa (Buluta Hazır)</span>
+      </div>
+      <div id="profNotice" class="netNotice" hidden></div>
+
+      <div id="profAuthBox" class="netStack">
+        <div class="modeSwitch" style="align-self:flex-start;margin:0">
+          <button id="profTabLogin" type="button" class="on">🔑 Giriş Yap</button>
+          <button id="profTabReg" type="button">✨ Yeni Hesap Oluştur</button>
+        </div>
+        <div id="profQuickUsers" class="profQuickRow" hidden></div>
+
+        <div id="profLoginForm" class="netCard">
+          <label for="profLoginUser" class="mute" style="font-size:12.5px">Kullanıcı adı veya e-posta</label>
+          <input id="profLoginUser" maxlength="120" autocomplete="username" placeholder="ör. ahmet veya ahmet@ornek.com">
+          <label for="profLoginPass" class="mute" style="font-size:12.5px">Şifre</label>
+          <input id="profLoginPass" type="password" autocomplete="current-password" placeholder="Şifreniz">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap">
+            <button id="profLoginSubmit" type="button" class="on" style="font-weight:600;flex:1">🔑 Giriş Yap</button>
+            <button id="profForgotLink" type="button" style="font-size:12px">Şifremi Unuttum</button>
+          </div>
+        </div>
+
+        <div id="profRegForm" class="netCard" hidden>
+          <div class="profTwoCol">
+            <div>
+              <label for="profRegUser" class="mute" style="font-size:12.5px">Kullanıcı adı (en az 3 karakter)</label>
+              <input id="profRegUser" maxlength="24" autocomplete="username" placeholder="ör. ahmet_1">
+            </div>
+            <div>
+              <label for="profRegName" class="mute" style="font-size:12.5px">Görünen ad</label>
+              <input id="profRegName" maxlength="24" placeholder="ör. Ahmet">
+            </div>
+          </div>
+          <label for="profRegEmail" class="mute" style="font-size:12.5px">E-posta adresi (şifre sıfırlama için zorunlu)</label>
+          <input id="profRegEmail" type="email" maxlength="120" autocomplete="email" placeholder="ör. ahmet@ornek.com" required>
+          <div class="profTwoCol">
+            <div>
+              <label for="profRegPass" class="mute" style="font-size:12.5px">Şifre (en az 4 karakter)</label>
+              <input id="profRegPass" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+            <div>
+              <label for="profRegPass2" class="mute" style="font-size:12.5px">Şifre tekrar</label>
+              <input id="profRegPass2" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+          </div>
+          <div class="netProfileRow">
+            <label for="profRegColor" class="mute" style="font-size:12.5px">Profil / Avatar rengi:</label>
+            <input id="profRegColor" type="color" value="#2d68c4" style="width:38px;height:28px;padding:2px">
+          </div>
+          <button id="profRegSubmit" type="button" class="on" style="font-weight:600;margin-top:4px">✨ Hesap Oluştur ve Giriş Yap</button>
+        </div>
+
+        <div id="profForgotForm" class="netCard" hidden>
+          <strong style="font-size:14px">📧 Şifre Sıfırlama Linki Gönder</strong>
+          <p class="mute" style="margin:0;font-size:12px;line-height:1.4">Kayıtlı e-posta adresini gir; şifreni yenileyebileceğin tek kullanımlık sıfırlama bağlantısı gönderilsin.</p>
+          <input id="profForgotEmail" type="email" maxlength="120" autocomplete="email" placeholder="ör. ahmet@ornek.com">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="profForgotSubmit" type="button" class="on" style="flex:1;font-weight:600">📧 Sıfırlama Linki Gönder</button>
+            <button id="profForgotBack" type="button">← Girişe Dön</button>
+          </div>
+          <div id="profDevResetWrap" class="netNotice" hidden></div>
+        </div>
+
+        <div id="profResetForm" class="netCard" hidden>
+          <strong style="font-size:14px">🔐 Yeni Şifre Belirle</strong>
+          <p class="mute" style="margin:0;font-size:12px">Sıfırlama bağlantısı doğrulandı. Hesabın için yeni bir şifre belirle.</p>
+          <div class="profTwoCol">
+            <div>
+              <label for="profResetPass" class="mute" style="font-size:12.5px">Yeni şifre (en az 4 karakter)</label>
+              <input id="profResetPass" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+            <div>
+              <label for="profResetPass2" class="mute" style="font-size:12.5px">Yeni şifre tekrar</label>
+              <input id="profResetPass2" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <button id="profResetSubmit" type="button" class="on" style="flex:1;font-weight:600">🔐 Şifreyi Güncelle</button>
+            <button id="profResetBack" type="button">İptal</button>
+          </div>
+        </div>
+        <div class="mute" style="font-size:12px;line-height:1.4">💡 <code>node server.js</code> ile çalıştırıldığında veriler doğrudan sunucunun dosya sistemine (<code>storage/users/&lt;kullanici&gt;/</code>) kaydedilir ve başka bilgisayardan giriş yapınca otomatik açılır.</div>
+      </div>
+
+      <details class="profSrvDetails">
+        <summary class="mute" style="cursor:pointer;font-size:12px">⚙ Sunucu Dosya Sistemi Bağlantısı (İsteğe Bağlı Uzak Sunucu)</summary>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <input id="profSrvUrl" placeholder="http://sunucu-ip:3000 (aynı sunucuda boş bırak)" style="flex:1;min-width:180px">
+          <button id="profSrvConnectBtn" type="button" class="on">Bağlan</button>
+          <button id="profSrvLocalBtn" type="button" hidden>Yerel Kasaya Dön</button>
+        </div>
+      </details>
+
+      <div id="profVaultBox" class="netStack" hidden>
+        <div class="netRoomBar">
+          <i id="profUserDot" class="netDot" style="width:12px;height:12px"></i>
+          <div>
+            <strong id="profUserTitle" style="font-size:15px"></strong>
+            <div id="profStats" class="mute" style="font-size:12px"></div>
+          </div>
+        </div>
+
+        <div class="netCard" style="gap:7px">
+          <strong style="font-size:13px">💾 Mevcut Çalışmayı Kişisel Alanıma Kaydet</strong>
+          <input id="profSaveName" maxlength="60" placeholder="Kayıt adı (ör. Krallık Haritam)">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="profSaveHikaye" type="button" class="on">📦 Hikâye Kaydet</button>
+            <button id="profSaveHarita" type="button">🗺 Harita Kaydet</button>
+            <button id="profSaveOlay" type="button">📅 Olay Haritası Kaydet</button>
+            <button id="profSaveMod" type="button">🧩 Aktif Modu Kaydet</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <div id="profFilterTabs" class="modeSwitch" style="margin:0">
+            <button type="button" data-kind="all" class="on">Tümü</button>
+            <button type="button" data-kind="hikaye">📦 Hikâye</button>
+            <button type="button" data-kind="harita">🗺 Harita</button>
+            <button type="button" data-kind="olay">📅 Olay</button>
+            <button type="button" data-kind="mod">🧩 Mod</button>
+          </div>
+          <input id="profSearch" placeholder="Kayıtlarında ara…" style="flex:1;min-width:130px">
+        </div>
+
+        <div id="profList" class="profList"></div>
+      </div>
+    </div>
+    <div class="dlgFoot">
+      <button id="profLogoutBtn" type="button" class="bad" hidden>🚪 Çıkış Yap</button>
+      <div id="profBackupWrap" style="display:inline-flex;gap:6px" hidden>
+        <button id="profExportBtn" type="button" title="Tüm kişisel kayıtlarını tek yedek dosyasına indir">⬇ Profili Yedekle</button>
+        <button id="profImportBtn" type="button" title="Önceden indirdiğin profil yedeğini bu hesaba aktar">⬆ Yedek Yükle</button>
+        <input id="profImportFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <button id="profShut" type="button" style="margin-left:auto">Kapat</button>
+    </div>
+  </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="js/01-sabitler-yardimcilar.js"></script>
 <script src="js/02-veri-semasi-paketleme.js"></script>
@@ -929,5 +1097,6 @@
 <script src="js/23-mod-yukleyici.js"></script>
 <script src="js/24-online-ag.js"></script>
 <script src="js/25-online-esitleme.js"></script>
+<script src="js/26-profil-kasa.js"></script>
 </body>
 </html>

@@ -254,6 +254,25 @@ body.playing #news:not(.big) div{display:none}
 .netPeerName{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .netChatLog{flex:1;display:flex;flex-direction:column;gap:4px;overflow-y:auto;max-height:170px;min-height:120px;padding:6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:12.5px;line-height:1.35}
 .netMsg.sys{color:var(--mute);font-style:italic;font-size:11.5px}
+.netRoomsList{display:flex;flex-direction:column;gap:5px;max-height:150px;overflow-y:auto}
+.netRoomRow{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 8px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font-size:12.5px}
+.netRoomRow.live{border-color:#2f8f5b}
+.netRoomRowMeta{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.netRoomRowActs{display:inline-flex;gap:5px;align-items:center}
+.netRoomRowActs button{font-size:12px;padding:3px 9px}
+#profileDlg{width:min(640px,96vw);max-height:92vh}
+.profTwoCol{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.profTwoCol>div{display:flex;flex-direction:column;gap:4px}
+@media (max-width:560px){.profTwoCol{grid-template-columns:1fr}}
+.profQuickRow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.profChip{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;font-size:12px;border-radius:99px}
+.profList{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;padding-right:2px}
+.profItem{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.profItemMeta{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.profItemMeta b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profItemMeta small{font-size:11.5px}
+.profItemActs{display:inline-flex;gap:5px;flex-wrap:wrap}
+.profItemActs button{font-size:12px;padding:4px 8px}
 </style>
 </head>
 <body>
@@ -271,6 +290,7 @@ body.playing #news:not(.big) div{display:none}
   <button id="loadMenuBtn" type="button" class="on" title="Hikâye paketi, harita, olay veya PNG görseli yükle">Yükle</button>
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
   <button id="onlineBtn" type="button" title="Çok oyunculu oda kur veya oda koduyla katıl">🌐 Online</button>
+  <button id="profileBtn" type="button" title="Kullanıcı profili, giriş yap ve kişisel kayıt alanın">👤 Giriş Yap</button>
   <button id="settingsBtn" type="button" title="Uygulama ve canlı dünya ayarları">⚙ Ayarlar</button>
   <input id="fileMap" type="file" accept=".json,application/json" hidden>
   <input id="fileStory" type="file" accept=".json,application/json" hidden>
@@ -501,6 +521,10 @@ body.playing #news:not(.big) div{display:none}
     <div class="wBox">
       <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Yükle</strong>
       <div class="saveGrid">
+        <button id="loadFromProfBtn" type="button" class="saveCard">
+          <b>👤 Profilimden Yükle (Kişisel Alanım)</b>
+          <small id="loadFromProfMeta">Giriş yaparak kendi kayıtlarını aç</small>
+        </button>
         <button id="impBundle" type="button" class="saveCard">
           <b>📦 Hikâye Yükle (.hikaye.json)</b>
           <small>Harita ve olayları tek dosyadan birlikte yükle</small>
@@ -525,6 +549,10 @@ body.playing #news:not(.big) div{display:none}
     <div class="wBox">
       <strong style="font-family:Alegreya,Georgia,serif;font-size:17px">Kaydet ve Dışa Aktar</strong>
       <div class="saveGrid">
+        <button id="saveToProfBtn" type="button" class="saveCard">
+          <b>👤 Profilime Kaydet (Kişisel Alanım)</b>
+          <small id="saveToProfMeta">Giriş yaparak kendi alanına kaydet</small>
+        </button>
         <button id="saveBundleBtn" type="button" class="saveCard">
           <b>📦 Birleşik Hikaye (.hikaye.json)</b>
           <small>Harita ve olayları tek dosyada indir</small>
@@ -1089,34 +1117,52 @@ body.playing #news:not(.big) div{display:none}
           <label for="netColorInput" class="mute" style="font-size:13px">Renk:</label>
           <input id="netColorInput" type="color" value="#2d68c4" style="width:38px;height:28px;padding:2px">
         </div>
+
+        <div id="netMyRoomsBox" class="netCard" style="gap:6px">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong style="font-size:13.5px">🏠 Kayıtlı Odalarım (Kodsuz Direkt Giriş)</strong>
+            <button id="netRefreshRoomsBtn" type="button" style="margin-left:auto;padding:2px 8px;font-size:11.5px">↻ Yenile</button>
+          </div>
+          <div id="netMyRoomsList" class="netRoomsList"></div>
+        </div>
+
         <div class="netSplit">
           <div class="netCard">
             <strong>🏠 Yeni Oda Kur</strong>
-            <p class="mute" style="margin:0;font-size:12.5px;line-height:1.4">Mevcut haritanla 6 haneli bir oda oluştur. Arkadaşın kodla katıldığında haritan otomatik aktarılır.</p>
+            <input id="netRoomNameInput" maxlength="40" placeholder="Oda adı (ör. Kuzey Krallığı)">
             <button id="netHostBtn" type="button" class="on" style="width:100%;font-weight:600">🏠 Oda Kur (Host)</button>
           </div>
           <div class="netCard">
-            <strong>🚪 Odaya Katıl</strong>
-            <p class="mute" style="margin:0;font-size:12.5px;line-height:1.4">Arkadaşının paylaştığı 6 haneli oda kodunu girerek mevcut odaya bağlan.</p>
+            <strong>🚪 Kod ile Odaya Katıl</strong>
+            <p class="mute" style="margin:0;font-size:12px;line-height:1.35">İlk kez kodla katıldığın oda profiline kaydedilir; sonra tek tıkla girebilirsin.</p>
             <div style="display:flex;gap:6px">
               <input id="netCodeInput" maxlength="8" placeholder="Örn: K7M3P9" style="flex:1;text-transform:uppercase;letter-spacing:2px;font-weight:700">
               <button id="netJoinBtn" type="button" class="on">Katıl</button>
             </div>
           </div>
         </div>
-        <div class="mute" style="font-size:12px;line-height:1.4">💡 <strong>Ortak Oda Altyapısı:</strong> Harita, Hikâye, Oyun ve harici Modlar aynı oda üzerinden çalışır. Sunucu gerektirmez (WebRTC P2P). Kendi bilgisayarında 2 tarayıcı sekmesi açarak hemen test edebilirsin.</div>
+        <div class="mute" style="font-size:12px;line-height:1.4">💡 <strong>Ortak Oda Altyapısı:</strong> Harita, Hikâye, Oyun ve harici Modlar aynı oda üzerinden çalışır. Profilinle giriş yaptığında kayıtlı olduğun odalara kod yazmadan direkt katılabilirsin.</div>
       </div>
 
       <div id="netOnlineBox" class="netStack" hidden>
         <div class="netRoomBar">
           <div>
-            <div class="mute" style="font-size:11.5px">Oda Kodu</div>
+            <div id="netRoomNameTitle" class="mute" style="font-size:11.5px">Oda Kodu</div>
             <strong id="netRoomCodeText" class="netCodeBig">—</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-left:auto">
             <button id="netCopyCodeBtn" type="button" style="font-size:12.5px">📋 Kodu Kopyala</button>
             <button id="netCopyLinkBtn" type="button" style="font-size:12.5px">🔗 Linki Kopyala</button>
           </div>
+        </div>
+
+        <div id="netMemberBox" class="netCard" style="gap:6px;padding:8px 10px" hidden>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong style="font-size:12.5px">🔑 Kayıtlı Oda Üyeleri</strong>
+            <input id="netAddMemberInput" maxlength="24" placeholder="Kullanıcı adı ekle (ör. zeynep)" style="flex:1;min-width:140px;font-size:12px">
+            <button id="netAddMemberBtn" type="button" class="on" style="font-size:12px;padding:3px 9px">+ Üye Ekle</button>
+          </div>
+          <div id="netMemberChips" class="profQuickRow"></div>
         </div>
 
         <div id="netHostTools" class="netHostBar" hidden>
@@ -1149,6 +1195,147 @@ body.playing #news:not(.big) div{display:none}
     <div class="dlgFoot">
       <button id="netLeaveBtn" type="button" class="bad" hidden>🚪 Odadan Ayrıl</button>
       <button id="netShut" type="button" style="margin-left:auto">Kapat</button>
+    </div>
+  </dialog>
+  <dialog id="profileDlg" aria-label="Kullanıcı Profili ve Kişisel Kayıt Alanı">
+    <div class="wBox">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-family:Alegreya,Georgia,serif;font-size:18px">👤 Profil ve Kişisel Kayıt Alanı</strong>
+        <span id="profProviderBadge" class="mute" style="margin-left:auto;font-size:11.5px">💾 Yerel Kasa (Buluta Hazır)</span>
+      </div>
+      <div id="profNotice" class="netNotice" hidden></div>
+
+      <div id="profAuthBox" class="netStack">
+        <div class="modeSwitch" style="align-self:flex-start;margin:0">
+          <button id="profTabLogin" type="button" class="on">🔑 Giriş Yap</button>
+          <button id="profTabReg" type="button">✨ Yeni Hesap Oluştur</button>
+        </div>
+        <div id="profQuickUsers" class="profQuickRow" hidden></div>
+
+        <div id="profLoginForm" class="netCard">
+          <label for="profLoginUser" class="mute" style="font-size:12.5px">Kullanıcı adı veya e-posta</label>
+          <input id="profLoginUser" maxlength="120" autocomplete="username" placeholder="ör. ahmet veya ahmet@ornek.com">
+          <label for="profLoginPass" class="mute" style="font-size:12.5px">Şifre</label>
+          <input id="profLoginPass" type="password" autocomplete="current-password" placeholder="Şifreniz">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap">
+            <button id="profLoginSubmit" type="button" class="on" style="font-weight:600;flex:1">🔑 Giriş Yap</button>
+            <button id="profForgotLink" type="button" style="font-size:12px">Şifremi Unuttum</button>
+          </div>
+        </div>
+
+        <div id="profRegForm" class="netCard" hidden>
+          <div class="profTwoCol">
+            <div>
+              <label for="profRegUser" class="mute" style="font-size:12.5px">Kullanıcı adı (en az 3 karakter)</label>
+              <input id="profRegUser" maxlength="24" autocomplete="username" placeholder="ör. ahmet_1">
+            </div>
+            <div>
+              <label for="profRegName" class="mute" style="font-size:12.5px">Görünen ad</label>
+              <input id="profRegName" maxlength="24" placeholder="ör. Ahmet">
+            </div>
+          </div>
+          <label for="profRegEmail" class="mute" style="font-size:12.5px">E-posta adresi (şifre sıfırlama için zorunlu)</label>
+          <input id="profRegEmail" type="email" maxlength="120" autocomplete="email" placeholder="ör. ahmet@ornek.com" required>
+          <div class="profTwoCol">
+            <div>
+              <label for="profRegPass" class="mute" style="font-size:12.5px">Şifre (en az 4 karakter)</label>
+              <input id="profRegPass" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+            <div>
+              <label for="profRegPass2" class="mute" style="font-size:12.5px">Şifre tekrar</label>
+              <input id="profRegPass2" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+          </div>
+          <div class="netProfileRow">
+            <label for="profRegColor" class="mute" style="font-size:12.5px">Profil / Avatar rengi:</label>
+            <input id="profRegColor" type="color" value="#2d68c4" style="width:38px;height:28px;padding:2px">
+          </div>
+          <button id="profRegSubmit" type="button" class="on" style="font-weight:600;margin-top:4px">✨ Hesap Oluştur ve Giriş Yap</button>
+        </div>
+
+        <div id="profForgotForm" class="netCard" hidden>
+          <strong style="font-size:14px">📧 Şifre Sıfırlama Linki Gönder</strong>
+          <p class="mute" style="margin:0;font-size:12px;line-height:1.4">Kayıtlı e-posta adresini gir; şifreni yenileyebileceğin tek kullanımlık sıfırlama bağlantısı gönderilsin.</p>
+          <input id="profForgotEmail" type="email" maxlength="120" autocomplete="email" placeholder="ör. ahmet@ornek.com">
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="profForgotSubmit" type="button" class="on" style="flex:1;font-weight:600">📧 Sıfırlama Linki Gönder</button>
+            <button id="profForgotBack" type="button">← Girişe Dön</button>
+          </div>
+          <div id="profDevResetWrap" class="netNotice" hidden></div>
+        </div>
+
+        <div id="profResetForm" class="netCard" hidden>
+          <strong style="font-size:14px">🔐 Yeni Şifre Belirle</strong>
+          <p class="mute" style="margin:0;font-size:12px">Sıfırlama bağlantısı doğrulandı. Hesabın için yeni bir şifre belirle.</p>
+          <div class="profTwoCol">
+            <div>
+              <label for="profResetPass" class="mute" style="font-size:12.5px">Yeni şifre (en az 4 karakter)</label>
+              <input id="profResetPass" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+            <div>
+              <label for="profResetPass2" class="mute" style="font-size:12.5px">Yeni şifre tekrar</label>
+              <input id="profResetPass2" type="password" autocomplete="new-password" placeholder="••••">
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <button id="profResetSubmit" type="button" class="on" style="flex:1;font-weight:600">🔐 Şifreyi Güncelle</button>
+            <button id="profResetBack" type="button">İptal</button>
+          </div>
+        </div>
+        <div class="mute" style="font-size:12px;line-height:1.4">💡 <code>node server.js</code> ile çalıştırıldığında veriler doğrudan sunucunun dosya sistemine (<code>storage/users/&lt;kullanici&gt;/</code>) kaydedilir ve başka bilgisayardan giriş yapınca otomatik açılır.</div>
+      </div>
+
+      <details class="profSrvDetails">
+        <summary class="mute" style="cursor:pointer;font-size:12px">⚙ Sunucu Dosya Sistemi Bağlantısı (İsteğe Bağlı Uzak Sunucu)</summary>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+          <input id="profSrvUrl" placeholder="http://sunucu-ip:3000 (aynı sunucuda boş bırak)" style="flex:1;min-width:180px">
+          <button id="profSrvConnectBtn" type="button" class="on">Bağlan</button>
+          <button id="profSrvLocalBtn" type="button" hidden>Yerel Kasaya Dön</button>
+        </div>
+      </details>
+
+      <div id="profVaultBox" class="netStack" hidden>
+        <div class="netRoomBar">
+          <i id="profUserDot" class="netDot" style="width:12px;height:12px"></i>
+          <div>
+            <strong id="profUserTitle" style="font-size:15px"></strong>
+            <div id="profStats" class="mute" style="font-size:12px"></div>
+          </div>
+        </div>
+
+        <div class="netCard" style="gap:7px">
+          <strong style="font-size:13px">💾 Mevcut Çalışmayı Kişisel Alanıma Kaydet</strong>
+          <input id="profSaveName" maxlength="60" placeholder="Kayıt adı (ör. Krallık Haritam)">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="profSaveHikaye" type="button" class="on">📦 Hikâye Kaydet</button>
+            <button id="profSaveHarita" type="button">🗺 Harita Kaydet</button>
+            <button id="profSaveOlay" type="button">📅 Olay Haritası Kaydet</button>
+            <button id="profSaveMod" type="button">🧩 Aktif Modu Kaydet</button>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <div id="profFilterTabs" class="modeSwitch" style="margin:0">
+            <button type="button" data-kind="all" class="on">Tümü</button>
+            <button type="button" data-kind="hikaye">📦 Hikâye</button>
+            <button type="button" data-kind="harita">🗺 Harita</button>
+            <button type="button" data-kind="olay">📅 Olay</button>
+            <button type="button" data-kind="mod">🧩 Mod</button>
+          </div>
+          <input id="profSearch" placeholder="Kayıtlarında ara…" style="flex:1;min-width:130px">
+        </div>
+
+        <div id="profList" class="profList"></div>
+      </div>
+    </div>
+    <div class="dlgFoot">
+      <button id="profLogoutBtn" type="button" class="bad" hidden>🚪 Çıkış Yap</button>
+      <div id="profBackupWrap" style="display:inline-flex;gap:6px" hidden>
+        <button id="profExportBtn" type="button" title="Tüm kişisel kayıtlarını tek yedek dosyasına indir">⬇ Profili Yedekle</button>
+        <button id="profImportBtn" type="button" title="Önceden indirdiğin profil yedeğini bu hesaba aktar">⬆ Yedek Yükle</button>
+        <input id="profImportFile" type="file" accept=".json,application/json" hidden>
+      </div>
+      <button id="profShut" type="button" style="margin-left:auto">Kapat</button>
     </div>
   </dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1652,6 +1839,7 @@ function save(scope='both'){
     clearTimeout(timerStory);
     timerStory=setTimeout(()=>pushPart('story'),600);
   }
+  if(typeof HaritaVault!=='undefined'&&HaritaVault.queueAutosave)HaritaVault.queueAutosave();
   $('status').textContent='Kaydediliyor…';
 }
 async function pushPart(part){
@@ -12304,6 +12492,9 @@ const SMART_OBJECT_LIBRARY=[
     entry.source=sourceLabel||id+'.js';
     entry.code=code;
     if(persist)saveStoredMods();
+    if(persist&&typeof HaritaVault!=='undefined'&&HaritaVault.saveMod&&typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn()){
+      HaritaVault.saveMod({id:entry.def.id,name:entry.def.name||entry.def.id,icon:entry.def.icon||'🧩',version:entry.def.version||'',source:entry.source,code:entry.code});
+    }
     if(modTabActive)mountMod(id);
     else{activeModId=id;syncModUI()}
     if($('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
@@ -12491,6 +12682,7 @@ const SMART_OBJECT_LIBRARY=[
    Tüm modlar (Harita, Hikâye, Oyun ve Harici Modlar) için ortak P2P / adaptör tabanlı oda & senkronizasyon motoru. */
 (function(){
   const PROFILE_KEY='harita_net_profile_v1';
+  const ACTIVE_ROOM_KEY='harita_active_room_v1';
   const ROOM_PREFIX='haritahikaye-v1-';
   const CODE_CHARS='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const PEERJS_URLS=[
@@ -12507,10 +12699,12 @@ const SMART_OBJECT_LIBRARY=[
   let status='offline';            /* offline | connecting | online */
   let role='';                     /* '' | 'host' | 'guest' */
   let roomCode='';
+  let roomName='';
+  let currentRoomMeta=null;
   let myId='';
   let hostId='';
   let unreadChat=0;
-  let pingTimer=0;
+  let pingTimer=0,hbTimer=0;
   let pendingModOffer=null;
   let transport=null;
   let customTransportFactory=null;
@@ -12647,7 +12841,10 @@ const SMART_OBJECT_LIBRARY=[
             else cbs.onError&&cbs.onError(err);
           });
           peer.on('disconnected',()=>{
-            cbs.onError&&cbs.onError(new Error('Sinyal sunucusu bağlantısı koptu'));
+            if(peer&&!peer.destroyed){
+              try{peer.reconnect()}catch(_){}
+            }
+            cbs.onError&&cbs.onError(new Error('Sinyal sunucusu bağlantısı koptu — yeniden bağlanılıyor…'));
           });
         });
       },
@@ -12681,8 +12878,11 @@ const SMART_OBJECT_LIBRARY=[
           });
           peer.on('error',err=>{
             clearTimeout(timer);
-            if(!settled){settled=true;reject(err)}
-            else cbs.onError&&cbs.onError(err);
+            const friendly=err?.type==='peer-unavailable'
+              ?new Error('Oda sahibi şu an çevrimiçi değil veya oda kapalı.')
+              :err;
+            if(!settled){settled=true;reject(friendly)}
+            else cbs.onError&&cbs.onError(friendly);
           });
         });
       },
@@ -12708,8 +12908,99 @@ const SMART_OBJECT_LIBRARY=[
     };
   }
 
+  /* ─── Dahili Sunucu Rölesi Transportu (SSE + POST — Anında Bağlantı, NAT/Firewall Sorunu Yok) ─── */
+  function createServerRelayTransport(baseUrl=''){
+    const cleanBase=String(baseUrl||'').replace(/\/+$/,'');
+    let es=null,code='',selfId='',closed=false;
+    let cbs={};
+    let sendChain=Promise.resolve();
+
+    function enqueueSend(payload){
+      if(closed||!selfId||!code)return false;
+      sendChain=sendChain.then(()=>fetch(cleanBase+'/api/relay/send',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({code,from:selfId,...payload}),
+        cache:'no-store'
+      })).catch(()=>{});
+      return true;
+    }
+
+    function openStream(roomC,roleName,handlers){
+      cbs=handlers||{};
+      code=roomC;
+      closed=false;
+      selfId='p_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,7);
+      return new Promise((resolve,reject)=>{
+        let settled=false;
+        const url=`${cleanBase}/api/relay/events?code=${encodeURIComponent(code)}&role=${encodeURIComponent(roleName)}&pid=${encodeURIComponent(selfId)}`;
+        es=new EventSource(url);
+        const timer=setTimeout(()=>{
+          if(!settled){
+            settled=true;
+            try{es.close()}catch(_){}
+            reject(new Error('Sunucu rölesine bağlanma zaman aşımına uğradı.'));
+          }
+        },8000);
+        es.onmessage=ev=>{
+          let pkt=null;
+          try{pkt=JSON.parse(ev.data)}catch(_){return}
+          if(pkt.type==='open'){
+            clearTimeout(timer);
+            selfId=pkt.myId||selfId;
+            if(!settled){
+              settled=true;
+              if(roleName==='host')resolve(selfId);
+              else resolve({myId:selfId,hostId:pkt.hostId});
+            }
+            return;
+          }
+          if(pkt.type==='error'){
+            clearTimeout(timer);
+            try{es.close()}catch(_){}
+            const err=new Error(pkt.error||'Oda bağlantısı kurulamadı.');
+            if(!settled){settled=true;reject(err)}
+            else cbs.onError&&cbs.onError(err);
+            return;
+          }
+          if(pkt.type==='peerOpen'){cbs.onPeerOpen&&cbs.onPeerOpen(pkt.pid);return}
+          if(pkt.type==='peerClose'){cbs.onPeerClose&&cbs.onPeerClose(pkt.pid);return}
+          if(pkt.type==='data'){cbs.onData&&cbs.onData(pkt.from,pkt.msg);return}
+        };
+        es.onerror=()=>{
+          if(!settled){
+            clearTimeout(timer);
+            settled=true;
+            try{es.close()}catch(_){}
+            reject(new Error('Sunucu rölesine erişilemedi.'));
+          }else if(!closed&&es&&es.readyState===EventSource.CLOSED){
+            cbs.onPeerClose&&cbs.onPeerClose('');
+          }
+        };
+      });
+    }
+
+    return {
+      name:'server-relay-sse',
+      host:(roomC,handlers)=>openStream(roomC,'host',handlers),
+      join:(roomC,handlers)=>openStream(roomC,'guest',handlers),
+      sendTo:(pid,msg)=>enqueueSend({to:pid,msg}),
+      broadcast:(msg,exceptId='')=>enqueueSend({exceptId:exceptId||'',msg}),
+      close(){
+        closed=true;
+        if(es){try{es.close()}catch(_){}}
+        es=null;
+      }
+    };
+  }
+
   function makeTransport(){
-    return customTransportFactory?customTransportFactory():createPeerJsTransport();
+    if(customTransportFactory)return customTransportFactory();
+    if(typeof EventSource==='function'&&typeof HaritaVault!=='undefined'&&HaritaVault.getRelayBaseUrl){
+      const relayBase=HaritaVault.getRelayBaseUrl();
+      if(relayBase!==null)return createServerRelayTransport(relayBase);
+    }
+    return createPeerJsTransport();
   }
 
   /* ─── Yardımcı: Dünya & Mod Paketleme ─── */
@@ -12927,11 +13218,141 @@ const SMART_OBJECT_LIBRARY=[
   }
   function stopPingLoop(){if(pingTimer&&typeof clearInterval==='function'){clearInterval(pingTimer);pingTimer=0}}
 
+  function startRoomHeartbeat(){
+    stopRoomHeartbeat();
+    if(role!=='host'||!roomCode||typeof HaritaVault==='undefined'||!HaritaVault.roomHeartbeat)return;
+    if(typeof setInterval!=='function')return;
+    hbTimer=setInterval(()=>{
+      if(status==='online'&&role==='host'&&roomCode){
+        HaritaVault.roomHeartbeat(roomCode,true).catch(()=>{});
+      }
+    },15000);
+  }
+  function stopRoomHeartbeat(){if(hbTimer&&typeof clearInterval==='function'){clearInterval(hbTimer);hbTimer=0}}
+
+  async function refreshMyRoomsUI(){
+    const host=$('netMyRoomsList');if(!host)return;
+    host.textContent='';
+    const loggedIn=typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn();
+    if(!loggedIn){
+      const row=document.createElement('div');
+      row.style.display='flex';row.style.alignItems='center';row.style.gap='8px';row.style.flexWrap='wrap';
+      const tx=document.createElement('span');tx.className='mute';tx.style.fontSize='12px';tx.style.flex='1';
+      tx.textContent='Kayıtlı odalarını görmek ve kodsuz direkt katılmak için profiline giriş yap.';
+      const btn=document.createElement('button');btn.type='button';btn.className='on';btn.style.fontSize='12px';btn.textContent='👤 Giriş Yap';
+      btn.onclick=()=>{if($('onlineDlg')?.open)$('onlineDlg').close();HaritaAuth.openDialog('login')};
+      row.append(tx,btn);host.appendChild(row);
+      return;
+    }
+    if(typeof HaritaVault==='undefined'||!HaritaVault.listRooms)return;
+    try{
+      const rooms=await HaritaVault.listRooms();
+      if(!rooms.length){
+        const emp=document.createElement('div');emp.className='mute';emp.style.fontSize='12px';
+        emp.textContent='Henüz kayıtlı odan yok. Yeni oda kur veya bir odaya katıl — otomatik buraya eklenir!';
+        host.appendChild(emp);
+        return;
+      }
+      rooms.forEach(r=>{
+        const row=document.createElement('div');
+        row.className='netRoomRow'+(r.isActive?' live':'');
+        const meta=document.createElement('div');meta.className='netRoomRowMeta';
+        const title=document.createElement('b');
+        title.textContent=`${r.isActive?'🟢':'⚪'} ${r.name}`;
+        const sub=document.createElement('small');sub.className='mute';
+        sub.textContent=`Kod: ${r.code} · 👥 ${(r.members||[]).length} üye · ${r.isOwner?'👑 Sahip':'Üye'}${r.isActive?` · Aktif (@${r.hostUser||r.owner})`:' · Kapalı'}`;
+        meta.append(title,sub);
+
+        const acts=document.createElement('div');acts.className='netRoomRowActs';
+        if(r.isActive){
+          if(r.isOwner){
+            const openB=document.createElement('button');openB.type='button';openB.className='on';openB.textContent='🏠 Odayı Devral';
+            openB.onclick=()=>hostRoom(r.code,r.name);
+            acts.appendChild(openB);
+          }else{
+            const joinB=document.createElement('button');joinB.type='button';joinB.className='on';joinB.textContent='🚪 Direkt Katıl';
+            joinB.onclick=()=>joinRoom(r.code,r.name);
+            acts.appendChild(joinB);
+          }
+        }else{
+          const openB=document.createElement('button');openB.type='button';openB.className='on';openB.textContent='🏠 Odayı Aç';
+          openB.onclick=()=>hostRoom(r.code,r.name);
+          acts.appendChild(openB);
+        }
+        if(r.isOwner){
+          const delB=document.createElement('button');delB.type='button';delB.className='bad';delB.textContent='✕';delB.title='Odayı kalıcı olarak sil';
+          delB.onclick=async()=>{
+            if(typeof confirm==='function'&&!confirm(`"${r.name}" (${r.code}) odasını kalıcı olarak silmek istiyor musun?`))return;
+            await HaritaVault.deleteRoom(r.code);refreshMyRoomsUI();
+          };
+          acts.appendChild(delB);
+        }else{
+          const lvB=document.createElement('button');lvB.type='button';lvB.textContent='Üyelikten Çık';lvB.title='Bu odanın üye listesinden ayrıl';
+          lvB.onclick=async()=>{
+            if(typeof confirm==='function'&&!confirm(`"${r.name}" (${r.code}) odasının üye listesinden çıkmak istiyor musun?`))return;
+            const u=HaritaAuth.getUser();if(u){await HaritaVault.removeRoomMember(r.code,u.username);refreshMyRoomsUI()}
+          };
+          acts.appendChild(lvB);
+        }
+        row.append(meta,acts);
+        host.appendChild(row);
+      });
+    }catch(e){
+      const err=document.createElement('div');err.className='mute';err.style.fontSize='12px';
+      err.textContent='Odalar yüklenemedi.';host.appendChild(err);
+    }
+  }
+
+  function renderRoomMembersUI(){
+    const box=$('netMemberBox'),chips=$('netMemberChips');
+    if(!box||!chips)return;
+    const loggedIn=typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn();
+    box.hidden=!loggedIn||status!=='online'||!currentRoomMeta;
+    if(box.hidden)return;
+    const isOwner=!!currentRoomMeta.isOwner;
+    if($('netAddMemberInput'))$('netAddMemberInput').hidden=!isOwner;
+    if($('netAddMemberBtn'))$('netAddMemberBtn').hidden=!isOwner;
+    chips.textContent='';
+    (currentRoomMeta.members||[]).forEach(uname=>{
+      const sp=document.createElement('span');sp.className='profChip';
+      sp.style.border='1px solid var(--line)';sp.style.background='var(--panel)';
+      sp.textContent='@'+uname+(uname===currentRoomMeta.owner?' 👑':'');
+      if(isOwner&&uname!==currentRoomMeta.owner){
+        const xb=document.createElement('button');xb.type='button';xb.textContent='✕';xb.style.padding='0 4px';xb.style.fontSize='11px';xb.style.marginLeft='4px';
+        xb.onclick=async()=>{
+          try{
+            const updated=await HaritaVault.removeRoomMember(roomCode,uname);
+            if(updated){currentRoomMeta=updated;renderRoomMembersUI()}
+          }catch(e){setLobbyNotice(e?.message||String(e),true)}
+        };
+        sp.appendChild(xb);
+      }
+      chips.appendChild(sp);
+    });
+  }
+
+  function saveActiveRoomSession(code,name,r){
+    try{
+      if(typeof sessionStorage!=='undefined'){
+        if(code)sessionStorage.setItem(ACTIVE_ROOM_KEY,JSON.stringify({code,name:name||'',role:r||'guest'}));
+        else sessionStorage.removeItem(ACTIVE_ROOM_KEY);
+      }
+    }catch(_){}
+  }
+  function loadActiveRoomSession(){
+    try{
+      if(typeof sessionStorage==='undefined')return null;
+      const raw=sessionStorage.getItem(ACTIVE_ROOM_KEY);
+      return raw?JSON.parse(raw):null;
+    }catch(_){return null}
+  }
+
   /* ─── Oda Kur / Katıl / Ayrıl ─── */
-  async function hostRoom(customCode=''){
-    leaveRoom(true);
+  async function hostRoom(customCode='',customName=''){
+    leaveRoom(true,false);
     const code=cleanRoomCode(customCode)||genRoomCode();
-    status='connecting';role='host';roomCode=code;pendingModOffer=null;
+    const rName=String(customName||'').trim().slice(0,40)||('Oda '+code);
+    status='connecting';role='host';roomCode=code;roomName=rName;currentRoomMeta=null;pendingModOffer=null;
     syncNetUI();
     try{
       transport=makeTransport();
@@ -12952,28 +13373,37 @@ const SMART_OBJECT_LIBRARY=[
         }
       });
       myId=id;hostId=id;status='online';
+      saveActiveRoomSession(roomCode,roomName,'host');
       peers.clear();
       peers.set(myId,{
         id:myId,name:profile.name,color:profile.color,isHost:true,
         mode:typeof mode!=='undefined'?mode:'story',ping:0
       });
-      appendChat({sys:true,text:`🏠 Oda kuruldu! Oda Kodu: ${roomCode} — kodu arkadaşınla paylaş.`,ts:Date.now()});
+      if(typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn()&&typeof HaritaVault!=='undefined'&&HaritaVault.upsertRoom){
+        try{
+          currentRoomMeta=await HaritaVault.upsertRoom(roomCode,roomName);
+          if(currentRoomMeta?.name){roomName=currentRoomMeta.name;saveActiveRoomSession(roomCode,roomName,'host')}
+          startRoomHeartbeat();
+        }catch(_){}
+      }
+      appendChat({sys:true,text:`🏠 "${roomName}" odası kuruldu! Oda Kodu: ${roomCode}`,ts:Date.now()});
       syncNetUI();
       emit('state',getState());
       return roomCode;
     }catch(err){
-      leaveRoom(true);
+      leaveRoom(true,false);
       const msg=err?.type==='unavailable-id'?'Bu oda kodu kullanımda — tekrar dene.':(err?.message||String(err));
       setLobbyNotice('Oda kurulamadı: '+msg,true);
       return null;
     }
   }
 
-  async function joinRoom(rawCode){
+  async function joinRoom(rawCode,knownName=''){
     const code=cleanRoomCode(rawCode);
     if(code.length<4){setLobbyNotice('Lütfen geçerli bir oda kodu girin.',true);return false}
-    leaveRoom(true);
-    status='connecting';role='guest';roomCode=code;pendingModOffer=null;
+    leaveRoom(true,false);
+    status='connecting';role='guest';roomCode=code;roomName=knownName||('Oda '+code);currentRoomMeta=null;pendingModOffer=null;
+    setLobbyNotice(`⏳ "${roomName}" (${code}) odasına bağlanılıyor…`);
     syncNetUI();
     try{
       transport=makeTransport();
@@ -12983,7 +13413,7 @@ const SMART_OBJECT_LIBRARY=[
         onPeerClose:()=>{
           if(status==='online'){
             appendChat({sys:true,text:'⚠ Oda sahibi bağlantıyı kapattı.',ts:Date.now()});
-            leaveRoom(false);
+            leaveRoom(false,false);
           }
         },
         onError:err=>{
@@ -12991,32 +13421,47 @@ const SMART_OBJECT_LIBRARY=[
         }
       });
       myId=res.myId;hostId=res.hostId;status='online';
+      saveActiveRoomSession(roomCode,roomName,'guest');
       peers.clear();
       peers.set(myId,{
         id:myId,name:profile.name,color:profile.color,isHost:false,
         mode:typeof mode!=='undefined'?mode:'story',ping:0
       });
+      /* Giriş yapmış kullanıcı katıldığı odaya otomatik üye olarak kaydedilir -> bir dahaki sefere kodsuz girer */
+      if(typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn()&&typeof HaritaVault!=='undefined'&&HaritaVault.addRoomMember){
+        try{
+          const u=HaritaAuth.getUser();
+          currentRoomMeta=await HaritaVault.addRoomMember(roomCode,u.username);
+          if(currentRoomMeta?.name){roomName=currentRoomMeta.name;saveActiveRoomSession(roomCode,roomName,'guest')}
+        }catch(_){}
+      }
       transport.sendTo(hostId,{
         ch:'sys',t:'hello',from:myId,ts:Date.now(),
         d:{name:profile.name,color:profile.color,mode:typeof mode!=='undefined'?mode:'story'}
       });
       startPingLoop();
+      setLobbyNotice('');
       syncNetUI();
       emit('state',getState());
       return true;
     }catch(err){
-      leaveRoom(true);
+      leaveRoom(true,false);
       setLobbyNotice('Odaya katılınamadı: '+(err?.message||err),true);
       return false;
     }
   }
 
-  function leaveRoom(silent=false){
+  function leaveRoom(silent=false,clearSaved=true){
     const wasOnline=status!=='offline';
-    stopPingLoop();
+    const prevCode=roomCode,prevRole=role;
+    stopPingLoop();stopRoomHeartbeat();
+    if(clearSaved)saveActiveRoomSession('');
+    if(clearSaved&&prevRole==='host'&&prevCode&&typeof HaritaVault!=='undefined'&&HaritaVault.roomHeartbeat){
+      HaritaVault.roomHeartbeat(prevCode,false).catch(()=>{});
+    }
     if(transport){try{transport.close()}catch(e){}}
     transport=null;
-    status='offline';role='';roomCode='';myId='';hostId='';
+    status='offline';role='';roomCode='';roomName='';currentRoomMeta=null;myId='';hostId='';
     pendingModOffer=null;unreadChat=0;
     peers.clear();
     if(!silent&&wasOnline){
@@ -13024,6 +13469,7 @@ const SMART_OBJECT_LIBRARY=[
       if($('status'))$('status').textContent='Online odadan ayrıldın';
     }
     syncNetUI();
+    if($('onlineDlg')?.open)refreshMyRoomsUI();
     if(wasOnline)emit('state',getState());
   }
 
@@ -13135,8 +13581,10 @@ const SMART_OBJECT_LIBRARY=[
     if($('netJoinBtn'))$('netJoinBtn').disabled=status==='connecting';
     if($('netLeaveBtn'))$('netLeaveBtn').hidden=status==='offline';
     if($('netRoomCodeText'))$('netRoomCodeText').textContent=roomCode||'—';
+    if($('netRoomNameTitle'))$('netRoomNameTitle').textContent=roomName?`${roomName} · Oda Kodu`:'Oda Kodu';
     if($('netRoleBadge'))$('netRoleBadge').textContent=role==='host'?'👑 Oda Sahibi (Host)':'👤 Misafir';
     if($('netHostTools'))$('netHostTools').hidden=role!=='host';
+    renderRoomMembersUI();
 
     const offerEl=$('netModOffer');
     if(offerEl){
@@ -13177,6 +13625,7 @@ const SMART_OBJECT_LIBRARY=[
     setLobbyNotice('');
     renderChatLog();
     syncNetUI();
+    if(status!=='online')refreshMyRoomsUI();
     if(!dlg.open)dlg.showModal();
   }
 
@@ -13202,7 +13651,26 @@ const SMART_OBJECT_LIBRARY=[
     if($('netHostBtn'))$('netHostBtn').onclick=()=>{
       setLobbyNotice('');
       if($('netNameInput')?.value.trim()){profile.name=$('netNameInput').value.trim().slice(0,24);saveProfile()}
-      hostRoom();
+      hostRoom('',$('netRoomNameInput')?.value||'');
+    };
+    if($('netRefreshRoomsBtn'))$('netRefreshRoomsBtn').onclick=()=>refreshMyRoomsUI();
+    if($('netAddMemberBtn'))$('netAddMemberBtn').onclick=async()=>{
+      const inp=$('netAddMemberInput');
+      const uname=inp?.value.trim()||'';
+      if(!uname||!roomCode||typeof HaritaVault==='undefined'||!HaritaVault.addRoomMember)return;
+      setLobbyNotice('');
+      try{
+        const updated=await HaritaVault.addRoomMember(roomCode,uname);
+        if(updated){
+          currentRoomMeta=updated;
+          renderRoomMembersUI();
+          if(inp)inp.value='';
+          setLobbyNotice(`✓ "@${uname.toLowerCase()}" bu odaya üye eklendi — artık kodsuz direkt katılabilir!`);
+        }
+      }catch(e){setLobbyNotice(e?.message||String(e),true)}
+    };
+    if($('netAddMemberInput'))$('netAddMemberInput').onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();$('netAddMemberBtn')?.click()}
     };
     if($('netJoinBtn'))$('netJoinBtn').onclick=()=>{
       setLobbyNotice('');
@@ -13232,19 +13700,63 @@ const SMART_OBJECT_LIBRARY=[
       if(e.key==='Enter'){e.preventDefault();$('netChatSend')?.click()}
     };
 
-    /* URL'de ?oda=ABC123 varsa lobi kutusuna otomatik doldur */
+    /* Sayfa yenilenirken PeerJS ID'sini anında serbest bırak ki F5 sonrası otomatik yeniden bağlanma hemen tutsun */
+    addEventListener('pagehide',()=>{
+      if(transport){try{transport.close()}catch(_){}}
+    });
+
+    /* URL'de ?oda=ABC123 varsa lobi kutusuna otomatik doldur; yoksa yenileme öncesi odaya otomatik yeniden bağlan */
+    let hasUrlRoom=false;
     try{
       const q=new URLSearchParams(location.search||'');
       const code=cleanRoomCode(q.get('oda')||'');
       if(code.length>=4){
+        hasUrlRoom=true;
         if($('netCodeInput'))$('netCodeInput').value=code;
         setTimeout(()=>{
           openLobby();
-          setLobbyNotice(`Davet linkinden oda kodu alındı (${code}) — "Odaya Katıl"a bas!`);
+          setLobbyNotice(`Davet linkinden oda kodu alındı (${code}) — "Katıl"a bas!`);
         },450);
       }
     }catch(e){}
+
+    if(!hasUrlRoom){
+      const prev=loadActiveRoomSession();
+      if(prev&&prev.code){
+        const tryReconnect=async(attempt=0)=>{
+          if(status==='online')return;
+          if($('status'))$('status').textContent=`🔄 "${prev.name||prev.code}" odasına yeniden bağlanılıyor…`;
+          const ok=prev.role==='host'
+            ?!!(await hostRoom(prev.code,prev.name))
+            :!!(await joinRoom(prev.code,prev.name));
+          if(!ok&&attempt<2){
+            setTimeout(()=>tryReconnect(attempt+1),1600);
+          }
+        };
+        setTimeout(()=>tryReconnect(0),700);
+      }
+    }
   }
+
+  /* Auth oturumu sonradan açılınca oda listesini ve aktif oda kaydını otomatik güncelle */
+  function bindAuthSync(){
+    if(typeof HaritaAuth==='undefined'||!HaritaAuth.onChange)return;
+    HaritaAuth.onChange(async user=>{
+      if($('onlineDlg')?.open&&status!=='online')refreshMyRoomsUI();
+      if(user&&status==='online'&&roomCode&&typeof HaritaVault!=='undefined'){
+        try{
+          if(role==='host'&&HaritaVault.upsertRoom){
+            currentRoomMeta=await HaritaVault.upsertRoom(roomCode,roomName);
+            startRoomHeartbeat();
+          }else if(role==='guest'&&HaritaVault.addRoomMember){
+            currentRoomMeta=await HaritaVault.addRoomMember(roomCode,user.username);
+          }
+          renderRoomMembersUI();
+        }catch(_){}
+      }
+    });
+  }
+  setTimeout(bindAuthSync,0);
 
   /* ─── Genel API ─── */
   window.HaritaNet={
@@ -13779,7 +14291,1229 @@ const SMART_OBJECT_LIBRARY=[
   window.stepOnlineSync=stepOnlineSync;
   window.getRemotePlayers=()=>[...remoteAvatars.values()];
 })();
+/* Hikâye Haritası — Hibrit Kullanıcı Profili ve Kişisel Kayıt Alanı (HaritaAuth + HaritaVault)
+   Varsayılan olarak tarayıcı içi güvenli yerel kasa (IndexedDB + localStorage fallback, SHA-256 tuzlu şifre) kullanır.
+   İleride bulut (Supabase / Firebase / REST) bağlantısı için HaritaVault.setProvider(cloudProvider) arayüzü hazırdır. */
+(function(){
+  const SESSION_KEY='harita_auth_session_v1';
+  const SRV_TOKEN_KEY='harita_srv_token_v1';
+  const SRV_URL_KEY='harita_srv_url_v1';
+  const LS_USERS_KEY='harita_vault_users_v1';
+  const LS_ITEMS_KEY='harita_vault_items_v1';
+  const LS_AUTO_KEY='harita_vault_auto_v1';
+  const LS_ROOMS_KEY='harita_vault_rooms_v1';
+  const IDB_NAME='harita_user_vault_v1';
+  const IDB_VER=1;
+
+  const KIND_META={
+    hikaye:{icon:'📦',label:'Hikâye',ext:'.hikaye.json'},
+    harita:{icon:'🗺',label:'Harita',ext:'.harita.json'},
+    olay:{icon:'📅',label:'Olay Haritası',ext:'.olay.json'},
+    mod:{icon:'🧩',label:'Mod',ext:'.js'}
+  };
+
+  let currentUser=null;
+  let activeTab='all';
+  let authMode='login'; /* 'login' | 'register' | 'forgot' | 'reset' */
+  let pendingResetToken='';
+  let cachedItems=[];
+  let autosaveTimer=0;
+  const authListeners=new Set();
+  const EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const cleanEmail=raw=>String(raw||'').trim().toLowerCase().slice(0,120);
+  const isValidEmail=raw=>EMAIL_RE.test(cleanEmail(raw));
+
+  /* ─── Salt + SHA-256 Şifre Özetleme (WebCrypto + Saf JS Yedek) ─── */
+  function pureSha256(str){
+    const utf8=unescape(encodeURIComponent(str));
+    const K=[
+      0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+      0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+      0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+      0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+      0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+      0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+      0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+      0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+    ];
+    const H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+    const bytes=[];
+    for(let i=0;i<utf8.length;i++)bytes.push(utf8.charCodeAt(i));
+    const bitLen=bytes.length*8;
+    bytes.push(0x80);
+    while((bytes.length%64)!==56)bytes.push(0);
+    const hi=Math.floor(bitLen/0x100000000),lo=bitLen>>>0;
+    bytes.push((hi>>>24)&255,(hi>>>16)&255,(hi>>>8)&255,hi&255,(lo>>>24)&255,(lo>>>16)&255,(lo>>>8)&255,lo&255);
+    const w=new Array(64);
+    const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+    for(let i=0;i<bytes.length;i+=64){
+      for(let j=0;j<16;j++)w[j]=(bytes[i+j*4]<<24)|(bytes[i+j*4+1]<<16)|(bytes[i+j*4+2]<<8)|bytes[i+j*4+3];
+      for(let j=16;j<64;j++){
+        const s0=rotr(w[j-15],7)^rotr(w[j-15],18)^(w[j-15]>>>3);
+        const s1=rotr(w[j-2],17)^rotr(w[j-2],19)^(w[j-2]>>>10);
+        w[j]=(w[j-16]+s0+w[j-7]+s1)>>>0;
+      }
+      let [a,b,c,d,e,f,g,h]=H;
+      for(let j=0;j<64;j++){
+        const S1=rotr(e,6)^rotr(e,11)^rotr(e,25);
+        const ch=(e&f)^(~e&g);
+        const t1=(h+S1+ch+K[j]+w[j])>>>0;
+        const S0=rotr(a,2)^rotr(a,13)^rotr(a,22);
+        const maj=(a&b)^(a&c)^(b&c);
+        const t2=(S0+maj)>>>0;
+        h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0;
+      }
+      H[0]=(H[0]+a)>>>0;H[1]=(H[1]+b)>>>0;H[2]=(H[2]+c)>>>0;H[3]=(H[3]+d)>>>0;
+      H[4]=(H[4]+e)>>>0;H[5]=(H[5]+f)>>>0;H[6]=(H[6]+g)>>>0;H[7]=(H[7]+h)>>>0;
+    }
+    return H.map(v=>v.toString(16).padStart(8,'0')).join('');
+  }
+
+  async function hashPassword(password,salt){
+    const text=`harita-v1:${salt}:${password}`;
+    try{
+      if(typeof crypto!=='undefined'&&crypto.subtle&&typeof TextEncoder!=='undefined'){
+        const buf=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+        return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,'0')).join('');
+      }
+    }catch(e){}
+    return pureSha256(text);
+  }
+
+  function makeSalt(){
+    let s='';
+    for(let i=0;i<16;i++)s+=Math.floor(Math.random()*16).toString(16);
+    return s;
+  }
+  function cleanUsername(raw){
+    return String(raw||'').trim().toLowerCase().replace(/[^a-z0-9_.-]/g,'').slice(0,24);
+  }
+
+  /* ─── Varsayılan Sağlayıcı: Yerel IndexedDB + localStorage Fallback ─── */
+  function createLocalProvider(){
+    let dbProm=null;
+
+    function openDb(){
+      if(dbProm)return dbProm;
+      if(typeof indexedDB==='undefined'){dbProm=Promise.resolve(null);return dbProm}
+      dbProm=new Promise(resolve=>{
+        try{
+          const req=indexedDB.open(IDB_NAME,IDB_VER);
+          req.onupgradeneeded=()=>{
+            const db=req.result;
+            if(!db.objectStoreNames.contains('users'))db.createObjectStore('users',{keyPath:'username'});
+            if(!db.objectStoreNames.contains('items')){
+              const st=db.createObjectStore('items',{keyPath:'id'});
+              st.createIndex('byUser','userId',{unique:false});
+            }
+            if(!db.objectStoreNames.contains('autosaves'))db.createObjectStore('autosaves',{keyPath:'userId'});
+          };
+          req.onsuccess=()=>resolve(req.result);
+          req.onerror=()=>resolve(null);
+        }catch(e){resolve(null)}
+      });
+      return dbProm;
+    }
+
+    function lsRead(key,fallback){
+      try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback}catch(e){return fallback}
+    }
+    function lsWrite(key,val){
+      try{localStorage.setItem(key,JSON.stringify(val));return true}catch(e){return false}
+    }
+
+    async function idbAll(storeName){
+      const db=await openDb();
+      if(!db)return null;
+      return new Promise(resolve=>{
+        try{
+          const tx=db.transaction(storeName,'readonly');
+          const req=tx.objectStore(storeName).getAll();
+          req.onsuccess=()=>resolve(req.result||[]);
+          req.onerror=()=>resolve(null);
+        }catch(e){resolve(null)}
+      });
+    }
+    async function idbGet(storeName,key){
+      const db=await openDb();
+      if(!db)return undefined;
+      return new Promise(resolve=>{
+        try{
+          const tx=db.transaction(storeName,'readonly');
+          const req=tx.objectStore(storeName).get(key);
+          req.onsuccess=()=>resolve(req.result||null);
+          req.onerror=()=>resolve(undefined);
+        }catch(e){resolve(undefined)}
+      });
+    }
+    async function idbPut(storeName,val){
+      const db=await openDb();
+      if(!db)return false;
+      return new Promise(resolve=>{
+        try{
+          const tx=db.transaction(storeName,'readwrite');
+          tx.objectStore(storeName).put(val);
+          tx.oncomplete=()=>resolve(true);
+          tx.onerror=()=>resolve(false);
+        }catch(e){resolve(false)}
+      });
+    }
+    async function idbDel(storeName,key){
+      const db=await openDb();
+      if(!db)return false;
+      return new Promise(resolve=>{
+        try{
+          const tx=db.transaction(storeName,'readwrite');
+          tx.objectStore(storeName).delete(key);
+          tx.oncomplete=()=>resolve(true);
+          tx.onerror=()=>resolve(false);
+        }catch(e){resolve(false)}
+      });
+    }
+
+    function pubUser(rec){
+      if(!rec)return null;
+      return {id:rec.id,username:rec.username,email:rec.email||'',displayName:rec.displayName||rec.username,color:rec.color||'#2d68c4',createdAt:rec.createdAt||Date.now()};
+    }
+
+    return {
+      name:'local-hybrid',
+      label:'Yerel Kasa (Buluta Hazır)',
+      async listPublicUsers(){
+        const rows=await idbAll('users');
+        if(rows)return rows.map(pubUser);
+        const obj=lsRead(LS_USERS_KEY,{});
+        return Object.values(obj).map(pubUser);
+      },
+      async register(rawUser,password,displayName,color,rawEmail=''){
+        const username=cleanUsername(rawUser);
+        const email=cleanEmail(rawEmail);
+        if(username.length<3)throw new Error('Kullanıcı adı en az 3 karakter olmalı (harf, rakam, _, -).');
+        if(!isValidEmail(email))throw new Error('Lütfen geçerli bir e-posta adresi girin (ör. ad@alan.com).');
+        if(String(password||'').length<4)throw new Error('Şifre en az 4 karakter olmalı.');
+        const existing=await this._findUser(username);
+        if(existing)throw new Error(`"${username}" kullanıcı adı zaten kayıtlı.`);
+        const allUsers=await this._allUsers();
+        if(allUsers.some(u=>u&&cleanEmail(u.email)===email))throw new Error('Bu e-posta adresiyle zaten bir hesap kayıtlı.');
+        const salt=makeSalt();
+        const passHash=await hashPassword(password,salt);
+        const rec={
+          id:'u_'+username+'_'+Date.now().toString(36),
+          username,email,
+          displayName:String(displayName||username).trim().slice(0,24)||username,
+          color:String(color||'#2d68c4'),
+          salt,passHash,createdAt:Date.now()
+        };
+        const ok=await idbPut('users',rec);
+        if(!ok){
+          const all=lsRead(LS_USERS_KEY,{});all[username]=rec;lsWrite(LS_USERS_KEY,all);
+        }
+        const pub=pubUser(rec);
+        lsWrite(SESSION_KEY,pub);
+        return pub;
+      },
+      async _allUsers(){
+        const rows=await idbAll('users');
+        if(rows)return rows;
+        return Object.values(lsRead(LS_USERS_KEY,{}));
+      },
+      async _findUser(username){
+        const r=await idbGet('users',username);
+        if(r!==undefined)return r;
+        const all=lsRead(LS_USERS_KEY,{});
+        return all[username]||null;
+      },
+      async login(rawUser,password){
+        const raw=String(rawUser||'').trim().toLowerCase();
+        if(!raw||!password)throw new Error('Kullanıcı adı/e-posta ve şifre gerekli.');
+        let rec=await this._findUser(cleanUsername(raw));
+        if(!rec&&isValidEmail(raw)){
+          const all=await this._allUsers();
+          rec=all.find(u=>u&&cleanEmail(u.email)===raw)||null;
+        }
+        if(!rec)throw new Error('Kullanıcı bulunamadı.');
+        const hash=await hashPassword(password,rec.salt);
+        if(hash!==rec.passHash)throw new Error('Şifre hatalı.');
+        const pub=pubUser(rec);
+        lsWrite(SESSION_KEY,pub);
+        return pub;
+      },
+      async requestReset(rawEmail){
+        const email=cleanEmail(rawEmail);
+        if(!isValidEmail(email))throw new Error('Lütfen geçerli bir e-posta adresi girin.');
+        throw new Error('E-posta ile şifre sıfırlama bağlantısı göndermek için sunucu (node server.js) bağlantısı gerekir.');
+      },
+      async confirmReset(){
+        throw new Error('Şifre sıfırlama için sunucu bağlantısı gerekir.');
+      },
+      async logout(){
+        try{localStorage.removeItem(SESSION_KEY)}catch(e){}
+      },
+      async getSession(){
+        const s=lsRead(SESSION_KEY,null);
+        if(!s||!s.username)return null;
+        const rec=await this._findUser(s.username);
+        return rec?pubUser(rec):null;
+      },
+      async listItems(userId,kind='all'){
+        let all=await idbAll('items');
+        if(!all)all=Object.values(lsRead(LS_ITEMS_KEY,{}));
+        return all
+          .filter(it=>it&&it.userId===userId&&(kind==='all'||it.kind===kind))
+          .map(({data,...meta})=>meta)
+          .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+      },
+      async saveItem(userId,item){
+        const now=Date.now();
+        const id=item.id||('vi_'+now.toString(36)+'_'+Math.random().toString(36).slice(2,6));
+        const rec={
+          id,userId,
+          kind:item.kind||'hikaye',
+          name:String(item.name||'Adsız Kayıt').trim().slice(0,60)||'Adsız Kayıt',
+          updatedAt:now,
+          size:item.size||0,
+          eventsCount:item.eventsCount||0,
+          worldsCount:item.worldsCount||1,
+          data:item.data
+        };
+        const ok=await idbPut('items',rec);
+        if(!ok){
+          const map=lsRead(LS_ITEMS_KEY,{});map[id]=rec;
+          if(!lsWrite(LS_ITEMS_KEY,map))throw new Error('Tarayıcı depolama alanı dolu — bazı eski kayıtları sil veya dosyaya indir.');
+        }
+        const {data,...meta}=rec;
+        return meta;
+      },
+      async getItem(userId,itemId){
+        let rec=await idbGet('items',itemId);
+        if(rec===undefined){
+          const map=lsRead(LS_ITEMS_KEY,{});rec=map[itemId]||null;
+        }
+        if(!rec||rec.userId!==userId)return null;
+        return rec;
+      },
+      async deleteItem(userId,itemId){
+        const rec=await this.getItem(userId,itemId);
+        if(!rec)return false;
+        const ok=await idbDel('items',itemId);
+        if(!ok){
+          const map=lsRead(LS_ITEMS_KEY,{});delete map[itemId];lsWrite(LS_ITEMS_KEY,map);
+        }
+        return true;
+      },
+      async saveAutosave(userId,bundle){
+        const rec={userId,updatedAt:Date.now(),data:bundle};
+        const ok=await idbPut('autosaves',rec);
+        if(!ok){
+          const map=lsRead(LS_AUTO_KEY,{});map[userId]=rec;lsWrite(LS_AUTO_KEY,map);
+        }
+        return true;
+      },
+      async loadAutosave(userId){
+        let rec=await idbGet('autosaves',userId);
+        if(rec===undefined){
+          const map=lsRead(LS_AUTO_KEY,{});rec=map[userId]||null;
+        }
+        return rec?rec.data:null;
+      },
+      async listRooms(username){
+        const all=lsRead(LS_ROOMS_KEY,{});
+        const now=Date.now();
+        return Object.values(all)
+          .filter(r=>r&&(r.owner===username||(r.members||[]).includes(username)))
+          .map(r=>({...r,isOwner:r.owner===username,isActive:!!(r.active&&r.hostSeenAt&&(now-r.hostSeenAt)<40000)}))
+          .sort((a,b)=>(b.isActive-a.isActive)||((b.updatedAt||0)-(a.updatedAt||0)));
+      },
+      async upsertRoom(username,code,name){
+        const all=lsRead(LS_ROOMS_KEY,{});
+        const c=String(code||'').toUpperCase();
+        const now=Date.now();
+        const prev=all[c];
+        const r=prev?{...prev,name:name||prev.name,active:true,hostUser:username,hostSeenAt:now,updatedAt:now}
+          :{code:c,name:name||('Oda '+c),owner:username,members:[username],active:true,hostUser:username,hostSeenAt:now,createdAt:now,updatedAt:now};
+        all[c]=r;lsWrite(LS_ROOMS_KEY,all);
+        return {...r,isOwner:r.owner===username,isActive:true};
+      },
+      async roomHeartbeat(username,code,active=true){
+        const all=lsRead(LS_ROOMS_KEY,{});
+        const r=all[String(code||'').toUpperCase()];if(!r)return null;
+        r.active=!!active;r.hostUser=active?username:'';r.hostSeenAt=active?Date.now():0;r.updatedAt=Date.now();
+        lsWrite(LS_ROOMS_KEY,all);
+        return {...r,isOwner:r.owner===username,isActive:!!active};
+      },
+      async addRoomMember(username,code,memberUsername){
+        const all=lsRead(LS_ROOMS_KEY,{});
+        const c=String(code||'').toUpperCase();
+        const target=cleanUsername(memberUsername||username);
+        const r=all[c];if(!r)throw new Error('Oda bulunamadı.');
+        if(!r.members)r.members=[r.owner];
+        if(!r.members.includes(target))r.members.push(target);
+        r.updatedAt=Date.now();lsWrite(LS_ROOMS_KEY,all);
+        return {...r,isOwner:r.owner===username,isActive:!!r.active};
+      },
+      async removeRoomMember(username,code,memberUsername){
+        const all=lsRead(LS_ROOMS_KEY,{});
+        const c=String(code||'').toUpperCase();
+        const target=cleanUsername(memberUsername);
+        const r=all[c];if(!r)return null;
+        r.members=(r.members||[]).filter(u=>u!==target);
+        r.updatedAt=Date.now();lsWrite(LS_ROOMS_KEY,all);
+        return {...r,isOwner:r.owner===username,isActive:!!r.active};
+      },
+      async deleteRoom(username,code){
+        const all=lsRead(LS_ROOMS_KEY,{});
+        delete all[String(code||'').toUpperCase()];
+        lsWrite(LS_ROOMS_KEY,all);
+        return true;
+      }
+    };
+  }
+
+  let provider=createLocalProvider();
+
+  /* ─── Sunucu Dosya Sistemi Sağlayıcısı (server.js -> storage/users/) ─── */
+  function createServerProvider(baseUrl=''){
+    const cleanBase=String(baseUrl||'').replace(/\/+$/,'');
+    function getToken(){try{return localStorage.getItem(SRV_TOKEN_KEY)||''}catch(e){return ''}}
+    function setToken(t){try{if(t)localStorage.setItem(SRV_TOKEN_KEY,t);else localStorage.removeItem(SRV_TOKEN_KEY)}catch(e){}}
+
+    async function apiReq(method,urlPath,body=null){
+      const headers={'Accept':'application/json'};
+      const tok=getToken();
+      if(tok)headers['Authorization']='Bearer '+tok;
+      if(body!==null)headers['Content-Type']='application/json';
+      const res=await fetch(cleanBase+urlPath,{
+        method,headers,
+        body:body!==null?JSON.stringify(body):undefined,
+        cache:'no-store'
+      });
+      let json={};
+      try{json=await res.json()}catch(_){}
+      if(!res.ok)throw new Error(json.error||`Sunucu hatası (${res.status})`);
+      return json;
+    }
+
+    const localRoomsFallback=createLocalProvider();
+    return {
+      name:'server-fs',
+      baseUrl:cleanBase,
+      label:cleanBase?`Sunucu FS (${cleanBase})`:'Sunucu Dosya Sistemi (storage/users/)',
+      async listPublicUsers(){
+        try{const r=await apiReq('GET','/api/auth/users');return r.users||[]}catch(e){return []}
+      },
+      async register(username,password,displayName,color,email){
+        const r=await apiReq('POST','/api/auth/register',{username,password,displayName,color,email});
+        if(r.token)setToken(r.token);
+        return r.user;
+      },
+      async login(username,password){
+        const r=await apiReq('POST','/api/auth/login',{username,password});
+        if(r.token)setToken(r.token);
+        return r.user;
+      },
+      async requestReset(email){
+        const clientOrigin=typeof location!=='undefined'&&/^https?:$/i.test(location.protocol)?location.origin:'';
+        return apiReq('POST','/api/auth/forgot',{email,clientOrigin});
+      },
+      async confirmReset(token,password){
+        return apiReq('POST','/api/auth/reset',{token,password});
+      },
+      async logout(){
+        try{await apiReq('POST','/api/auth/logout')}catch(_){}
+        setToken('');
+      },
+      async getSession(){
+        if(!getToken())return null;
+        try{const r=await apiReq('GET','/api/auth/me');return r.user||null}
+        catch(_){setToken('');return null}
+      },
+      async listItems(userId,kind='all'){
+        const r=await apiReq('GET','/api/vault/items?kind='+encodeURIComponent(kind));
+        return r.items||[];
+      },
+      async saveItem(userId,item){
+        const r=await apiReq('POST','/api/vault/items',item);
+        return r.item;
+      },
+      async getItem(userId,itemId,kind){
+        const k=kind||cachedItems.find(x=>x.id===itemId)?.kind||'hikaye';
+        const r=await apiReq('GET',`/api/vault/items/${encodeURIComponent(k)}/${encodeURIComponent(itemId)}`);
+        return r.item||null;
+      },
+      async deleteItem(userId,itemId,kind){
+        const k=kind||cachedItems.find(x=>x.id===itemId)?.kind||'hikaye';
+        await apiReq('DELETE',`/api/vault/items/${encodeURIComponent(k)}/${encodeURIComponent(itemId)}`);
+        return true;
+      },
+      async saveAutosave(userId,bundle){
+        await apiReq('PUT','/api/vault/autosave',{data:bundle});
+        return true;
+      },
+      async loadAutosave(){
+        const r=await apiReq('GET','/api/vault/autosave');
+        return r.data||null;
+      },
+      async listRooms(username){
+        try{
+          const r=await apiReq('GET','/api/rooms');
+          let srvRooms=r.rooms||[];
+          const localList=await localRoomsFallback.listRooms(username);
+          if(localList.length){
+            const srvCodes=new Set(srvRooms.map(x=>x.code));
+            let migrated=false;
+            const pendingLocal=[];
+            for(const lr of localList){
+              if(!lr||!lr.code)continue;
+              if(srvCodes.has(lr.code)){
+                await localRoomsFallback.deleteRoom(username,lr.code);
+                continue;
+              }
+              if(lr.owner===username){
+                try{
+                  await apiReq('POST','/api/rooms',{code:lr.code,name:lr.name});
+                  if(!lr.isActive){
+                    await apiReq('POST',`/api/rooms/${encodeURIComponent(lr.code)}/heartbeat`,{active:false}).catch(()=>{});
+                  }
+                  for(const mem of (lr.members||[])){
+                    if(mem&&mem!==username){
+                      await apiReq('POST',`/api/rooms/${encodeURIComponent(lr.code)}/members`,{username:mem}).catch(()=>{});
+                    }
+                  }
+                  await localRoomsFallback.deleteRoom(username,lr.code);
+                  migrated=true;
+                }catch(e){
+                  if(/403|başka bir kullanıcıya ait/.test(e?.message||''))await localRoomsFallback.deleteRoom(username,lr.code);
+                  else pendingLocal.push(lr);
+                }
+              }else{
+                try{
+                  await apiReq('POST',`/api/rooms/${encodeURIComponent(lr.code)}/members`,{username});
+                  await localRoomsFallback.deleteRoom(username,lr.code);
+                  migrated=true;
+                }catch(_){
+                  pendingLocal.push(lr);
+                }
+              }
+            }
+            if(migrated){
+              const r2=await apiReq('GET','/api/rooms');
+              srvRooms=r2.rooms||[];
+            }
+            if(pendingLocal.length){
+              const seen=new Set(srvRooms.map(x=>x.code));
+              srvRooms=[...srvRooms,...pendingLocal.filter(x=>!seen.has(x.code))]
+                .sort((a,b)=>(b.isActive-a.isActive)||((b.updatedAt||0)-(a.updatedAt||0)));
+            }
+          }
+          return srvRooms;
+        }
+        catch(_){return localRoomsFallback.listRooms(username)}
+      },
+      async upsertRoom(username,code,name){
+        try{const r=await apiReq('POST','/api/rooms',{code,name});return r.room}
+        catch(_){return localRoomsFallback.upsertRoom(username,code,name)}
+      },
+      async roomHeartbeat(username,code,active=true){
+        try{const r=await apiReq('POST',`/api/rooms/${encodeURIComponent(code)}/heartbeat`,{active});return r.room}
+        catch(_){return localRoomsFallback.roomHeartbeat(username,code,active)}
+      },
+      async addRoomMember(username,code,memberUsername){
+        try{const r=await apiReq('POST',`/api/rooms/${encodeURIComponent(code)}/members`,{username:memberUsername||username});return r.room}
+        catch(e){
+          if(/404|Bilinmeyen API/.test(e?.message||''))return localRoomsFallback.addRoomMember(username,code,memberUsername);
+          throw e;
+        }
+      },
+      async removeRoomMember(username,code,memberUsername){
+        try{const r=await apiReq('DELETE',`/api/rooms/${encodeURIComponent(code)}/members/${encodeURIComponent(memberUsername)}`);return r.room}
+        catch(_){return localRoomsFallback.removeRoomMember(username,code,memberUsername)}
+      },
+      async deleteRoom(username,code){
+        try{await apiReq('DELETE',`/api/rooms/${encodeURIComponent(code)}`);await localRoomsFallback.deleteRoom(username,code);return true}
+        catch(_){return localRoomsFallback.deleteRoom(username,code)}
+      }
+    };
+  }
+
+  let serverHasRelay=false;
+  async function probeServer(baseUrl=''){
+    if(typeof fetch!=='function')return false;
+    const clean=String(baseUrl||'').replace(/\/+$/,'');
+    try{
+      const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+      const t=ctrl?setTimeout(()=>ctrl.abort(),2500):0;
+      const res=await fetch(clean+'/api/health',{cache:'no-store',signal:ctrl?ctrl.signal:undefined});
+      if(t)clearTimeout(t);
+      if(!res.ok)return false;
+      const j=await res.json();
+      if(j&&j.ok&&j.provider==='server-fs'){
+        serverHasRelay=!!j.relay;
+        return true;
+      }
+      return false;
+    }catch(_){return false}
+  }
+
+  async function connectServer(customUrl=''){
+    const clean=String(customUrl||'').trim().replace(/\/+$/,'');
+    const ok=await probeServer(clean);
+    if(!ok)return false;
+    try{
+      if(clean)localStorage.setItem(SRV_URL_KEY,clean);
+      else localStorage.removeItem(SRV_URL_KEY);
+    }catch(_){}
+    provider=createServerProvider(clean);
+    currentUser=null;cachedItems=[];
+    const sess=await provider.getSession();
+    if(sess){
+      currentUser=sess;
+      syncOnlineProfile();
+      await refreshVaultList();
+      if(provider.listRooms)provider.listRooms(sess.username).catch(()=>{});
+      if(ready)await restoreUserWorkspace(sess);
+    }
+    syncProfileUI();
+    await renderQuickAccounts();
+    emitAuth();
+    return true;
+  }
+
+  function disconnectServerToLocal(){
+    try{localStorage.removeItem(SRV_URL_KEY)}catch(_){}
+    provider=createLocalProvider();
+    currentUser=null;cachedItems=[];
+    syncProfileUI();
+    renderQuickAccounts();
+    emitAuth();
+  }
+
+  function emitAuth(){
+    authListeners.forEach(fn=>{try{fn(currentUser)}catch(e){console.error(e)}});
+  }
+
+  function syncOnlineProfile(){
+    if(currentUser&&typeof HaritaNet!=='undefined'&&HaritaNet.setProfile){
+      HaritaNet.setProfile({name:currentUser.displayName||currentUser.username,color:currentUser.color});
+    }
+  }
+
+  function resetToCleanWorkspace(){
+    if(typeof stop==='function')stop();
+    const f=fresh();
+    ensureIds(f);
+    S=f;N=64;
+    if($('mapName'))$('mapName').value=S.mapName||'';
+    if($('storyName'))$('storyName').value=S.storyName||'';
+    if(typeof rebuildMapObjTools==='function')rebuildMapObjTools();
+    if(typeof syncWorldUI==='function')syncWorldUI();
+    pathCache.clear();hist=[];wipe();build();story();
+  }
+
+  /* ─── Kaydetme / Yükleme İşlemleri ─── */
+  function buildPayloadForKind(kind){
+    if(kind==='mod'){
+      const info=typeof HaritaMods!=='undefined'&&HaritaMods.getActiveCode?HaritaMods.getActiveCode():null;
+      if(!info||!info.code)return null;
+      return {
+        data:{kind:'mod',id:info.id,name:info.name||info.id,icon:info.icon||'🧩',version:info.version||'',source:info.source||'',code:info.code},
+        size:Math.max(1,Math.round(info.code.length/1024)),
+        eventsCount:0,worldsCount:1,
+        defaultName:info.name||info.id||'Modum',
+        suggestedId:'mod_'+String(info.id||'custom').replace(/[^a-zA-Z0-9_-]/g,'')
+      };
+    }
+    if(kind==='harita'){
+      const data=packMap(S);
+      return {data,size:data.size||N,eventsCount:0,worldsCount:1,defaultName:S.mapName||'Haritam'};
+    }
+    if(kind==='olay'){
+      const data=packStory(S);
+      return {data,size:data.mapSize||N,eventsCount:(S.events||[]).length,worldsCount:(S.worlds||[]).length||1,defaultName:S.storyName||'Olay Haritam'};
+    }
+    const data=packBundle(S);
+    return {data,size:data.map?.size||N,eventsCount:(S.events||[]).length,worldsCount:(S.worlds||[]).length||1,defaultName:S.storyName||S.mapName||'Hikâyem'};
+  }
+
+  async function saveCurrentToVault(kind='hikaye',customName='',overwriteId=null){
+    if(!currentUser){openProfileDialog('login');setProfNotice('Kendi alanına kaydetmek için giriş yap veya hesap oluştur.',true);return null}
+    const built=buildPayloadForKind(kind);
+    if(!built){
+      setProfNotice('Kaydetmek için önce Mod sekmesinden bir harici mod yükle.',true);
+      return null;
+    }
+    const name=String(customName||built.defaultName).trim()||built.defaultName;
+    try{
+      const meta=await provider.saveItem(currentUser.id,{
+        id:overwriteId||built.suggestedId||undefined,
+        kind,name,
+        size:built.size,
+        eventsCount:built.eventsCount,
+        worldsCount:built.worldsCount,
+        data:built.data
+      });
+      await refreshVaultList();
+      const km=KIND_META[kind]||KIND_META.hikaye;
+      setProfNotice(`${km.icon} "${meta.name}" kişisel alanına kaydedildi!`);
+      if($('status'))$('status').textContent=`👤 ${currentUser.displayName}: ${km.label} kaydedildi ("${meta.name}")`;
+      return meta;
+    }catch(e){
+      setProfNotice('Kaydedilemedi: '+(e?.message||e),true);
+      return null;
+    }
+  }
+
+  async function saveModToVault(info){
+    if(!currentUser||!info||!info.code)return null;
+    try{
+      const id='mod_'+String(info.id||'custom').replace(/[^a-zA-Z0-9_-]/g,'');
+      const meta=await provider.saveItem(currentUser.id,{
+        id,
+        kind:'mod',
+        name:info.name||info.id||'Özel Mod',
+        size:Math.max(1,Math.round(info.code.length/1024)),
+        eventsCount:0,worldsCount:1,
+        data:{kind:'mod',id:info.id,name:info.name||info.id,icon:info.icon||'🧩',version:info.version||'',source:info.source||'',code:info.code}
+      });
+      await refreshVaultList();
+      return meta;
+    }catch(_){return null}
+  }
+
+  async function loadItemFromVault(itemId,kind=null){
+    if(!currentUser)return false;
+    const k=kind||cachedItems.find(x=>x.id===itemId)?.kind;
+    const rec=await provider.getItem(currentUser.id,itemId,k);
+    if(!rec||!rec.data){setProfNotice('Kayıt bulunamadı.',true);return false}
+    if(rec.kind==='mod'){
+      if(typeof HaritaMods==='undefined'||!rec.data.code){setProfNotice('Mod yükleyici hazır değil.',true);return false}
+      const def=HaritaMods.loadFromCode(rec.data.code,rec.data.source||(rec.name+'.js'),false);
+      if(def){
+        if(typeof setMode==='function')setMode('mod');
+        if($('profileDlg')?.open)$('profileDlg').close();
+        if($('status'))$('status').textContent=`👤 ${currentUser.displayName} mod alanından yüklendi: ${rec.data.icon||'🧩'} ${rec.name}`;
+        return true;
+      }
+      return false;
+    }
+    const hint=rec.kind==='harita'?'map':rec.kind==='olay'?'story':'bundle';
+    const ok=typeof importJsonObject==='function'&&importJsonObject(rec.data,hint,rec.name);
+    if(ok){
+      if(typeof draw==='function')draw();
+      if($('profileDlg')?.open)$('profileDlg').close();
+      const km=KIND_META[rec.kind]||KIND_META.hikaye;
+      if($('status'))$('status').textContent=`👤 ${currentUser.displayName} alanından yüklendi: ${km.icon} ${rec.name}`;
+    }
+    return ok;
+  }
+
+  async function deleteItemFromVault(itemId,kind=null){
+    if(!currentUser)return false;
+    const k=kind||cachedItems.find(x=>x.id===itemId)?.kind;
+    await provider.deleteItem(currentUser.id,itemId,k);
+    await refreshVaultList();
+    setProfNotice('Kayıt kişisel alanından silindi.');
+    return true;
+  }
+
+  async function exportUserBackup(){
+    if(!currentUser)return false;
+    const metas=await provider.listItems(currentUser.id,'all');
+    const items=[];
+    for(const m of metas){
+      const full=await provider.getItem(currentUser.id,m.id,m.kind);
+      if(full)items.push(full);
+    }
+    const backup={kind:'harita_profile_backup',v:1,exportedAt:Date.now(),user:currentUser,items};
+    const fn=`profil-${slug(currentUser.username,'kullanici')}.json`;
+    if(typeof downloadFile==='function')downloadFile(fn,JSON.stringify(backup,null,2),'application/json');
+    setProfNotice(`Profil yedeği indirildi (${items.length} kayıt).`);
+    return true;
+  }
+
+  async function importUserBackupFile(file){
+    if(!currentUser||!file)return 0;
+    try{
+      const parsed=JSON.parse(await file.text());
+      const arr=Array.isArray(parsed?.items)?parsed.items:[];
+      let n=0;
+      for(const it of arr){
+        if(!it||!it.data)continue;
+        await provider.saveItem(currentUser.id,{
+          kind:it.kind||'hikaye',
+          name:it.name||'Yedek Kayıt',
+          size:it.size||64,
+          eventsCount:it.eventsCount||0,
+          worldsCount:it.worldsCount||1,
+          data:it.data
+        });
+        n++;
+      }
+      await refreshVaultList();
+      setProfNotice(`Yedekten ${n} kayıt kişisel alanına aktarıldı!`);
+      return n;
+    }catch(e){
+      setProfNotice('Yedek dosyası okunamadı.',true);
+      return 0;
+    }
+  }
+
+  /* ─── Kullanıcı Bazlı Otomatik Kayıt İzolasyonu ─── */
+  function queueUserAutosave(){
+    if(!currentUser||!ready)return;
+    clearTimeout(autosaveTimer);
+    autosaveTimer=setTimeout(async()=>{
+      if(!currentUser||!ready)return;
+      try{await provider.saveAutosave(currentUser.id,packBundle(S))}catch(e){}
+    },650);
+  }
+
+  async function restoreUserWorkspace(user){
+    if(!user||!ready)return;
+    try{
+      const saved=await provider.loadAutosave(user.id);
+      if(saved&&typeof importJsonObject==='function'){
+        importJsonObject(saved,'bundle',saved.name||'Çalışma Alanım');
+        if($('status'))$('status').textContent=`👤 Hoş geldin ${user.displayName} — kişisel çalışma alanın yüklendi`;
+      }else{
+        resetToCleanWorkspace();
+        if($('status'))$('status').textContent=`👤 Hoş geldin ${user.displayName} — yeni kişisel çalışma alanı hazır`;
+      }
+    }catch(e){}
+  }
+
+  let initDoneProm=null;
+  async function ensureServerDetected(){
+    if(provider.name==='server-fs')return true;
+    let savedUrl='';
+    try{savedUrl=localStorage.getItem(SRV_URL_KEY)||''}catch(_){}
+    const candidates=[];
+    if(savedUrl)candidates.push(savedUrl);
+    const proto=typeof location!=='undefined'?location.protocol:'';
+    if(proto==='http:'||proto==='https:')candidates.push('');
+    else if(proto==='file:')candidates.push('http://localhost:3000');
+    for(const url of candidates){
+      if(await probeServer(url)){
+        provider=createServerProvider(url);
+        syncProfileUI();
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /* ─── Auth İşlemleri ─── */
+  async function registerUser(username,password,displayName,color,email=''){
+    if(provider.name==='local-hybrid')await ensureServerDetected();
+    const user=await provider.register(username,password,displayName,color,email);
+    currentUser=user;
+    syncOnlineProfile();
+    await restoreUserWorkspace(user);
+    await refreshVaultList();
+    if(provider.listRooms)provider.listRooms(user.username).catch(()=>{});
+    syncProfileUI();
+    emitAuth();
+    return user;
+  }
+
+  async function requestPasswordReset(email){
+    if(provider.name==='local-hybrid')await ensureServerDetected();
+    return provider.requestReset(email);
+  }
+  async function confirmPasswordReset(token,newPass){
+    if(provider.name==='local-hybrid')await ensureServerDetected();
+    return provider.confirmReset(token,newPass);
+  }
+
+  async function loginUser(username,password){
+    if(provider.name==='local-hybrid')await ensureServerDetected();
+    const user=await provider.login(username,password);
+    currentUser=user;
+    syncOnlineProfile();
+    await restoreUserWorkspace(user);
+    await refreshVaultList();
+    if(provider.listRooms)provider.listRooms(user.username).catch(()=>{});
+    syncProfileUI();
+    emitAuth();
+    return user;
+  }
+
+  async function logoutUser(){
+    if(currentUser&&ready){
+      clearTimeout(autosaveTimer);
+      try{await provider.saveAutosave(currentUser.id,packBundle(S))}catch(e){}
+    }
+    await provider.logout();
+    currentUser=null;
+    cachedItems=[];
+    resetToCleanWorkspace();
+    syncProfileUI();
+    emitAuth();
+    if($('status'))$('status').textContent='Oturum kapatıldı — temiz çalışma alanı';
+  }
+
+  /* ─── UI Senkronizasyonu ─── */
+  function setProfNotice(text,isErr=false){
+    const el=$('profNotice');if(!el)return;
+    el.textContent=text||'';
+    el.hidden=!text;
+    el.classList.toggle('err',!!isErr);
+  }
+
+  async function renderQuickAccounts(){
+    const host=$('profQuickUsers');if(!host)return;
+    host.textContent='';
+    if(!provider.listPublicUsers)return;
+    const users=await provider.listPublicUsers();
+    if(!users.length){host.hidden=true;return}
+    host.hidden=false;
+    const lbl=document.createElement('span');
+    lbl.className='mute';lbl.style.fontSize='11.5px';lbl.textContent='Kayıtlı hesaplar:';
+    host.appendChild(lbl);
+    users.forEach(u=>{
+      const b=document.createElement('button');
+      b.type='button';b.className='profChip';
+      const d=document.createElement('i');d.className='netDot';d.style.background=u.color||'#2d68c4';
+      b.append(d,`@${u.username}`);
+      b.onclick=()=>{
+        authMode='login';syncAuthTabs();
+        if($('profLoginUser'))$('profLoginUser').value=u.username;
+        if($('profLoginPass'))$('profLoginPass').focus();
+      };
+      host.appendChild(b);
+    });
+  }
+
+  function syncAuthTabs(){
+    if($('profTabLogin'))$('profTabLogin').classList.toggle('on',authMode==='login');
+    if($('profTabReg'))$('profTabReg').classList.toggle('on',authMode==='register');
+    if($('profLoginForm'))$('profLoginForm').hidden=authMode!=='login';
+    if($('profRegForm'))$('profRegForm').hidden=authMode!=='register';
+    if($('profForgotForm'))$('profForgotForm').hidden=authMode!=='forgot';
+    if($('profResetForm'))$('profResetForm').hidden=authMode!=='reset';
+  }
+
+  async function refreshVaultList(){
+    if(!currentUser){cachedItems=[];renderVaultList();return}
+    cachedItems=await provider.listItems(currentUser.id,'all');
+    renderVaultList();
+  }
+
+  function renderVaultList(){
+    const list=$('profList');if(!list)return;
+    const q=String($('profSearch')?.value||'').trim().toLowerCase();
+    const counts={hikaye:0,harita:0,olay:0,mod:0};
+    cachedItems.forEach(it=>{if(counts[it.kind]!=null)counts[it.kind]++});
+    if($('profStats')){
+      $('profStats').textContent=`📦 ${counts.hikaye} Hikâye · 🗺 ${counts.harita} Harita · 📅 ${counts.olay} Olay · 🧩 ${counts.mod} Mod`;
+    }
+    const filtered=cachedItems.filter(it=>{
+      if(activeTab!=='all'&&it.kind!==activeTab)return false;
+      if(q&&!it.name.toLowerCase().includes(q))return false;
+      return true;
+    });
+    list.textContent='';
+    if(!filtered.length){
+      const emp=document.createElement('div');
+      emp.className='mute';emp.style.padding='18px 8px';emp.style.textAlign='center';emp.style.fontSize='13px';
+      emp.textContent=cachedItems.length?'Aramana uyan kayıt yok.':'Kişisel alanında henüz kayıt yok — yukarıdaki düğmelerden ilk haritanı veya hikâyeni kaydet!';
+      list.appendChild(emp);
+      return;
+    }
+    filtered.forEach(it=>{
+      const km=KIND_META[it.kind]||KIND_META.hikaye;
+      const dtStr=it.updatedAt?new Date(it.updatedAt).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+      const row=document.createElement('div');row.className='profItem';
+      const info=document.createElement('div');info.className='profItemMeta';
+      const title=document.createElement('b');title.textContent=`${km.icon} ${it.name}`;
+      const sub=document.createElement('small');sub.className='mute';
+      const parts=[km.label];
+      if(it.kind==='mod'){if(it.size)parts.push(`${it.size} KB`)}
+      else if(it.size)parts.push(`${it.size}×${it.size}`);
+      if(it.eventsCount)parts.push(`${it.eventsCount} olay`);
+      if(dtStr)parts.push(dtStr);
+      sub.textContent=parts.join(' · ');
+      info.append(title,sub);
+
+      const acts=document.createElement('div');acts.className='profItemActs';
+      const openB=document.createElement('button');openB.type='button';openB.className='on';openB.textContent=it.kind==='mod'?'Yükle':'Aç';
+      openB.onclick=()=>loadItemFromVault(it.id,it.kind);
+      const updB=document.createElement('button');updB.type='button';updB.textContent='Güncelle';updB.title='Mevcut çalışmayı bu kaydın üzerine yaz';
+      updB.onclick=()=>saveCurrentToVault(it.kind,it.name,it.id);
+      const dlB=document.createElement('button');dlB.type='button';dlB.textContent='⬇';dlB.title='Dosya olarak indir';
+      dlB.onclick=async()=>{
+        const full=await provider.getItem(currentUser.id,it.id,it.kind);
+        if(full&&full.data&&typeof downloadFile==='function'){
+          if(it.kind==='mod'&&full.data.code)downloadFile(slug(it.name,'mod')+'.js',full.data.code,'application/javascript');
+          else downloadFile(slug(it.name,it.kind)+km.ext,JSON.stringify(full.data,null,2),'application/json');
+        }
+      };
+      const delB=document.createElement('button');delB.type='button';delB.className='bad';delB.textContent='✕';delB.title='Sil';
+      delB.onclick=()=>deleteItemFromVault(it.id,it.kind);
+      acts.append(openB,updB,dlB,delB);
+      row.append(info,acts);
+      list.appendChild(row);
+    });
+  }
+
+  function syncProfileUI(){
+    const btn=$('profileBtn');
+    if(btn){
+      btn.classList.toggle('on',!!currentUser);
+      btn.textContent=currentUser?`👤 ${currentUser.displayName}`:'👤 Giriş Yap';
+    }
+    if($('profAuthBox'))$('profAuthBox').hidden=!!currentUser;
+    if($('profVaultBox'))$('profVaultBox').hidden=!currentUser;
+    if($('profLogoutBtn'))$('profLogoutBtn').hidden=!currentUser;
+    if($('profBackupWrap'))$('profBackupWrap').hidden=!currentUser;
+    if($('profProviderBadge'))$('profProviderBadge').textContent=(provider.name==='server-fs'?'🌐 ':'💾 ')+(provider.label||provider.name);
+    if($('profSrvUrl')&&!$('profSrvUrl').value){
+      try{$('profSrvUrl').value=localStorage.getItem(SRV_URL_KEY)||''}catch(_){}
+    }
+    if($('profSrvLocalBtn'))$('profSrvLocalBtn').hidden=provider.name!=='server-fs';
+    if(currentUser){
+      if($('profUserTitle'))$('profUserTitle').textContent=`${currentUser.displayName} (@${currentUser.username})${currentUser.email?` · ${currentUser.email}`:''}`;
+      if($('profUserDot'))$('profUserDot').style.background=currentUser.color||'#2d68c4';
+      if($('profSaveName')&&!$('profSaveName').value){
+        $('profSaveName').value=S.storyName||S.mapName||'Yeni Çalışma';
+      }
+    }
+    if($('saveToProfMeta')){
+      $('saveToProfMeta').textContent=currentUser
+        ?`@${currentUser.username} kişisel alanına kaydet`
+        :'Giriş yaparak kendi alanına kaydet';
+    }
+    if($('loadFromProfMeta')){
+      $('loadFromProfMeta').textContent=currentUser
+        ?`@${currentUser.username} kayıtlı harita, olay ve hikâyeleri`
+        :'Giriş yaparak kendi kayıtlarını aç';
+    }
+    [...($('profFilterTabs')?.children||[])].forEach(b=>{
+      b.classList.toggle('on',b.dataset?.kind===activeTab);
+    });
+    syncAuthTabs();
+  }
+
+  async function openProfileDialog(preferMode='login'){
+    const dlg=$('profileDlg');if(!dlg)return;
+    setProfNotice('');
+    if(!currentUser){
+      if(initDoneProm)await initDoneProm;
+      if(provider.name==='local-hybrid')await ensureServerDetected();
+      authMode=preferMode;
+      await renderQuickAccounts();
+    }else{
+      if($('profSaveName'))$('profSaveName').value=S.storyName||S.mapName||'Yeni Çalışma';
+      await refreshVaultList();
+    }
+    syncProfileUI();
+    if(!dlg.open)dlg.showModal();
+  }
+
+  /* ─── UI Olay Bağlantıları ─── */
+  function wireUI(){
+    if($('profileBtn'))$('profileBtn').onclick=()=>openProfileDialog('login');
+    if($('profShut'))$('profShut').onclick=()=>$('profileDlg')?.close();
+    if($('profTabLogin'))$('profTabLogin').onclick=()=>{authMode='login';setProfNotice('');syncAuthTabs()};
+    if($('profTabReg'))$('profTabReg').onclick=()=>{authMode='register';setProfNotice('');syncAuthTabs()};
+
+    const doLogin=async()=>{
+      setProfNotice('');
+      try{
+        await loginUser($('profLoginUser')?.value,$('profLoginPass')?.value);
+        if($('profLoginPass'))$('profLoginPass').value='';
+        setProfNotice(`Hoş geldin ${currentUser.displayName}!`);
+      }catch(e){setProfNotice(e?.message||String(e),true)}
+    };
+    const doReg=async()=>{
+      setProfNotice('');
+      const em=$('profRegEmail')?.value||'';
+      if(!isValidEmail(em)){setProfNotice('Lütfen geçerli bir e-posta adresi girin (ör. ad@alan.com).',true);return}
+      const p1=$('profRegPass')?.value||'',p2=$('profRegPass2')?.value||'';
+      if(p1!==p2){setProfNotice('Şifreler eşleşmiyor.',true);return}
+      try{
+        await registerUser($('profRegUser')?.value,p1,$('profRegName')?.value,$('profRegColor')?.value,em);
+        if($('profRegPass'))$('profRegPass').value='';
+        if($('profRegPass2'))$('profRegPass2').value='';
+        setProfNotice(`Hesap oluşturuldu! Hoş geldin ${currentUser.displayName}.`);
+      }catch(e){setProfNotice(e?.message||String(e),true)}
+    };
+    const doForgot=async()=>{
+      setProfNotice('');
+      const devBox=$('profDevResetWrap');
+      if(devBox){devBox.hidden=true;devBox.textContent=''}
+      const em=$('profForgotEmail')?.value||'';
+      if(!isValidEmail(em)){setProfNotice('Lütfen geçerli bir e-posta adresi girin.',true);return}
+      try{
+        const res=await requestPasswordReset(em);
+        setProfNotice(res.message||'Sıfırlama bağlantısı gönderildi.');
+        if(res.devResetUrl&&devBox){
+          devBox.textContent='';
+          const sp=document.createElement('span');sp.textContent='Test sıfırlama bağlantısı: ';
+          const a=document.createElement('a');a.href=res.devResetUrl;a.textContent='🔐 Şifreyi Sıfırla';a.style.fontWeight='700';
+          a.onclick=ev=>{
+            ev.preventDefault();
+            try{
+              const u=new URL(res.devResetUrl);
+              pendingResetToken=u.searchParams.get('reset')||'';
+              authMode='reset';syncAuthTabs();setProfNotice('');
+            }catch(_){location.href=res.devResetUrl}
+          };
+          devBox.append(sp,a);
+          devBox.hidden=false;
+        }
+      }catch(e){setProfNotice(e?.message||String(e),true)}
+    };
+    const doReset=async()=>{
+      setProfNotice('');
+      const p1=$('profResetPass')?.value||'',p2=$('profResetPass2')?.value||'';
+      if(p1.length<4){setProfNotice('Yeni şifre en az 4 karakter olmalı.',true);return}
+      if(p1!==p2){setProfNotice('Şifreler eşleşmiyor.',true);return}
+      try{
+        const res=await confirmPasswordReset(pendingResetToken,p1);
+        pendingResetToken='';
+        if($('profResetPass'))$('profResetPass').value='';
+        if($('profResetPass2'))$('profResetPass2').value='';
+        try{
+          const u=new URL(location.href);u.searchParams.delete('reset');
+          history.replaceState(null,'',u.toString());
+        }catch(_){}
+        authMode='login';syncAuthTabs();
+        if(res.username&&$('profLoginUser'))$('profLoginUser').value=res.username;
+        setProfNotice(res.message||'Şifren güncellendi! Yeni şifrenle giriş yapabilirsin.');
+      }catch(e){setProfNotice(e?.message||String(e),true)}
+    };
+    if($('profLoginSubmit'))$('profLoginSubmit').onclick=doLogin;
+    if($('profRegSubmit'))$('profRegSubmit').onclick=doReg;
+    if($('profForgotLink'))$('profForgotLink').onclick=()=>{authMode='forgot';setProfNotice('');if($('profDevResetWrap'))$('profDevResetWrap').hidden=true;syncAuthTabs()};
+    if($('profForgotBack'))$('profForgotBack').onclick=()=>{authMode='login';setProfNotice('');syncAuthTabs()};
+    if($('profForgotSubmit'))$('profForgotSubmit').onclick=doForgot;
+    if($('profForgotEmail'))$('profForgotEmail').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doForgot()}};
+    if($('profResetSubmit'))$('profResetSubmit').onclick=doReset;
+    if($('profResetBack'))$('profResetBack').onclick=()=>{pendingResetToken='';authMode='login';setProfNotice('');syncAuthTabs()};
+    if($('profResetPass2'))$('profResetPass2').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doReset()}};
+    if($('profLoginPass'))$('profLoginPass').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doLogin()}};
+    if($('profRegPass2'))$('profRegPass2').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();doReg()}};
+    if($('profLogoutBtn'))$('profLogoutBtn').onclick=()=>logoutUser();
+
+    if($('profSaveHikaye'))$('profSaveHikaye').onclick=()=>saveCurrentToVault('hikaye',$('profSaveName')?.value);
+    if($('profSaveHarita'))$('profSaveHarita').onclick=()=>saveCurrentToVault('harita',$('profSaveName')?.value);
+    if($('profSaveOlay'))$('profSaveOlay').onclick=()=>saveCurrentToVault('olay',$('profSaveName')?.value);
+    if($('profSaveMod'))$('profSaveMod').onclick=()=>saveCurrentToVault('mod',$('profSaveName')?.value);
+
+    [...($('profFilterTabs')?.children||[])].forEach(b=>{
+      b.onclick=()=>{activeTab=b.dataset?.kind||'all';syncProfileUI();renderVaultList()};
+    });
+    if($('profSearch'))$('profSearch').oninput=()=>renderVaultList();
+    if($('profExportBtn'))$('profExportBtn').onclick=()=>exportUserBackup();
+    if($('profImportBtn'))$('profImportBtn').onclick=()=>$('profImportFile')?.click();
+    if($('profImportFile'))$('profImportFile').onchange=async e=>{
+      const f=e.target.files?.[0];
+      if(f)await importUserBackupFile(f);
+      e.target.value='';
+    };
+
+    /* Mevcut Kaydet & Yükle diyaloglarından tek tıkla profile erişim */
+    if($('saveToProfBtn'))$('saveToProfBtn').onclick=()=>{
+      if($('saveDlg')?.open)$('saveDlg').close();
+      openProfileDialog('login');
+    };
+    if($('loadFromProfBtn'))$('loadFromProfBtn').onclick=()=>{
+      if($('loadDlg')?.open)$('loadDlg').close();
+      openProfileDialog('login');
+    };
+    if($('profSrvConnectBtn'))$('profSrvConnectBtn').onclick=async()=>{
+      const url=$('profSrvUrl')?.value.trim()||'';
+      setProfNotice('Sunucu kontrol ediliyor…');
+      const ok=await connectServer(url);
+      if(ok)setProfNotice('🌐 Sunucu dosya sistemine bağlanıldı! Tüm hesap ve kayıtlar sunucu diskinde tutulacak.');
+      else setProfNotice('Sunucuya ulaşılamadı — "node server.js" çalıştığından ve adresin doğru olduğundan emin ol.',true);
+    };
+    if($('profSrvLocalBtn'))$('profSrvLocalBtn').onclick=()=>{
+      disconnectServerToLocal();
+      setProfNotice('Yerel tarayıcı kasasına geçildi.');
+    };
+  }
+
+  /* ─── Başlangıçta Sunucuyu Algıla & Oturumu Geri Yükle ─── */
+  async function initSession(){
+    try{
+      await ensureServerDetected();
+
+      /* URL'de ?reset=<token> varsa doğrudan şifre sıfırlama formunu aç */
+      try{
+        const q=new URLSearchParams(location.search||'');
+        const rt=(q.get('reset')||'').trim();
+        if(rt.length>=20){
+          pendingResetToken=rt;
+          authMode='reset';
+          currentUser=null;
+          syncProfileUI();
+          setTimeout(()=>{const dlg=$('profileDlg');if(dlg&&!dlg.open)dlg.showModal()},250);
+          return;
+        }
+      }catch(_){}
+
+      const sess=await provider.getSession();
+      if(sess){
+        currentUser=sess;
+        syncOnlineProfile();
+        await refreshVaultList();
+        if(provider.listRooms)provider.listRooms(sess.username).catch(()=>{});
+        syncProfileUI();
+        /* load() bitince kullanıcının son çalışma alanını yükle */
+        const tryRestore=()=>{
+          if(ready&&currentUser)restoreUserWorkspace(currentUser);
+          else if(currentUser)setTimeout(tryRestore,120);
+        };
+        setTimeout(tryRestore,60);
+      }
+    }catch(e){}
+  }
+
+  window.HaritaAuth={
+    getUser:()=>currentUser?{...currentUser}:null,
+    isLoggedIn:()=>!!currentUser,
+    register:registerUser,
+    login:loginUser,
+    logout:logoutUser,
+    requestReset:requestPasswordReset,
+    confirmReset:confirmPasswordReset,
+    openDialog:openProfileDialog,
+    onChange(fn){authListeners.add(fn);return ()=>authListeners.delete(fn)}
+  };
+  window.HaritaVault={
+    saveCurrent:saveCurrentToVault,
+    saveMod:saveModToVault,
+    loadItem:loadItemFromVault,
+    deleteItem:deleteItemFromVault,
+    listItems:async(kind='all')=>currentUser?provider.listItems(currentUser.id,kind):[],
+    listRooms:async()=>currentUser&&provider.listRooms?provider.listRooms(currentUser.username):[],
+    upsertRoom:async(code,name)=>currentUser&&provider.upsertRoom?provider.upsertRoom(currentUser.username,code,name):null,
+    roomHeartbeat:async(code,active=true)=>currentUser&&provider.roomHeartbeat?provider.roomHeartbeat(currentUser.username,code,active):null,
+    addRoomMember:async(code,memberUsername)=>currentUser&&provider.addRoomMember?provider.addRoomMember(currentUser.username,code,memberUsername):null,
+    removeRoomMember:async(code,memberUsername)=>currentUser&&provider.removeRoomMember?provider.removeRoomMember(currentUser.username,code,memberUsername):null,
+    deleteRoom:async(code)=>currentUser&&provider.deleteRoom?provider.deleteRoom(currentUser.username,code):false,
+    queueAutosave:queueUserAutosave,
+    exportBackup:exportUserBackup,
+    connectServer,
+    disconnectServerToLocal,
+    createServerProvider,
+    setProvider(customProvider){
+      if(customProvider&&typeof customProvider==='object'){
+        provider=customProvider;
+        syncProfileUI();
+      }
+    },
+    getProviderName:()=>provider.name,
+    getRelayBaseUrl:()=>provider.name==='server-fs'&&serverHasRelay?(provider.baseUrl||''):null
+  };
+
+  wireUI();
+  syncProfileUI();
+  initDoneProm=initSession();
+})();
 </script>
+
 
 
 

@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hikâye Haritası — Sunucu Kontrol Paneli</title>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#14171c;--panel:#1c2129;--card:#232934;--line:#313949;--txt:#ece9e2;--mute:#9aa3b2;
+  --acc:#4b8bf5;--ok:#34b878;--warn:#e5a93c;--bad:#e05260;
+}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 "Alegreya Sans",system-ui,sans-serif;background:var(--bg);color:var(--txt);min-height:100vh}
+button,input,select{font:inherit;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 10px}
+button{cursor:pointer;transition:border-color .12s,background .12s}
+button:hover{border-color:var(--acc);background:#293140}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.ok{background:var(--ok);border-color:var(--ok);color:#0f1d16;font-weight:600}
+button.bad{border-color:rgba(224,82,96,.5);color:#ff8692}
+button.bad:hover{background:rgba(224,82,96,.18);border-color:var(--bad)}
+input:focus,select:focus{outline:none;border-color:var(--acc)}
+h1,h2,h3{font-family:Alegreya,Georgia,serif;margin:0}
+.mute{color:var(--mute)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line);background:var(--panel)}
+.badge.ok{border-color:rgba(52,184,120,.5);color:#6be6a8}
+.badge.warn{border-color:rgba(229,169,60,.5);color:#f5cc74}
+
+/* Login Screen */
+#authGate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.authCard{width:min(430px,100%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 48px rgba(0,0,0,.4)}
+.notice{padding:8px 11px;border-radius:8px;font-size:13px;border:1px solid var(--line);background:var(--card)}
+.notice.err{border-color:var(--bad);color:#ff8e99}
+.notice.ok{border-color:var(--ok);color:#7ae8b2}
+
+/* Main App Layout */
+#app[hidden],#authGate[hidden]{display:none}
+#app{display:grid;grid-template-columns:228px 1fr;min-height:100vh}
+@media (max-width:860px){#app{grid-template-columns:1fr}}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:6px}
+.brand{padding:4px 8px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.brand h1{font-size:20px;line-height:1.15}
+.brand small{display:block;font-size:12px;color:var(--mute);margin-top:2px}
+nav.sideNav{display:flex;flex-direction:column;gap:4px}
+nav.sideNav button{text-align:left;padding:9px 11px;border:1px solid transparent;background:transparent;display:flex;align-items:center;gap:8px;font-size:14px}
+nav.sideNav button:hover{background:var(--card);border-color:var(--line)}
+nav.sideNav button.on{background:rgba(75,139,245,.18);border-color:var(--acc);color:#fff}
+.sideFoot{margin-top:auto;padding-top:10px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+main{padding:20px;overflow-x:hidden;display:flex;flex-direction:column;gap:16px;max-width:1280px;width:100%}
+.topBar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}
+.kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.kpi small{font-size:12px;color:var(--mute)}
+.kpi strong{font-size:24px;font-weight:700;line-height:1.15}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:15px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tblWrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+tr:hover td{background:rgba(255,255,255,.02)}
+.logList{max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+.logRow{padding:5px 8px;border-radius:6px;background:var(--card);display:flex;gap:8px;align-items:baseline}
+.logCat{font-weight:700;text-transform:uppercase;font-size:10.5px;padding:1px 6px;border-radius:4px;background:rgba(75,139,245,.2);color:#98c0ff}
+.logCat.mail{background:rgba(229,169,60,.22);color:#f5cc74}
+.logCat.admin{background:rgba(224,82,96,.22);color:#ff9aa4}
+.logCat.room{background:rgba(52,184,120,.22);color:#7ae8b2}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.grid2{grid-template-columns:1fr}}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:12px;color:var(--mute)}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:12px}
+.chip button{padding:0 4px;border:0;background:transparent;color:#ff8692;font-size:11px}
+iframe.previewFrame{width:100%;height:300px;border:1px solid var(--line);border-radius:8px;background:#fff}
+dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(460px,95vw);box-shadow:0 16px 48px rgba(0,0,0,.55)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+</style>
+</head>
+<body>
+
+<section id="authGate">
+  <div class="authCard">
+    <div>
+      <h1>🗺 Hikâye Haritası</h1>
+      <div class="mute" style="font-size:13.5px;margin-top:2px">Sunucu Yönetici Kontrol Paneli</div>
+    </div>
+    <div id="authErr" class="notice err" hidden></div>
+    <div class="field">
+      <label for="adminKeyIn">Yönetici Anahtarı (<code>storage/.admin-key</code> veya <code>ADMIN_KEY</code>)</label>
+      <input id="adminKeyIn" type="password" placeholder="Örn: ADM-A1B2C3D4E5F6" autocomplete="off">
+    </div>
+    <button id="adminLoginBtn" type="button" class="on">🔐 Kontrol Paneline Gir</button>
+    <div class="mute" style="font-size:12px;line-height:1.45">
+      💡 Yönetici anahtarını <code>node server.js</code> başlangıç terminalinde veya <code>storage/.admin-key</code> dosyasında görebilirsin.
+    </div>
+    <a href="/" class="mute" style="font-size:12.5px;text-decoration:none">← Ana Uygulamaya Dön</a>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <aside>
+    <div class="brand">
+      <h1>🗺 Kontrol Paneli</h1>
+      <small id="sideStatus">🟢 Sunucu Çevrimiçi</small>
+    </div>
+    <nav class="sideNav" id="sideNav">
+      <button type="button" data-tab="overview" class="on">📊 Genel Bakış</button>
+      <button type="button" data-tab="users">👥 Kullanıcılar</button>
+      <button type="button" data-tab="items">📁 Kayıtlar & Modlar</button>
+      <button type="button" data-tab="rooms">🌐 Kalıcı Odalar</button>
+      <button type="button" data-tab="outbox">📬 E-posta Test Kutusu</button>
+      <button type="button" data-tab="settings">⚙ E-posta & Ayarlar</button>
+    </nav>
+    <div class="sideFoot">
+      <a href="/" style="text-decoration:none"><button type="button" style="width:100%">🗺 Haritaya Git</button></a>
+      <button id="logoutBtn" type="button" class="bad" style="width:100%">🚪 Yönetici Çıkışı</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topBar">
+      <h2 id="pageTitle">📊 Genel Bakış</h2>
+      <div class="row">
+        <span id="toast" class="notice" hidden style="padding:4px 10px;font-size:12.5px"></span>
+        <button id="refreshBtn" type="button">↻ Yenile</button>
+      </div>
+    </div>
+
+    <!-- 1. GENEL BAKIŞ -->
+    <section id="tab-overview" class="tabPane">
+      <div class="kpiGrid" id="kpiGrid"></div>
+      <div class="card" style="margin-top:12px">
+        <div class="row" style="justify-content:space-between">
+          <h3>📜 Son Sunucu Aktiviteleri</h3>
+          <small class="mute" id="storagePathLbl"></small>
+        </div>
+        <div class="logList" id="logList"></div>
+      </div>
+    </section>
+
+    <!-- 2. KULLANICILAR -->
+    <section id="tab-users" class="tabPane" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h3>👥 Kayıtlı Kullanıcılar</h3>
+          <div class="row">
+            <input id="userSearch" placeholder="Kullanıcı veya e-posta ara…" style="min-width:200px">
+            <button id="openAddUserBtn" type="button" class="on">+ Yeni Kullanıcı</button>
+          </div>
+        </div>
+        <div class="tblWrap">
+          <table>
+            <thead><tr><th>Kullanıcı</th><th>E-posta</th><th>Kayıtlar</th><th>Disk</th><th>Kayıt Tarihi</th><th>İşlemler</th></tr></thead>
+            <tbody id="usersTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. KAYITLAR & MODLAR -->
+    <section id="tab-items" class="tabPane" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h3>📁 Kullanıcı Dosyaları & Modlar</h3>
+          <div class="row">
+            <select id="itemUserSel"><option value="">Tüm kullanıcılar</option></select>
+            <select id="itemKindSel">
+              <option value="all">Tüm türler</option>
+              <option value="hikaye">📦 Hikâye</option>
+              <option value="harita">🗺 Harita</option>
+              <option value="olay">📅 Olay</option>
+              <option value="mod">🧩 Mod</option>
+            </select>
+            <input id="itemSearch" placeholder="Kayıt adı ara…">
+          </div>
+        </div>
+        <div class="tblWrap">
+          <table>
+            <thead><tr><th>Kayıt</th><th>Tür</th><th>Kullanıcı</th><th>Boyut</th><th>Güncelleme</th><th>İşlemler</th></tr></thead>
+            <tbody id="itemsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. ODALAR -->
+    <section id="tab-rooms" class="tabPane" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h3>🌐 Profil Tabanlı Kalıcı Odalar</h3>
+          <span class="mute" style="font-size:12.5px">Kaynak: <code>storage/rooms.json</code></span>
+        </div>
+        <div class="tblWrap">
+          <table>
+            <thead><tr><th>Durum</th><th>Oda Adı & Kod</th><th>Sahip</th><th>Kayıtlı Üyeler</th><th>İşlemler</th></tr></thead>
+            <tbody id="roomsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. OUTBOX -->
+    <section id="tab-outbox" class="tabPane" hidden>
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <h3>📬 Yerel E-posta Test Kutusu (<code>storage/outbox/</code>)</h3>
+          <button id="clearOutboxBtn" type="button" class="bad">🗑 Tümünü Temizle</button>
+        </div>
+        <div class="grid2">
+          <div id="outboxList" class="logList" style="max-height:320px"></div>
+          <div>
+            <div class="mute" style="font-size:12px;margin-bottom:6px" id="outboxPrevTitle">Önizlemek için soldan bir e-posta seç</div>
+            <iframe id="outboxFrame" class="previewFrame" sandbox="allow-popups allow-same-origin"></iframe>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. AYARLAR -->
+    <section id="tab-settings" class="tabPane" hidden>
+      <div class="card">
+        <h3>⚙ Sunucu & E-posta (SMTP / Resend) Ayarları</h3>
+        <p class="mute" style="margin:0;font-size:13px">Buradan kaydettiğin ayarlar <code>storage/config.json</code> dosyasına yazılır ve sunucuyu yeniden başlatmadan hemen devreye girer.</p>
+        <div class="grid2">
+          <div class="field">
+            <label for="cfgPublicUrl">Genel Sunucu Adresi (PUBLIC_URL — şifre sıfırlama linkleri için)</label>
+            <input id="cfgPublicUrl" placeholder="Örn: https://hikaye.ornek.com (boş = otomatik)">
+          </div>
+          <div class="field">
+            <label for="cfgMailMode">E-posta Gönderim Modu</label>
+            <select id="cfgMailMode">
+              <option value="outbox">📬 Test Kutusu (Outbox — Gerçek mail göndermez)</option>
+              <option value="smtp">📨 SMTP (Gmail Uygulama Şifresi / Brevo / Özel)</option>
+              <option value="resend">⚡ Resend API (Ayda 3.000 ücretsiz)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="cfgMailFrom">Gönderen Adresi (MAIL_FROM)</label>
+            <input id="cfgMailFrom" placeholder="Hikâye Haritası <senin@gmail.com>">
+          </div>
+          <div class="field" id="grpResend">
+            <label for="cfgResendKey">Resend API Anahtarı <span id="lblResendSet" class="mute"></span></label>
+            <input id="cfgResendKey" type="password" placeholder="re_... (değiştirmek için yaz)">
+          </div>
+        </div>
+
+        <div class="grid2" id="grpSmtp">
+          <div class="field">
+            <label for="cfgSmtpHost">SMTP Sunucusu (Host)</label>
+            <input id="cfgSmtpHost" placeholder="Örn: smtp.gmail.com">
+          </div>
+          <div class="field">
+            <label for="cfgSmtpPort">SMTP Port (465 SSL veya 587 STARTTLS)</label>
+            <input id="cfgSmtpPort" type="number" value="465">
+          </div>
+          <div class="field">
+            <label for="cfgSmtpUser">SMTP Kullanıcı Adı (E-posta)</label>
+            <input id="cfgSmtpUser" placeholder="senin@gmail.com">
+          </div>
+          <div class="field">
+            <label for="cfgSmtpPass">SMTP Uygulama Şifresi <span id="lblSmtpSet" class="mute"></span></label>
+            <input id="cfgSmtpPass" type="password" placeholder="16 haneli şifre (değiştirmek için yaz)">
+          </div>
+        </div>
+
+        <div class="row">
+          <button id="saveCfgBtn" type="button" class="on">💾 Ayarları Kaydet</button>
+          <span style="flex:1"></span>
+          <input id="testMailTo" type="email" placeholder="Test alıcı e-postası" style="min-width:210px">
+          <button id="sendTestMailBtn" type="button" class="ok">📧 Test Maili Gönder</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Yeni Kullanıcı Diyaloğu -->
+<dialog id="addUserDlg">
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <h3>✨ Yeni Kullanıcı Oluştur</h3>
+    <div class="field"><label>Kullanıcı adı</label><input id="nuUser" placeholder="ör. mehmet"></div>
+    <div class="field"><label>Görünen ad</label><input id="nuName" placeholder="ör. Mehmet"></div>
+    <div class="field"><label>E-posta</label><input id="nuEmail" type="email" placeholder="mehmet@ornek.com"></div>
+    <div class="field"><label>Şifre</label><input id="nuPass" type="password" placeholder="En az 4 karakter"></div>
+    <div class="row" style="justify-content:flex-end;margin-top:6px">
+      <button type="button" id="nuCancel">İptal</button>
+      <button type="button" id="nuSubmit" class="on">Oluştur</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Şifre / Sıfırlama Linki Diyaloğu -->
+<dialog id="passDlg">
+  <div style="display:flex;flex-direction:column;gap:10px">
+    <h3 id="passDlgTitle">🔐 Şifre İşlemleri</h3>
+    <div class="field">
+      <label>Doğrudan yeni şifre ata</label>
+      <div class="row">
+        <input id="pdNewPass" type="password" placeholder="Yeni şifre (en az 4 karakter)" style="flex:1">
+        <button id="pdSetPassBtn" type="button" class="on">Şifreyi Ata</button>
+      </div>
+    </div>
+    <div style="border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+      <label class="mute" style="font-size:12px">Veya tek kullanımlık 30 dk geçerli sıfırlama bağlantısı üret:</label>
+      <div class="row">
+        <button id="pdGenLinkBtn" type="button">🔗 Sıfırlama Linki Üret</button>
+        <button id="pdSendMailBtn" type="button" class="ok">📧 E-posta ile Gönder</button>
+      </div>
+      <input id="pdLinkOut" readonly hidden style="font-family:monospace;font-size:12px">
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:4px">
+      <button type="button" id="pdClose">Kapat</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(function(){
+  const KEY_STORE='harita_admin_key_v1';
+  const $=id=>document.getElementById(id);
+  const KIND_TR={hikaye:'📦 Hikâye',harita:'🗺 Harita',olay:'📅 Olay',mod:'🧩 Mod'};
+  let adminKey=sessionStorage.getItem(KEY_STORE)||'';
+  let activeTab='overview',cachedUsers=[],cachedItems=[],cachedRooms=[],passTargetUser='';
+  let toastTimer=0;
+
+  function showToast(msg,isErr=false){
+    const t=$('toast');
+    t.textContent=msg;t.hidden=false;
+    t.className='notice '+(isErr?'err':'ok');
+    clearTimeout(toastTimer);
+    toastTimer=setTimeout(()=>{t.hidden=true},4000);
+  }
+  function fmtBytes(b){
+    if(!b)return '0 B';
+    if(b<1024)return b+' B';
+    if(b<1024*1024)return (b/1024).toFixed(1)+' KB';
+    return (b/1024/1024).toFixed(2)+' MB';
+  }
+  function fmtUptime(s){
+    const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
+    return h?`${h}sa ${m}dk`:m?`${m}dk ${sec}sn`:`${sec}sn`;
+  }
+  function fmtDate(ts){
+    return ts?new Date(ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+  }
+
+  async function api(method,path,body=null){
+    const headers={'X-Admin-Key':adminKey,'Accept':'application/json'};
+    if(body!==null)headers['Content-Type']='application/json';
+    const res=await fetch(path,{method,headers,body:body!==null?JSON.stringify(body):undefined,cache:'no-store'});
+    let j={};try{j=await res.json()}catch(_){}
+    if(!res.ok){
+      if(res.status===401){sessionStorage.removeItem(KEY_STORE);showGate(j.error||'Oturum geçersiz')}
+      throw new Error(j.error||('HTTP '+res.status));
+    }
+    return j;
+  }
+
+  function showGate(errMsg=''){
+    $('app').hidden=true;$('authGate').hidden=false;
+    const e=$('authErr');e.textContent=errMsg;e.hidden=!errMsg;
+  }
+  function showApp(){
+    $('authGate').hidden=true;$('app').hidden=false;
+    loadActiveTab();
+  }
+
+  async function tryLogin(key){
+    adminKey=String(key||'').trim();
+    if(!adminKey){showGate('Lütfen yönetici anahtarını girin.');return}
+    try{
+      await api('GET','/api/admin/overview');
+      sessionStorage.setItem(KEY_STORE,adminKey);
+      showApp();
+    }catch(e){showGate(e.message)}
+  }
+
+  async function loadOverview(){
+    const d=await api('GET','/api/admin/overview');
+    $('sideStatus').textContent=`🟢 Port ${d.port} · ${fmtUptime(d.uptimeSec)}`;
+    $('storagePathLbl').textContent=d.storageDir;
+    const kpis=[
+      ['Sunucu Durumu','🟢 Çevrimiçi',`${d.nodeVersion} · RAM ${d.memoryMb} MB · ${fmtUptime(d.uptimeSec)}`],
+      ['Kayıtlı Kullanıcı',String(d.usersCount),'storage/users/users.json'],
+      ['Toplam Kayıt',String(d.totalItems),`📦${d.itemCounts.hikaye} · 🗺${d.itemCounts.harita} · 📅${d.itemCounts.olay} · 🧩${d.itemCounts.mod}`],
+      ['Disk Kullanımı',fmtBytes(d.diskBytes),'Kullanıcı kasası + odalar'],
+      ['Kalıcı Odalar',`${d.roomsActive} / ${d.roomsTotal}`,'Aktif / Toplam oda'],
+      ['E-posta Modu',d.mailMode.toUpperCase(),d.mailConfigured?'✓ Gerçek mail aktif':`Test kutusu (${d.outboxCount} mail)`]
+    ];
+    const g=$('kpiGrid');g.textContent='';
+    kpis.forEach(([lbl,val,sub])=>{
+      const el=document.createElement('div');el.className='kpi';
+      el.innerHTML=`<small>${lbl}</small><strong>${val}</strong><small>${sub}</small>`;
+      g.appendChild(el);
+    });
+    const ll=$('logList');ll.textContent='';
+    if(!d.logs.length){ll.innerHTML='<div class="mute" style="padding:8px">Henüz aktivite kaydı yok.</div>';return}
+    d.logs.forEach(l=>{
+      const row=document.createElement('div');row.className='logRow';
+      const tm=document.createElement('span');tm.className='mute';tm.textContent=new Date(l.ts).toLocaleTimeString('tr-TR');
+      const cat=document.createElement('span');cat.className='logCat '+l.cat;cat.textContent=l.cat;
+      const msg=document.createElement('span');msg.textContent=l.msg;
+      row.append(tm,cat,msg);ll.appendChild(row);
+    });
+  }
+
+  async function loadUsers(){
+    const r=await api('GET','/api/admin/users');
+    cachedUsers=r.users||[];
+    renderUsers();
+  }
+  function renderUsers(){
+    const q=($('userSearch').value||'').trim().toLowerCase();
+    const tb=$('usersTbody');tb.textContent='';
+    const list=cachedUsers.filter(u=>!q||u.username.includes(q)||(u.displayName||'').toLowerCase().includes(q)||(u.email||'').toLowerCase().includes(q));
+    if(!list.length){tb.innerHTML='<tr><td colspan="6" class="mute">Kullanıcı bulunamadı.</td></tr>';return}
+    list.forEach(u=>{
+      const tr=document.createElement('tr');
+      const td1=document.createElement('td');
+      const dot=document.createElement('i');dot.className='dot';dot.style.background=u.color||'#4b8bf5';dot.style.marginRight='6px';
+      const b=document.createElement('b');b.textContent=u.displayName;
+      const sm=document.createElement('div');sm.className='mute';sm.style.fontSize='12px';sm.textContent='@'+u.username;
+      td1.append(dot,b,sm);
+
+      const td2=document.createElement('td');td2.textContent=u.email||'—';
+      const td3=document.createElement('td');td3.textContent=`📦${u.counts.hikaye} 🗺${u.counts.harita} 📅${u.counts.olay} 🧩${u.counts.mod}`;
+      const td4=document.createElement('td');td4.textContent=fmtBytes(u.diskBytes);
+      const td5=document.createElement('td');td5.textContent=fmtDate(u.createdAt);
+
+      const td6=document.createElement('td');td6.className='row';
+      const bFiles=document.createElement('button');bFiles.textContent='📁 Dosyalar';
+      bFiles.onclick=()=>{switchTab('items');$('itemUserSel').value=u.username;loadItems()};
+      const bPass=document.createElement('button');bPass.textContent='🔐 Şifre';
+      bPass.onclick=()=>{
+        passTargetUser=u.username;
+        $('passDlgTitle').textContent=`🔐 @${u.username} — Şifre İşlemleri`;
+        $('pdNewPass').value='';$('pdLinkOut').hidden=true;$('pdLinkOut').value='';
+        $('passDlg').showModal();
+      };
+      const bDel=document.createElement('button');bDel.className='bad';bDel.textContent='🗑';bDel.title='Kullanıcıyı ve tüm dosyalarını sil';
+      bDel.onclick=async()=>{
+        if(!confirm(`@${u.username} hesabı ve tüm kayıtlı harita/hikâye/mod dosyaları kalıcı olarak silinsin mi?`))return;
+        try{await api('DELETE','/api/admin/users/'+encodeURIComponent(u.username));showToast(`@${u.username} silindi`);loadUsers()}
+        catch(e){showToast(e.message,true)}
+      };
+      td6.append(bFiles,bPass,bDel);
+      tr.append(td1,td2,td3,td4,td5,td6);tb.appendChild(tr);
+    });
+  }
+
+  async function loadItems(){
+    if(!cachedUsers.length){const ur=await api('GET','/api/admin/users');cachedUsers=ur.users||[]}
+    const sel=$('itemUserSel'),prev=sel.value;
+    sel.textContent='';sel.add(new Option('Tüm kullanıcılar',''));
+    cachedUsers.forEach(u=>sel.add(new Option(`@${u.username} (${u.displayName})`,u.username,false,u.username===prev)));
+    const qUser=sel.value,qKind=$('itemKindSel').value;
+    const r=await api('GET',`/api/admin/items?user=${encodeURIComponent(qUser)}&kind=${encodeURIComponent(qKind)}`);
+    cachedItems=r.items||[];
+    renderItems();
+  }
+  function renderItems(){
+    const q=($('itemSearch').value||'').trim().toLowerCase();
+    const tb=$('itemsTbody');tb.textContent='';
+    const list=cachedItems.filter(it=>!q||(it.name||'').toLowerCase().includes(q)||it.username.includes(q));
+    if(!list.length){tb.innerHTML='<tr><td colspan="6" class="mute">Kayıt bulunamadı.</td></tr>';return}
+    list.forEach(it=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td><b></b><div class="mute" style="font-size:11.5px"></div></td><td></td><td></td><td></td><td></td><td class="row"></td>`;
+      tr.children[0].querySelector('b').textContent=it.name;
+      tr.children[0].querySelector('div').textContent=it.id;
+      tr.children[1].textContent=KIND_TR[it.kind]||it.kind;
+      tr.children[2].textContent='@'+it.username;
+      tr.children[3].textContent=fmtBytes(it.bytes);
+      tr.children[4].textContent=fmtDate(it.updatedAt);
+      const acts=tr.children[5];
+      const dlB=document.createElement('button');dlB.textContent='⬇ İndir';
+      dlB.onclick=async()=>{
+        try{
+          const full=await api('GET',`/api/admin/items/${encodeURIComponent(it.username)}/${it.kind}/${encodeURIComponent(it.id)}`);
+          const isMod=it.kind==='mod'&&full.item?.data?.code;
+          const blob=new Blob([isMod?full.item.data.code:JSON.stringify(full.item.data,null,2)],{type:'application/json'});
+          const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+          a.download=`${it.username}-${it.id}${isMod?'.js':'.json'}`;a.click();
+          setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+        }catch(e){showToast(e.message,true)}
+      };
+      const delB=document.createElement('button');delB.className='bad';delB.textContent='🗑';
+      delB.onclick=async()=>{
+        if(!confirm(`"${it.name}" silinsin mi?`))return;
+        try{await api('DELETE',`/api/admin/items/${encodeURIComponent(it.username)}/${it.kind}/${encodeURIComponent(it.id)}`);showToast('Kayıt silindi');loadItems()}
+        catch(e){showToast(e.message,true)}
+      };
+      acts.append(dlB,delB);
+      tb.appendChild(tr);
+    });
+  }
+
+  async function loadRooms(){
+    const r=await api('GET','/api/admin/rooms');
+    cachedRooms=r.rooms||[];
+    const tb=$('roomsTbody');tb.textContent='';
+    if(!cachedRooms.length){tb.innerHTML='<tr><td colspan="5" class="mute">Henüz kalıcı oda yok.</td></tr>';return}
+    cachedRooms.forEach(rm=>{
+      const tr=document.createElement('tr');
+      const tdSt=document.createElement('td');
+      tdSt.innerHTML=rm.isActive?'<span class="badge ok">🟢 Aktif</span>':'<span class="badge">⚪ Kapalı</span>';
+      const tdNm=document.createElement('td');
+      const b=document.createElement('b');b.textContent=rm.name;
+      const cd=document.createElement('div');cd.className='mute';cd.style.fontFamily='monospace';cd.textContent=rm.code;
+      tdNm.append(b,cd);
+      const tdOwn=document.createElement('td');tdOwn.textContent='@'+rm.owner;
+      const tdMem=document.createElement('td');
+      const wrap=document.createElement('div');wrap.className='row';
+      (rm.members||[]).forEach(u=>{
+        const sp=document.createElement('span');sp.className='chip';sp.textContent='@'+u;
+        if(u!==rm.owner){
+          const x=document.createElement('button');x.textContent='✕';
+          x.onclick=async()=>{try{await api('DELETE',`/api/admin/rooms/${rm.code}/members/${encodeURIComponent(u)}`);showToast(`@${u} çıkarıldı`);loadRooms()}catch(e){showToast(e.message,true)}};
+          sp.appendChild(x);
+        }
+        wrap.appendChild(sp);
+      });
+      tdMem.appendChild(wrap);
+      const tdAct=document.createElement('td');tdAct.className='row';
+      const addB=document.createElement('button');addB.textContent='+ Üye';
+      addB.onclick=async()=>{
+        const u=prompt(`${rm.code} odasına eklenecek kullanıcı adı:`);
+        if(!u)return;
+        try{await api('POST',`/api/admin/rooms/${rm.code}/members`,{username:u});showToast(`@${u} eklendi`);loadRooms()}
+        catch(e){showToast(e.message,true)}
+      };
+      if(rm.isActive){
+        const clB=document.createElement('button');clB.textContent='Kapat';
+        clB.onclick=async()=>{await api('POST',`/api/admin/rooms/${rm.code}/close`);loadRooms()};
+        tdAct.appendChild(clB);
+      }
+      const delB=document.createElement('button');delB.className='bad';delB.textContent='🗑';
+      delB.onclick=async()=>{
+        if(!confirm(`"${rm.name}" (${rm.code}) odası silinsin mi?`))return;
+        await api('DELETE',`/api/admin/rooms/${rm.code}`);showToast('Oda silindi');loadRooms();
+      };
+      tdAct.prepend(addB);tdAct.appendChild(delB);
+      tr.append(tdSt,tdNm,tdOwn,tdMem,tdAct);tb.appendChild(tr);
+    });
+  }
+
+  async function loadOutbox(){
+    const r=await api('GET','/api/admin/outbox');
+    const host=$('outboxList');host.textContent='';
+    if(!r.files.length){host.innerHTML='<div class="mute" style="padding:8px">Test kutusu boş.</div>';$('outboxFrame').srcdoc='';return}
+    r.files.forEach(f=>{
+      const row=document.createElement('button');row.type='button';row.style.textAlign='left';
+      row.textContent=`📧 ${f.name} (${fmtBytes(f.size)} · ${fmtDate(f.mtime)})`;
+      row.onclick=async()=>{
+        const d=await api('GET','/api/admin/outbox/'+encodeURIComponent(f.name));
+        $('outboxPrevTitle').textContent=d.name;
+        $('outboxFrame').srcdoc=d.html;
+      };
+      host.appendChild(row);
+    });
+  }
+
+  function syncMailFields(){
+    const m=$('cfgMailMode').value;
+    $('grpSmtp').style.display=m==='smtp'?'grid':'none';
+    $('grpResend').style.display=m==='resend'?'flex':'none';
+  }
+  async function loadSettings(){
+    const c=await api('GET','/api/admin/config');
+    $('cfgPublicUrl').value=c.publicUrl||'';
+    $('cfgMailMode').value=c.mailMode||'outbox';
+    $('cfgMailFrom').value=c.mailFrom||'';
+    $('cfgSmtpHost').value=c.smtpHost||'';
+    $('cfgSmtpPort').value=c.smtpPort||465;
+    $('cfgSmtpUser').value=c.smtpUser||'';
+    $('cfgSmtpPass').value='';
+    $('cfgResendKey').value='';
+    $('lblSmtpSet').textContent=c.hasSmtpPass?'(✓ kayıtlı)':'(ayarlı değil)';
+    $('lblResendSet').textContent=c.hasResendKey?'(✓ kayıtlı)':'(ayarlı değil)';
+    syncMailFields();
+  }
+
+  const TITLES={overview:'📊 Genel Bakış',users:'👥 Kullanıcı Yönetimi',items:'📁 Kayıtlar & Modlar',rooms:'🌐 Kalıcı Odalar',outbox:'📬 E-posta Test Kutusu',settings:'⚙ E-posta & Sunucu Ayarları'};
+  function switchTab(t){
+    activeTab=t;
+    $('pageTitle').textContent=TITLES[t]||t;
+    document.querySelectorAll('#sideNav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+    document.querySelectorAll('.tabPane').forEach(p=>p.hidden=p.id!=='tab-'+t);
+    loadActiveTab();
+  }
+  function loadActiveTab(){
+    if(activeTab==='overview')loadOverview().catch(e=>showToast(e.message,true));
+    else if(activeTab==='users')loadUsers().catch(e=>showToast(e.message,true));
+    else if(activeTab==='items')loadItems().catch(e=>showToast(e.message,true));
+    else if(activeTab==='rooms')loadRooms().catch(e=>showToast(e.message,true));
+    else if(activeTab==='outbox')loadOutbox().catch(e=>showToast(e.message,true));
+    else if(activeTab==='settings')loadSettings().catch(e=>showToast(e.message,true));
+  }
+
+  /* Olaylar */
+  $('adminLoginBtn').onclick=()=>tryLogin($('adminKeyIn').value);
+  $('adminKeyIn').onkeydown=e=>{if(e.key==='Enter')tryLogin($('adminKeyIn').value)};
+  $('logoutBtn').onclick=()=>{sessionStorage.removeItem(KEY_STORE);adminKey='';$('adminKeyIn').value='';showGate()};
+  $('refreshBtn').onclick=loadActiveTab;
+  document.querySelectorAll('#sideNav button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+  $('userSearch').oninput=renderUsers;
+  $('itemUserSel').onchange=loadItems;
+  $('itemKindSel').onchange=loadItems;
+  $('itemSearch').oninput=renderItems;
+  $('cfgMailMode').onchange=syncMailFields;
+
+  $('openAddUserBtn').onclick=()=>{$('nuUser').value='';$('nuName').value='';$('nuEmail').value='';$('nuPass').value='';$('addUserDlg').showModal()};
+  $('nuCancel').onclick=()=>$('addUserDlg').close();
+  $('nuSubmit').onclick=async()=>{
+    try{
+      await api('POST','/api/admin/users',{username:$('nuUser').value,displayName:$('nuName').value,email:$('nuEmail').value,password:$('nuPass').value});
+      $('addUserDlg').close();showToast('Kullanıcı oluşturuldu');loadUsers();
+    }catch(e){showToast(e.message,true)}
+  };
+
+  $('pdClose').onclick=()=>$('passDlg').close();
+  $('pdSetPassBtn').onclick=async()=>{
+    try{
+      await api('POST',`/api/admin/users/${encodeURIComponent(passTargetUser)}/password`,{password:$('pdNewPass').value});
+      $('pdNewPass').value='';showToast(`@${passTargetUser} şifresi güncellendi`);$('passDlg').close();
+    }catch(e){showToast(e.message,true)}
+  };
+  $('pdGenLinkBtn').onclick=async()=>{
+    try{
+      const r=await api('POST',`/api/admin/users/${encodeURIComponent(passTargetUser)}/password`,{generateLink:true});
+      $('pdLinkOut').value=r.resetUrl;$('pdLinkOut').hidden=false;$('pdLinkOut').select();
+      showToast('Sıfırlama linki üretildi (30 dk geçerli)');
+    }catch(e){showToast(e.message,true)}
+  };
+  $('pdSendMailBtn').onclick=async()=>{
+    try{
+      const r=await api('POST',`/api/admin/users/${encodeURIComponent(passTargetUser)}/password`,{generateLink:true,sendMail:true});
+      $('pdLinkOut').value=r.resetUrl;$('pdLinkOut').hidden=false;
+      showToast(`Sıfırlama e-postası işlendi (${r.delivery})`);
+    }catch(e){showToast(e.message,true)}
+  };
+
+  $('clearOutboxBtn').onclick=async()=>{
+    if(!confirm('Test kutusundaki tüm e-postalar silinsin mi?'))return;
+    await api('DELETE','/api/admin/outbox');showToast('Outbox temizlendi');loadOutbox();
+  };
+
+  $('saveCfgBtn').onclick=async()=>{
+    try{
+      await api('PUT','/api/admin/config',{
+        publicUrl:$('cfgPublicUrl').value,
+        mailMode:$('cfgMailMode').value,
+        mailFrom:$('cfgMailFrom').value,
+        smtpHost:$('cfgSmtpHost').value,
+        smtpPort:Number($('cfgSmtpPort').value)||465,
+        smtpUser:$('cfgSmtpUser').value,
+        smtpPass:$('cfgSmtpPass').value||undefined,
+        resendApiKey:$('cfgResendKey').value||undefined
+      });
+      showToast('Ayarlar kaydedildi ve hemen devreye alındı!');
+      loadSettings();
+    }catch(e){showToast(e.message,true)}
+  };
+  $('sendTestMailBtn').onclick=async()=>{
+    try{
+      const r=await api('POST','/api/admin/test-email',{to:$('testMailTo').value});
+      showToast(`Test e-postası gönderildi (Mod: ${r.mode})`);
+    }catch(e){showToast(e.message,true)}
+  };
+
+  if(adminKey)tryLogin(adminKey);
+  else showGate();
+})();
+</script>
+</body>
+</html>

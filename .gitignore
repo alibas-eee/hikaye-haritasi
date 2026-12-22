@@ -1,4 +1,10 @@
-.DS_Store
-Thumbs.db
+storage/users/
+storage/rooms.json
+storage/reset-tokens.json
+storage/outbox/
+storage/config.json
+storage/.secret
+storage/.admin-key
+.env
+*.tmp
 node_modules/
-*.log

@@ -132,6 +132,9 @@
     entry.source=sourceLabel||id+'.js';
     entry.code=code;
     if(persist)saveStoredMods();
+    if(persist&&typeof HaritaVault!=='undefined'&&HaritaVault.saveMod&&typeof HaritaAuth!=='undefined'&&HaritaAuth.isLoggedIn()){
+      HaritaVault.saveMod({id:entry.def.id,name:entry.def.name||entry.def.id,icon:entry.def.icon||'🧩',version:entry.def.version||'',source:entry.source,code:entry.code});
+    }
     if(modTabActive)mountMod(id);
     else{activeModId=id;syncModUI()}
     if($('status'))$('status').textContent=`Mod yüklendi: ${entry.def.icon||'🧩'} ${entry.def.name||id}`;
