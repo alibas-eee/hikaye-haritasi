@@ -16,7 +16,25 @@
       "id": "tankwar",
       "name": "Tank Savaşı",
       "file": "mods/tank-savas-modu.js",
-      "description": "Hafif, Orta ve Ağır tank sınıfları: zırh (ön/yan/arka), motor gücü, arazi sürtünmesi, bağımsız taret, balistik mermi delişi ve doğrudan sürüş."
+      "description": "Tekerlekli, Hafif, Orta ve Ağır tank sınıfları: zırh (ön/yan/arka), motor gücü, arazi sürtünmesi, bağımsız taret, balistik mermi delişi, çok oyunculu online oda ve skor tablosu."
+    },
+    {
+      "id": "flightsim",
+      "name": "Uçuş Simülatörü",
+      "file": "mods/ucus-sim-modu.js",
+      "description": "Haritada 3 farklı uçakla (Pervaneli, Savaş Jeti, Çift Kanatlı) serbest uçuş, yapay ufuk & kokpit göstergeleri, 3 kamera açısı, bulutlar, halka parkuru ve online kol uçuşu."
+    },
+    {
+      "id": "wingsuit",
+      "name": "Wingsuit Atlayışı",
+      "file": "mods/wingsuit-modu.js",
+      "description": "Dağın kenarından atla, wingsuit ile süzül, yere düşmeden paraşüt aç ve gittiğin mesafe ile ulaştığın maksimum hızı raporla."
+    },
+    {
+      "id": "artillery",
+      "name": "Topçu & İHA",
+      "file": "mods/topcu-iha-modu.js",
+      "description": "Topçu bataryanı yerleştir, İHA (drone) ile bölgeyi tarat, tespit edilen düşmanlara yukarıdan bakış veya mermi dalış açısıyla ateş et!"
     }
   ]
 }

@@ -18,6 +18,7 @@
       dockHost:$('modCustomDock'),
       dlgHost:$('modDlgHost'),
       net:typeof HaritaNet!=='undefined'&&modId?HaritaNet.createModApi(modId):null,
+      sfx:typeof HaritaSFX!=='undefined'?HaritaSFX:null,
       notify(msg){if($('status'))$('status').textContent=msg}
     };
   }
@@ -34,6 +35,7 @@
     const entry=registry.get(activeModId);
     if(!entry||!entry.mounted)return;
     try{entry.def.unmount&&entry.def.unmount(getApi(activeModId))}catch(e){console.error('Mod unmount error:',e)}
+    if(typeof HaritaSFX!=='undefined')HaritaSFX.stopAllLoops();
     if(typeof HaritaNet!=='undefined')HaritaNet.clearModListeners(activeModId);
     entry.mounted=false;
     if(entry.styleEl){entry.styleEl.remove();entry.styleEl=null}
@@ -300,6 +302,9 @@
   if($('modEmptyFetchWarBtn'))$('modEmptyFetchWarBtn').onclick=()=>loadFromUrl('mods/savas-modu.js');
   if($('modEmptyFetchConqBtn'))$('modEmptyFetchConqBtn').onclick=()=>loadFromUrl('mods/fetih-modu.js');
   if($('modEmptyFetchTankBtn'))$('modEmptyFetchTankBtn').onclick=()=>loadFromUrl('mods/tank-savas-modu.js');
+  if($('modEmptyFetchFlightBtn'))$('modEmptyFetchFlightBtn').onclick=()=>loadFromUrl('mods/ucus-sim-modu.js');
+  if($('modEmptyFetchWingBtn'))$('modEmptyFetchWingBtn').onclick=()=>loadFromUrl('mods/wingsuit-modu.js');
+  if($('modEmptyFetchArtBtn'))$('modEmptyFetchArtBtn').onclick=()=>loadFromUrl('mods/topcu-iha-modu.js');
   if($('modFile'))$('modFile').onchange=async e=>{
     const files=[...(e.target.files||[])];
     for(const f of files)await loadFromFile(f);

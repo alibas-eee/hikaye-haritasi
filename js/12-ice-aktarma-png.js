@@ -81,7 +81,7 @@ function packBundle(s){
   }));
   const out={
     kind:'hikaye',
-    v:3,
+    v:4,
     at:s.at||Date.now(),
     name:s.storyName||s.mapName||'Birleşik Hikâye',
     map:m,
@@ -315,7 +315,7 @@ function buildMapFromPng(){
     for(let i=0;i<M*M;i++)hArr[i]=tArr[i]===0?0:clamp(Math.round(rawElev[i]),1,maxH);
   }
 
-  const m={kind:'harita',v:3,at:Date.now(),name:pngFileBase,size:M,h:hArr,t:tArr,o:{},k:{},places:[]};
+  const m={kind:'harita',v:4,at:Date.now(),name:pngFileBase,size:M,h:hArr,t:tArr,o:{},k:{},places:[]};
   applyMapData(m,{clearCells:false,silent:true});
   if($('pngToMapBtn'))$('pngToMapBtn').hidden=false;
   $('status').textContent=`PNG'den 3D harita oluşturuldu: ${pngFileBase} (${M}×${M})`;

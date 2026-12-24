@@ -21,7 +21,7 @@
   scene.add(botsGroup);
 
   const CITY_STRUCTS=new Set(['house','tower','port','camp']);
-  const SOLID_OBJS=new Set(['house','tower','rock','port','camp']);
+  const SOLID_OBJS=new Set(['house','tower','rock','port','camp','crate','barrel']);
   const CITY_KINDS=new Set(['Şehir','Hisar']);
   const TUNIC_COLS=['#b84a39','#32689a','#c9902e','#3c7a57','#7c4b8e','#9e5a3c','#4b6472','#b59e7a','#8f3a52','#3d7a74'];
   const PANTS_COLS=['#2e3542','#3d3228','#44494f','#4a3b2c'];

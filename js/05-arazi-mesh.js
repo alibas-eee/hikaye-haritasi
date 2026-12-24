@@ -6,7 +6,7 @@ const noise2=(x,z)=>{
   const a=hash2(xi,zi),b=hash2(xi+1,zi),c=hash2(xi,zi+1),d=hash2(xi+1,zi+1);
   return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v;
 };
-const FLAT_OBJ=new Set(['house','tower','port','camp','bridge']);
+const FLAT_OBJ=new Set(['house','tower','port','camp','bridge','crate','barrel']);
 const isFlatObj=o=>!!o&&(FLAT_OBJ.has(o)||!!customObjById(o)?.flat||!!houseById(o)||isFootprintRef(o));
 const top_=i=>i==null||i<0||i>=S.h.length?.4:(S.t[i]===0?S.h[i]*.4+.25:S.h[i]*.4+.4);
 const pos=i=>{const c=i==null?0:clamp(Math.floor(i),0,N*N-1);return [c%N-N/2+.5,Math.floor(c/N)-N/2+.5]};
@@ -653,6 +653,38 @@ function chunk(cx,cz,s){
         put('cyl','#63676a',-.3,.08,.26,.16,.24,.16);
         put('cyl','#63676a',.3,.08,-.26,.16,.24,.16);
         put('cyl','#63676a',.3,.08,.26,.16,.24,.16);
+      }else if(o==='crate'){
+        /* Tahta Kutu: çerçeveli ahşap sandık + çapraz çıtalar + demir köşebentler */
+        const og=makeObjGrp(explicitRot??((r1-.5)*.45));
+        const put=(k,c,px,py,pz,sx,sy,sz,opts)=>mesh(k,c,px,py,pz,sx,sy,sz,og,opts);
+        put('box','#b88246',0,.31,0,.64,.60,.64);
+        /* Üst ve alt ahşap çerçeve kirişleri */
+        put('box','#6e4722',0,.04,0,.70,.08,.70);
+        put('box','#6e4722',0,.58,0,.70,.08,.70);
+        /* 4 dikey köşe çıtası */
+        for(const sx of [-.31,.31])for(const sz of [-.31,.31]){
+          put('box','#6e4722',sx,.31,sz,.08,.60,.08);
+          put('box','#3f444a',sx,.58,sz,.095,.09,.095);
+        }
+        /* Ön-arka ve yan çapraz ahşap destekler */
+        const d1=put('box','#7c5128',0,.31,.33,.66,.07,.04);d1.rotation.z=.72;
+        const d2=put('box','#7c5128',0,.31,-.33,.66,.07,.04);d2.rotation.z=-.72;
+        const d3=put('box','#7c5128',.33,.31,0,.04,.07,.66);d3.rotation.x=.72;
+        const d4=put('box','#7c5128',-.33,.31,0,.04,.07,.66);d4.rotation.x=-.72;
+      }else if(o==='barrel'){
+        /* Büyük Fıçı: bombeli meşe gövde + 3 dövme demir çember + kapak kenarı ve tıpa */
+        const og=makeObjGrp(explicitRot??(r2*Math.PI*2));
+        const put=(k,c,px,py,pz,sx,sy,sz,opts)=>mesh(k,c,px,py,pz,sx,sy,sz,og,opts);
+        put('cyl','#7c4d24',0,.14,0,.56,.28,.56);
+        put('cyl','#915d2f',0,.39,0,.64,.30,.64);
+        put('cyl','#7c4d24',0,.64,0,.56,.28,.56);
+        /* 3 adet koyu demir çember */
+        put('cyl','#353a40',0,.15,0,.60,.055,.60);
+        put('cyl','#353a40',0,.39,0,.66,.06,.66);
+        put('cyl','#353a40',0,.63,0,.60,.055,.60);
+        /* Üst kapak içi + pirinç tıpa */
+        put('cyl','#603a1a',0,.78,0,.48,.03,.48);
+        put('cyl','#c99c3b',.11,.80,.06,.07,.04,.07);
       }else if(isFootprintRef(o)){
         continue;
       }else{

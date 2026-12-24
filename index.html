@@ -24,6 +24,7 @@
   <button id="saveMenuBtn" type="button" title="Birleşik hikâye paketi, harita, olay veya taslak indir">Kaydet</button>
   <button id="onlineBtn" type="button" title="Çok oyunculu oda kur veya oda koduyla katıl">🌐 Online</button>
   <button id="profileBtn" type="button" title="Kullanıcı profili, giriş yap ve kişisel kayıt alanın">👤 Giriş Yap</button>
+  <button id="sfxToggleBtn" type="button" class="on" aria-pressed="true" title="Sesi kapat (Web Audio)">🔊</button>
   <button id="settingsBtn" type="button" title="Uygulama ve canlı dünya ayarları">⚙ Ayarlar</button>
   <input id="fileMap" type="file" accept=".json,application/json" hidden>
   <input id="fileStory" type="file" accept=".json,application/json" hidden>
@@ -74,7 +75,7 @@
       <option value="relief">Kabartma / Topografik çizim</option>
     </select>
     <label class="mute" for="pngMaxH" style="font-size:13px">Maks. yükseklik:</label>
-    <input id="pngMaxH" type="number" min="2" max="20" step="1" value="14" style="width:58px" aria-label="Maksimum yükseklik">
+    <input id="pngMaxH" type="number" min="2" max="63" step="1" value="18" style="width:58px" aria-label="Maksimum yükseklik">
     <label class="mute" for="pngSea" style="font-size:13px">Deniz eşiği:</label>
     <input id="pngSea" type="range" min="0" max="100" value="32" style="width:82px" aria-label="Deniz seviyesi eşiği">
     <output id="pngSeaVal" style="font-size:12px;min-width:28px">%32</output>
@@ -185,6 +186,9 @@
       <button id="modEmptyFetchWarBtn" type="button">⚔ Savaş Modu</button>
       <button id="modEmptyFetchConqBtn" type="button">👑 Fetih Modu</button>
       <button id="modEmptyFetchTankBtn" type="button">🛡️ Tank Savaşı</button>
+      <button id="modEmptyFetchFlightBtn" type="button">✈️ Uçuş Simülatörü</button>
+      <button id="modEmptyFetchWingBtn" type="button">🪂 Wingsuit Atlayışı</button>
+      <button id="modEmptyFetchArtBtn" type="button">🎯 Topçu &amp; İHA</button>
     </div>
   </div>
 </div></main>
@@ -371,6 +375,17 @@
             <small class="mute">Haritada şehir ve bölge etiketlerini göster</small>
           </span>
           <button id="togglePlacesBtn" type="button" class="on" aria-pressed="true">Açık</button>
+        </div>
+        <div class="setRow">
+          <span>
+            <b>Ses efektleri (Web Audio)</b>
+            <small class="mute">Frekansla anlık üretilen motor, top, füze, rüzgâr ve paraşüt sesleri</small>
+          </span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <input id="setSfxVol" type="range" min="0" max="100" value="55" style="width:90px" aria-label="Ses seviyesi">
+            <output id="setSfxVolVal" style="font-size:12px;min-width:34px">%55</output>
+            <button id="setSfxTestBtn" type="button" style="padding:3px 7px;font-size:11.5px">🔔 Test</button>
+          </div>
         </div>
       </div>
       <div class="wItem">
@@ -1108,6 +1123,7 @@
 <script src="js/20-dunyalar-portallar.js"></script>
 <script src="js/21-oyun-modu.js"></script>
 <script src="js/22-ev-tasarimci.js"></script>
+<script src="js/27-ses-motoru.js"></script>
 <script src="js/23-mod-yukleyici.js"></script>
 <script src="js/24-online-ag.js"></script>
 <script src="js/25-online-esitleme.js"></script>

@@ -753,6 +753,15 @@
     else if(activeTool==='hammer')ok=doHammer(opts.cell??null);
     else if(activeTool==='sword')ok=doSword(opts.pt||null);
     else if(activeTool==='bow')ok=doBow(opts.pt||null);
+    if(ok&&typeof HaritaSFX!=='undefined'){
+      if(activeTool==='axe')HaritaSFX.toolHit('wood',0.85);
+      else if(activeTool==='pick')HaritaSFX.toolHit('stone',0.85);
+      else if(activeTool==='shovel')HaritaSFX.toolHit('dirt',0.8);
+      else if(activeTool==='hammer')HaritaSFX.toolHit('build',0.85);
+      else if(activeTool==='sword')HaritaSFX.sword(0.9);
+      else if(activeTool==='bow')HaritaSFX.bow(0.9);
+      else if(activeTool==='rod'||activeTool==='basket')HaritaSFX.chime(true,0.45);
+    }
     if(ok&&typeof netBroadcastGameAct==='function')netBroadcastGameAct(activeTool,opts);
     return ok;
   }

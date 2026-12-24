@@ -197,7 +197,7 @@ if($('plainReset'))$('plainReset').onclick=()=>{
   plainArmed=false;$('plainReset').textContent='Düz zemin';
   stop();
   const f=fresh();
-  applyMapData({kind:'harita',v:3,at:Date.now(),name:'Düz Zemin',size:64,h:f.h,t:f.t,o:{},or:{},cav:{},k:{},places:[]},{clearCells:false,silent:true});
+  applyMapData({kind:'harita',v:4,at:Date.now(),name:'Düz Zemin',size:64,h:f.h,t:f.t,o:{},or:{},cav:{},k:{},places:[]},{clearCells:false,silent:true});
   $('status').textContent='Harita temiz düz zemine sıfırlandı (64×64)';
 };
 $('grow').onclick=()=>{

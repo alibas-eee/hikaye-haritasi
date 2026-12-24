@@ -35,7 +35,7 @@ function ensureIds(s){
 function unpackMap(d,fallbackName=''){
   if(!d||typeof d!=='object')return null;
   if(d.kind&&d.kind!=='harita')return null;
-  const b=(d.v||0)>=3?HB:4,m=(1<<b)-1;
+  const b=(d.v||0)>=4?HB:((d.v||0)>=3?5:4),m=(1<<b)-1;
   let h=d.h,t=d.t;
   if(typeof d.c==='string'){
     const runs=d.c.split(',').map(r=>r.split('.').map(v=>parseInt(v,36))),len=runs.reduce((a,r)=>a+(r[1]||0),0);
@@ -49,7 +49,7 @@ function unpackMap(d,fallbackName=''){
   const k={};
   if(d.k&&typeof d.k==='object')for(const i in d.k){
     const idx=+i;if(!(idx>=0&&idx<size*size&&Array.isArray(d.k[i])))continue;
-    k[idx]=b===HB?d.k[i].map(x=>[...x]):d.k[i].map(([day,c,o])=>[day,(c>>4)*HS+(c&15),o]);
+    k[idx]=b===HB?d.k[i].map(x=>[...x]):d.k[i].map(([day,c,o])=>[day,(c>>b)*HS+(c&m),o]);
   }
   const o={};
   if(d.o&&typeof d.o==='object')for(const i in d.o){
@@ -78,7 +78,7 @@ function unpackMap(d,fallbackName=''){
   }):[];
   const customObjs=normCustomObjs(d.customObjs);
   const houses=normHouses(d.houses);
-  const out={kind:'harita',v:3,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,cav,k,places,customObjs,houses};
+  const out={kind:'harita',v:4,at:d.at||0,name:String(d.name||fallbackName||'Adsız harita'),size,h:Uint8Array.from(h),t:Uint8Array.from(t),o,or,cav,k,places,customObjs,houses};
   ensureIds(out);
   return out;
 }
@@ -90,7 +90,7 @@ function packMap(s){
     n++;
   }
   const size=Math.sqrt(s.h.length);
-  return {kind:'harita',v:3,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},cav:s.cav||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[],houses:s.houses||[]};
+  return {kind:'harita',v:4,at:s.mapAt||s.at||0,name:s.mapName||'Harita',size,c:runs.join(','),o:s.o,or:s.or||{},cav:s.cav||{},k:s.k,places:s.places||[],customObjs:s.customObjs||[],houses:s.houses||[]};
 }
 function unpackStory(d,curN,fallbackName='',worldSizes=null){
   if(!d||typeof d!=='object'||!Array.isArray(d.events))return null;

@@ -755,10 +755,15 @@
     if(def.sinif==='okcu'){
       A.mesh('cyl','#7a5230',0,0,0,.03,.52,.03,g).rotation.x=Math.PI/2;
       A.mesh('cone','#cfd6db',0,0,.28,.06,.12,.06,g).rotation.x=Math.PI/2;
+      A?.sfx?.bow(0.75,sx,sz);
     }else if(def.sinif==='topcu'){
       A.mesh('ball','#232629',0,0,0,.26,.26,.26,g);
       spawnWarBurst(sx,sy,sz,'#ff9424',5,2.0,.08);
-    }else A.mesh('rock','#8a8e91',0,0,0,.42,.42,.42,g);
+      A?.sfx?.cannon(1.2,0.85,sx,sz);
+    }else{
+      A.mesh('rock','#8a8e91',0,0,0,.42,.42,.42,g);
+      A?.sfx?.smash(0.75,sx,sz);
+    }
     g.position.set(sx,sy,sz);g.rotation.y=Math.atan2(ex-sx,ez-sz);warFxGroup.add(g);
     projectiles.push({mesh:g,def,sx,sy,sz,ex,ey,ez,t:0,dur:Math.max(.12,dur),arcH,visualOnly:true});
   }
@@ -778,10 +783,15 @@
     if(def.sinif==='okcu'){
       A.mesh('cyl','#7a5230',0,0,0,.03,.52,.03,g).rotation.x=Math.PI/2;
       A.mesh('cone','#cfd6db',0,0,.28,.06,.12,.06,g).rotation.x=Math.PI/2;
+      A?.sfx?.bow(0.75,sx,sz);
     }else if(def.sinif==='topcu'){
       A.mesh('ball','#232629',0,0,0,.26,.26,.26,g);
       spawnWarBurst(sx,sy,sz,'#ff9424',5,2.0,.08);
-    }else A.mesh('rock','#8a8e91',0,0,0,.42,.42,.42,g);
+      A?.sfx?.cannon(1.2,0.85,sx,sz);
+    }else{
+      A.mesh('rock','#8a8e91',0,0,0,.42,.42,.42,g);
+      A?.sfx?.smash(0.75,sx,sz);
+    }
     g.position.set(sx,sy,sz);g.rotation.y=Math.atan2(dx,dz);warFxGroup.add(g);
     projectiles.push({mesh:g,att,team:att.team,def,sx,sy,sz,ex:aimX,ey:ty+.35,ez:aimZ,t:0,dur:flightT,arcH,hitRoll,targetUnit,targetBld});
     if(isOnline()&&isNetHost()){
@@ -797,6 +807,7 @@
     victim.rig.hpBg.visible=true;victim.rig.hpBar.visible=true;
     victim.rig.hpBar.scale.x=Math.max(.02,.64*ratio);victim.rig.hpBar.position.x=-.32*(1-ratio);
     spawnWarBurst(victim.x,victim.y+.5,victim.z,'#d93848',4,1.8,.06);
+    if(!(att?.def?.menzil>0))A?.sfx?.sword(0.65,victim.x,victim.z);
     if(victim.hp<=0){
       victim.dead=true;selectedIds.delete(victim.id);
       warUnitsGroup.remove(victim.rig.root);
@@ -810,6 +821,7 @@
     if(splash>0){
       const friendlyFire=p.def.sinif==='mancinik';
       spawnWarBurst(p.ex,p.ey,p.ez,p.def.sinif==='topcu'?'#ff8c24':'#b5aa96',p.def.sinif==='mancinik'?14:10,3.4,.12);
+      A?.sfx?.explosion(p.def.sinif==='topcu'?1.15:0.95,0.8,p.ex,p.ez);
       for(let i=0;i<units.length;i++){
         const u=units[i];
         if(u.dead||(!friendlyFire&&u.team===p.team))continue;
