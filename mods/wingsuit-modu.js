@@ -8,7 +8,17 @@
   }
 
   const WS_CSS=`
-#wsTopBar,#wsBottomBar,#wsLeftGauge,#wsRightGauge,#wsReportCard,#wsMinimapBox{pointer-events:auto}
+#wsTopBar,#wsBottomBar,#wsLeftGauge,#wsRightGauge,#wsReportCard,#wsMinimapBox,#wsQuickBar,#wsMobPad{pointer-events:auto}
+#wsQuickBar{position:absolute;top:10px;left:10px;display:flex;gap:5px;z-index:25;padding:4px 6px;border-radius:10px}
+#wsQuickBar button{font-size:11.5px;padding:4px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
+#wsQuickBar button.on{background:var(--panel);border-color:var(--acc)}
+#wsMobPad{position:absolute;left:10px;right:10px;bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:20}
+.wsMobCol{display:flex;flex-direction:column;gap:6px;pointer-events:auto;touch-action:none}
+.wsMobGrid{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px}
+.wsMobBtn{min-width:46px;min-height:46px;border-radius:11px;font:700 13px system-ui,sans-serif;background:rgba(12,20,30,.78);color:#f8fafc;border:1px solid rgba(148,163,184,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;padding:0 10px}
+.wsMobBtn:active{background:rgba(56,189,248,.45);transform:scale(.95)}
+.wsMobBtn.act{min-width:86px;min-height:60px;font-size:14px;background:linear-gradient(135deg,#0ea5e9,#2563eb);border-color:#7dd3fc}
+.wsMobBtn.chute{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#fde68a;animation:wsPulse .9s infinite alternate}
 #wsTopBar{align-self:center;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 11px;font-size:12px;z-index:14}
 #wsTopBar button{font-size:12px;padding:4px 9px;background:var(--glass-btn);border-color:var(--glass-line)}
 #wsTopBar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
@@ -93,7 +103,8 @@
 
   let camMode=0; /* 0: Takip, 1: Kask (1. Şahıs) */
   const CAM_NAMES=['🎥 Takip','🥽 Kask'];
-  let smokeEnabled=true,showMinimap=true,pickLaunchMode=false;
+  let smokeEnabled=true,showMinimap=true,pickLaunchMode=false,menusVisible=true,mobPadOn=false;
+  const isTouchDevice=()=>((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)||(typeof window!=='undefined'&&window.innerWidth<=820));
   let warnTimer=0,mmClock=0,hudClock=0,smokeClock=0,netTimer=0;
   let mmBgCanvas=null,mmBgN=0;
   let dragLook=false,lastDrag=null;
@@ -1057,6 +1068,27 @@
       const st=SUIT_STYLES[player.suitIdx%SUIT_STYLES.length];
       el('wsSuitBtn').textContent=`${st.icon} Kıyafet`;
     }
+    if(el('wsTopBar'))el('wsTopBar').hidden=!menusVisible;
+    if(el('wsBottomBar'))el('wsBottomBar').hidden=!menusVisible||mobPadOn;
+    if(el('wsLeftGauge'))el('wsLeftGauge').hidden=!menusVisible&&mobPadOn;
+    if(el('wsRightGauge'))el('wsRightGauge').hidden=!menusVisible&&mobPadOn;
+    if(el('wsMobPad'))el('wsMobPad').hidden=!mobPadOn;
+    if(el('wsQuickMenuBtn')){
+      el('wsQuickMenuBtn').classList.toggle('on',menusVisible);
+      el('wsQuickMenuBtn').textContent=menusVisible?'✕ Menü':'☰ Menü';
+    }
+    if(el('wsQuickMapBtn')){
+      el('wsQuickMapBtn').classList.toggle('on',showMinimap);
+      el('wsQuickMapBtn').textContent=showMinimap?'🗺 Harita':'🗺+ Harita';
+    }
+    if(el('wsQuickMobBtn'))el('wsQuickMobBtn').classList.toggle('on',mobPadOn);
+    const actBtn=el('wsMobActBtn');
+    if(actBtn){
+      actBtn.classList.toggle('chute',player.phase==='glide');
+      actBtn.textContent=player.phase==='ready'?'🦅 ATLA'
+        :(player.phase==='glide'?'🪂 PARAŞÜT'
+        :(player.phase==='chute'?'🪂 SÜZÜLÜYOR':'🔄 TEKRAR'));
+    }
   }
 
   function buildHud(){
@@ -1088,12 +1120,58 @@
       <canvas id="wsMinimapCanvas" width="156" height="156"></canvas>
     `;
 
+    const quick=document.createElement('div');quick.id='wsQuickBar';quick.className='gGlass';
+    quick.innerHTML=`
+      <button id="wsQuickMenuBtn" type="button" class="on" title="Üst menüyü ve göstergeleri gizle/göster">✕ Menü</button>
+      <button id="wsQuickMapBtn" type="button" class="on" title="Mini haritayı gizle/göster (M)">🗺 Harita</button>
+      <button id="wsQuickMobBtn" type="button" title="Dokunmatik wingsuit kontrollerini aç/kapat">🕹️ Mobil</button>
+    `;
+
+    const mob=document.createElement('div');mob.id='wsMobPad';mob.hidden=!mobPadOn;
+    mob.innerHTML=`
+      <div class="wsMobCol">
+        <div class="wsMobGrid">
+          <span></span><button id="wsMobDive" type="button" class="wsMobBtn" title="Dal & Hızlan">▲</button><span></span>
+          <button id="wsMobLeft" type="button" class="wsMobBtn">◀</button>
+          <span></span>
+          <button id="wsMobRight" type="button" class="wsMobBtn">▶</button>
+          <span></span><button id="wsMobFlare" type="button" class="wsMobBtn" title="Süzül / Frenle">▼</button><span></span>
+        </div>
+      </div>
+      <div class="wsMobCol" style="align-items:flex-end">
+        <button id="wsMobCamBtn" type="button" class="wsMobBtn">🎥 Kamera</button>
+        <button id="wsMobActBtn" type="button" class="wsMobBtn act">🦅 ATLA</button>
+      </div>
+    `;
+
     const bot=document.createElement('div');
     bot.id='wsBottomBar';bot.className='gGlass';
     bot.innerHTML=`<span><b>Boşluk</b>: Atla / <b>Paraşüt Aç</b> · <b>W/↑</b>: Dal &amp; Hızlan · <b>S/↓</b>: Süzül / Frenle · <b>A/D</b> (←/→): Dön · <b>C</b>: Kamera · <b>R</b>: Tekrar Atla</span>`;
 
-    host.append(top,pill,warn,lg,rg,rep,mmBox,bot);
-    [top,rep,mmBox,bot].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+    host.append(quick,top,pill,warn,lg,rg,rep,mmBox,mob,bot);
+    [quick,top,rep,mmBox,mob,bot].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+
+    el('wsQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHudButtons()};
+    el('wsQuickMapBtn').onclick=()=>{showMinimap=!showMinimap;syncHudButtons();renderMinimap()};
+    el('wsQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHudButtons()};
+
+    const bindHold=(id,key)=>{
+      const b=el(id);if(!b)return;
+      const on=e=>{e.stopPropagation();if(e.preventDefault)e.preventDefault();keysDown.add(key)};
+      const off=e=>{e.stopPropagation();keysDown.delete(key)};
+      b.addEventListener('pointerdown',on);
+      b.addEventListener('pointerup',off);
+      b.addEventListener('pointercancel',off);
+      b.addEventListener('pointerleave',off);
+    };
+    bindHold('wsMobDive','w');bindHold('wsMobFlare','s');
+    bindHold('wsMobLeft','a');bindHold('wsMobRight','d');
+    if(el('wsMobCamBtn'))el('wsMobCamBtn').onclick=()=>el('wsCamBtn')?.onclick?.();
+    if(el('wsMobActBtn'))el('wsMobActBtn').onclick=()=>{
+      if(player.phase==='ready')jumpOffCliff();
+      else if(player.phase==='glide')deployParachute();
+      else if(player.phase==='landed'||player.phase==='crashed')placeAtLaunch(player.launchX,player.launchZ,player.launchYaw,player.launchIsSky?32:0);
+    };
 
     el('wsJumpBtn').onclick=jumpOffCliff;
     el('wsChuteBtn').onclick=deployParachute;
@@ -1110,7 +1188,7 @@
       mountPlayerJumper();syncPlayerMesh(0.016);syncHudButtons();sendMyPos();
     };
     el('wsSmokeBtn').onclick=()=>{smokeEnabled=!smokeEnabled;syncHudButtons()};
-    el('wsMmHideBtn').onclick=()=>{showMinimap=false;renderMinimap()};
+    el('wsMmHideBtn').onclick=()=>{showMinimap=false;syncHudButtons();renderMinimap()};
     syncHudButtons();
   }
 
@@ -1130,6 +1208,7 @@
     styles:WS_CSS,
     mount(api){
       A=api;mounted=true;pickLaunchMode=false;
+      mobPadOn=isTouchDevice();menusVisible=!mobPadOn;showMinimap=true;
       if(A?.cam?.position?.clone&&A?.target?.clone){
         savedCam={pos:A.cam.position.clone(),target:A.target.clone(),fov:A.cam.fov||44};
       }

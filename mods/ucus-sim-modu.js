@@ -8,7 +8,18 @@
   }
 
   const FLT_CSS=`
-#fltTopBar,#fltBottomBar,#fltMinimapBox,#fltLeftGauge,#fltRightGauge,#fltHelpBox{pointer-events:auto}
+#fltTopBar,#fltBottomBar,#fltMinimapBox,#fltLeftGauge,#fltRightGauge,#fltHelpBox,#fltQuickBar,#fltMobPad{pointer-events:auto}
+#fltQuickBar{position:absolute;top:10px;left:10px;display:flex;gap:5px;z-index:25;padding:4px 6px;border-radius:10px}
+#fltQuickBar button{font-size:11.5px;padding:4px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
+#fltQuickBar button.on{background:var(--panel);border-color:var(--acc)}
+#fltMobPad{position:absolute;left:10px;right:10px;bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:20}
+.fltMobCol{display:flex;flex-direction:column;gap:6px;pointer-events:auto;touch-action:none}
+.fltMobGrid{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px}
+.fltMobRow{display:flex;gap:5px;justify-content:flex-end}
+.fltMobBtn{min-width:44px;min-height:44px;border-radius:11px;font:700 12.5px system-ui,sans-serif;background:rgba(12,20,30,.78);color:#f8fafc;border:1px solid rgba(148,163,184,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;padding:0 8px}
+.fltMobBtn:active{background:rgba(56,189,248,.45);transform:scale(.95)}
+.fltMobBtn.fire{background:linear-gradient(135deg,#dc2626,#ea580c);border-color:#fca5a5;min-width:68px;min-height:52px;font-size:13.5px}
+.fltMobBtn.flare{background:linear-gradient(135deg,#d97706,#ca8a04);border-color:#fde68a}
 #fltTopBar{align-self:center;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 11px;font-size:12px;z-index:14}
 #fltTopBar button{font-size:12px;padding:4px 9px;background:var(--glass-btn);border-color:var(--glass-line)}
 #fltTopBar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
@@ -87,7 +98,8 @@
   const CAM_NAMES=['🎥 Takip','🪟 Kokpit','🎬 Sinematik'];
   let invertPitch=false; /* false: S/↓ burun yukarı, W/↑ burun aşağı; true: tersi */
   let mouseYoke=false;   /* İsteğe bağlı fare ile kanat/burun kontrolü */
-  let showHud=true,showMinimap=true,showClouds=true;
+  let showHud=true,showMinimap=true,showClouds=true,menusVisible=true,mobPadOn=false;
+  const isTouchDevice=()=>((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)||(typeof window!=='undefined'&&window.innerWidth<=820));
   let ringsActive=false,ringsCleared=0;
   const skyRings=[]; /* {x,y,z,rotY,cleared,mesh} */
   /* Kaçan Hedef Uçak, Online PvP İt Dalaşı & Güdümlü Füze Sistemi */
@@ -1573,6 +1585,20 @@
     if(el('fltCloudBtn'))el('fltCloudBtn').classList.toggle('on',showClouds);
     if(el('fltInvBtn'))el('fltInvBtn').classList.toggle('on',invertPitch);
     if(el('fltHudBtn'))el('fltHudBtn').classList.toggle('on',showHud);
+    if(el('fltTopBar'))el('fltTopBar').hidden=!menusVisible;
+    if(el('fltBottomBar'))el('fltBottomBar').hidden=!menusVisible||mobPadOn;
+    if(el('fltMobPad'))el('fltMobPad').hidden=!mobPadOn;
+    if(el('fltMobFireBtn'))el('fltMobFireBtn').hidden=!canUseWeapons();
+    if(el('fltMobFlareBtn'))el('fltMobFlareBtn').hidden=!(isOnline()&&pvpEnabled);
+    if(el('fltQuickMenuBtn')){
+      el('fltQuickMenuBtn').classList.toggle('on',menusVisible);
+      el('fltQuickMenuBtn').textContent=menusVisible?'✕ Menü':'☰ Menü';
+    }
+    if(el('fltQuickMapBtn')){
+      el('fltQuickMapBtn').classList.toggle('on',showMinimap);
+      el('fltQuickMapBtn').textContent=showMinimap?'🗺 Harita':'🗺+ Harita';
+    }
+    if(el('fltQuickMobBtn'))el('fltQuickMobBtn').classList.toggle('on',mobPadOn);
     renderPvpScoreboard();
   }
 
@@ -1628,12 +1654,67 @@
       <canvas id="fltMinimapCanvas" width="160" height="160"></canvas>
     `;
 
+    const quick=document.createElement('div');quick.id='fltQuickBar';quick.className='gGlass';
+    quick.innerHTML=`
+      <button id="fltQuickMenuBtn" type="button" class="on" title="Üst menüyü gizle veya göster">✕ Menü</button>
+      <button id="fltQuickMapBtn" type="button" class="on" title="Mini haritayı gizle veya göster (M)">🗺 Harita</button>
+      <button id="fltQuickMobBtn" type="button" title="Dokunmatik uçuş kontrollerini aç/kapat">🕹️ Mobil</button>
+    `;
+
+    const mob=document.createElement('div');mob.id='fltMobPad';mob.hidden=!mobPadOn;
+    mob.innerHTML=`
+      <div class="fltMobCol">
+        <div class="fltMobRow" style="justify-content:flex-start">
+          <button id="fltMobThrUp" type="button" class="fltMobBtn">🔥 Gaz+</button>
+          <button id="fltMobThrDn" type="button" class="fltMobBtn">⬇ Gaz−</button>
+        </div>
+        <div class="fltMobGrid">
+          <span></span><button id="fltMobDown" type="button" class="fltMobBtn" title="Burun aşağı / Dal">▲</button><span></span>
+          <button id="fltMobLeft" type="button" class="fltMobBtn">◀</button>
+          <button id="fltMobLvl" type="button" class="fltMobBtn" title="Kanatları düzle">⚖</button>
+          <button id="fltMobRight" type="button" class="fltMobBtn">▶</button>
+          <span></span><button id="fltMobUp" type="button" class="fltMobBtn" title="Burun yukarı / Tırman">▼</button><span></span>
+        </div>
+      </div>
+      <div class="fltMobCol" style="align-items:flex-end">
+        <div class="fltMobRow">
+          <button id="fltMobCamBtn" type="button" class="fltMobBtn">🎥</button>
+          <button id="fltMobBrkBtn" type="button" class="fltMobBtn">🛑 Fren</button>
+          <button id="fltMobFlareBtn" type="button" class="fltMobBtn flare" hidden>🔥 Fişek</button>
+        </div>
+        <div class="fltMobRow">
+          <button id="fltMobFireBtn" type="button" class="fltMobBtn fire" hidden>🚀 FÜZE</button>
+        </div>
+      </div>
+    `;
+
     const bot=document.createElement('div');
     bot.id='fltBottomBar';bot.className='gGlass';
     bot.innerHTML=`<span><b>W/S</b> (↑/↓): Dal / Tırman · <b>A/D</b> (←/→): Yatış & Dönüş · <b>Q/E</b>: Dümen · <b>Shift / Ctrl</b>: Gaz ± · <b>F / Sol Tık</b>: Güdümlü Füze · <b>X</b>: Fişek · <b>B</b>: Fren · <b>Boşluk</b>: Düzle · <b>C</b>: Kamera</span>`;
 
-    host.append(top,cmp,warn,scBox,lg,rg,hWrap,tBox,mmBox,bot);
-    [top,scBox,mmBox,bot].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+    host.append(quick,top,cmp,warn,scBox,lg,rg,hWrap,tBox,mmBox,mob,bot);
+    [quick,top,scBox,mmBox,mob,bot].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+
+    el('fltQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHudButtons()};
+    el('fltQuickMapBtn').onclick=()=>{showMinimap=!showMinimap;syncHudButtons();renderMinimap()};
+    el('fltQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHudButtons()};
+
+    const bindHold=(id,key)=>{
+      const b=el(id);if(!b)return;
+      const on=e=>{e.stopPropagation();if(e.preventDefault)e.preventDefault();keysDown.add(key)};
+      const off=e=>{e.stopPropagation();keysDown.delete(key)};
+      b.addEventListener('pointerdown',on);
+      b.addEventListener('pointerup',off);
+      b.addEventListener('pointercancel',off);
+      b.addEventListener('pointerleave',off);
+    };
+    bindHold('fltMobDown','w');bindHold('fltMobUp','s');
+    bindHold('fltMobLeft','a');bindHold('fltMobRight','d');
+    bindHold('fltMobThrUp','shift');bindHold('fltMobThrDn','control');
+    bindHold('fltMobLvl',' ');bindHold('fltMobBrkBtn','b');
+    if(el('fltMobCamBtn'))el('fltMobCamBtn').onclick=()=>el('fltCamBtn')?.onclick?.();
+    if(el('fltMobFireBtn'))el('fltMobFireBtn').onclick=fireHomingMissile;
+    if(el('fltMobFlareBtn'))el('fltMobFlareBtn').onclick=deployFlares;
 
     el('fltPropBtn').onclick=()=>{mountPlayerAircraft('prop');showBanner('🛩️ Pervaneli Keşif Uçağı seçildi',true,1.5)};
     el('fltJetBtn').onclick=()=>{mountPlayerAircraft('jet');showBanner('✈️ Savaş Jeti seçildi — Art yakıcı hazır!',true,1.6)};
@@ -1665,7 +1746,7 @@
     el('fltCloudBtn').onclick=()=>{showClouds=!showClouds;if(cloudGroup)cloudGroup.visible=showClouds;syncHudButtons()};
     el('fltInvBtn').onclick=()=>{invertPitch=!invertPitch;syncHudButtons();showBanner(invertPitch?'⇅ Ters Y: W/↑ tırmanır, S/↓ dalar':'⇅ Normal Y: S/↓ tırmanır, W/↑ dalar',true,1.8)};
     el('fltHudBtn').onclick=()=>{showHud=!showHud;syncHudButtons();renderHorizonHud();renderTelemetry()};
-    el('fltMmHideBtn').onclick=()=>{showMinimap=false;renderMinimap()};
+    el('fltMmHideBtn').onclick=()=>{showMinimap=false;syncHudButtons();renderMinimap()};
     syncHudButtons();
   }
 
@@ -1689,6 +1770,7 @@
     styles:FLT_CSS,
     mount(api){
       A=api;mounted=true;
+      mobPadOn=isTouchDevice();menusVisible=!mobPadOn;showMinimap=true;
       if(A?.cam?.position?.clone&&A?.target?.clone){
         savedCam={pos:A.cam.position.clone(),target:A.target.clone(),fov:A.cam.fov||44};
       }

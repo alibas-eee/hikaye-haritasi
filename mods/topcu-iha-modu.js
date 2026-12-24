@@ -8,7 +8,18 @@
   }
 
   const ART_CSS=`
-#artTopBar,#artBottomBar,#artLeftHud,#artRightHud,#artMinimapBox,#artReportCard{pointer-events:auto}
+#artTopBar,#artBottomBar,#artLeftHud,#artRightHud,#artMinimapBox,#artReportCard,#artQuickBar,#artMobPad{pointer-events:auto}
+#artQuickBar{position:absolute;top:10px;left:10px;display:flex;gap:5px;z-index:25;padding:4px 6px;border-radius:10px}
+#artQuickBar button{font-size:11.5px;padding:4px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
+#artQuickBar button.on{background:var(--panel);border-color:var(--acc)}
+#artMobPad{position:absolute;left:10px;right:10px;bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:20}
+.artMobCol{display:flex;flex-direction:column;gap:6px;pointer-events:auto;touch-action:none}
+.artMobGrid{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:4px}
+.artMobBtn{min-width:44px;min-height:44px;border-radius:11px;font:700 13px system-ui,sans-serif;background:rgba(12,20,30,.78);color:#f8fafc;border:1px solid rgba(148,163,184,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none}
+.artMobBtn:active{background:rgba(56,189,248,.45);transform:scale(.95)}
+.artMobBtn.fire{background:linear-gradient(135deg,#ea580c,#dc2626);border-color:#fca5a5;min-width:68px;min-height:54px;font-size:14px}
+.artMobBtn.uav{background:linear-gradient(135deg,#0891b2,#0284c7);border-color:#7dd3fc;min-width:68px}
+.artMobRow{display:flex;gap:5px;justify-content:flex-end}
 #artTopBar{align-self:center;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 11px;font-size:12px;z-index:15}
 #artTopBar button{font-size:12px;padding:4px 9px;background:var(--glass-btn);border-color:var(--glass-line)}
 #artTopBar button.on{background:var(--panel);border-color:var(--acc);box-shadow:inset 0 -3px var(--acc)}
@@ -93,7 +104,8 @@
   let relocateMode=false;      /* Bataryayı başka yere taşıma modu */
   let activeShellId='he';
   let targetCountSetting=8;
-  let showMinimap=true;
+  let showMinimap=true,menusVisible=true,mobPadOn=false;
+  const isTouchDevice=()=>((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)||(typeof window!=='undefined'&&window.innerWidth<=820));
 
   /* Rüzgâr (hafif gerçekçi sapma) */
   let windX=0,windZ=0,windSpeed=0,windDirLbl='K';
@@ -1383,8 +1395,24 @@
       el('artRelocBtn').classList.toggle('on',relocateMode);
     }
     if(el('artNextTgtBtn'))el('artNextTgtBtn').hidden=!isCombat||!enemies.some(e=>e.alive&&e.spotted);
-    if(el('artLeftHud'))el('artLeftHud').hidden=!isCombat;
-    if(el('artRightHud'))el('artRightHud').hidden=!isCombat;
+    if(el('artTopBar'))el('artTopBar').hidden=!menusVisible;
+    if(el('artBottomBar'))el('artBottomBar').hidden=!menusVisible||mobPadOn;
+    if(el('artLeftHud'))el('artLeftHud').hidden=!isCombat||!menusVisible;
+    if(el('artRightHud'))el('artRightHud').hidden=!isCombat||!menusVisible;
+    if(el('artMobPad'))el('artMobPad').hidden=!mobPadOn;
+    if(el('artQuickMenuBtn')){
+      el('artQuickMenuBtn').classList.toggle('on',menusVisible);
+      el('artQuickMenuBtn').textContent=menusVisible?'✕ Menü':'☰ Menü';
+    }
+    if(el('artQuickMapBtn')){
+      el('artQuickMapBtn').classList.toggle('on',showMinimap);
+      el('artQuickMapBtn').textContent=showMinimap?'🗺 Harita':'🗺+ Harita';
+    }
+    if(el('artQuickMobBtn'))el('artQuickMobBtn').classList.toggle('on',mobPadOn);
+    if(el('artMobFireBtn'))el('artMobFireBtn').hidden=!isCombat;
+    if(el('artMobUavBtn'))el('artMobUavBtn').hidden=!isCombat;
+    if(el('artMobTgtBtn'))el('artMobTgtBtn').hidden=!isCombat;
+    if(el('artMobCamBtn'))el('artMobCamBtn').hidden=!isCombat;
     if(el('artMmUavBtn')){
       el('artMmUavBtn').hidden=!isCombat;
       el('artMmUavBtn').classList.toggle('on',uavSelectMode);
@@ -1641,11 +1669,70 @@
       <div id="artMmHint" class="artMmHint">Sol Tık: Odakla · Sağ Tık: 🛸 İHA Tara</div>
     `;
 
+    const quick=document.createElement('div');quick.id='artQuickBar';quick.className='gGlass';
+    quick.innerHTML=`
+      <button id="artQuickMenuBtn" type="button" class="on" title="Üst/yan menüleri gizle veya göster">✕ Menü</button>
+      <button id="artQuickMapBtn" type="button" class="on" title="Mini haritayı gizle veya göster (M)">🗺 Harita</button>
+      <button id="artQuickMobBtn" type="button" title="Dokunmatik mobil kontrolleri aç/kapat">🕹️ Mobil</button>
+    `;
+
+    const mob=document.createElement('div');mob.id='artMobPad';mob.hidden=!mobPadOn;
+    mob.innerHTML=`
+      <div class="artMobCol">
+        <div class="artMobRow" style="justify-content:flex-start">
+          <button id="artMobZoomIn" type="button" class="artMobBtn" title="Yakınlaş">+</button>
+          <button id="artMobZoomOut" type="button" class="artMobBtn" title="Uzaklaş">−</button>
+          <button id="artMobTilt" type="button" class="artMobBtn" title="Eğik / Tepeden">📐</button>
+        </div>
+        <div class="artMobGrid">
+          <span></span><button id="artMobUp" type="button" class="artMobBtn">▲</button><span></span>
+          <button id="artMobLeft" type="button" class="artMobBtn">◀</button>
+          <button id="artMobRot" type="button" class="artMobBtn" title="Kamerayı döndür">↻</button>
+          <button id="artMobRight" type="button" class="artMobBtn">▶</button>
+          <span></span><button id="artMobDown" type="button" class="artMobBtn">▼</button><span></span>
+        </div>
+      </div>
+      <div class="artMobCol" style="align-items:flex-end">
+        <div class="artMobRow">
+          <button id="artMobCamBtn" type="button" class="artMobBtn" style="padding:0 10px" title="Taktik / Dalış Açısı">🎥 Açı</button>
+          <button id="artMobTgtBtn" type="button" class="artMobBtn" style="padding:0 10px" title="Tespitli hedefe kilitle">🎯 Hedef</button>
+        </div>
+        <div class="artMobRow">
+          <button id="artMobUavBtn" type="button" class="artMobBtn uav">🛸 İHA</button>
+          <button id="artMobFireBtn" type="button" class="artMobBtn fire">💥 ATEŞ</button>
+        </div>
+      </div>
+    `;
+
     const bot=document.createElement('div');bot.id='artBottomBar';bot.className='gGlass';
     bot.innerHTML=`<span><b>Sol Tık / Boşluk</b>: Ateş Et · <b>Sağ Tık</b>: İHA Tara · <b>Sağ Sürükle</b>: Kamerayı Eğ &amp; Döndür · <b>WASD / Orta Sürükle</b>: Haritada Gez · <b>V</b>: Eğik/Tepeden · <b>C</b>: Dalış Açısı · <b>Tab</b>: Hedefe Kilitle</span>`;
 
-    host.append(top,pill,warn,lh,rh,dc,rep,mmBox,bot);
-    [top,lh,rep,mmBox,bot].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+    host.append(quick,top,pill,warn,lh,rh,dc,rep,mmBox,mob,bot);
+    [quick,top,lh,rep,mmBox,mob,bot].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+
+    el('artQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHud()};
+    el('artQuickMapBtn').onclick=()=>{showMinimap=!showMinimap;syncHud();renderMinimap()};
+    el('artQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHud()};
+
+    const bindHold=(id,key)=>{
+      const b=el(id);if(!b)return;
+      const on=e=>{e.stopPropagation();if(e.preventDefault)e.preventDefault();keysDown.add(key)};
+      const off=e=>{e.stopPropagation();keysDown.delete(key)};
+      b.addEventListener('pointerdown',on);
+      b.addEventListener('pointerup',off);
+      b.addEventListener('pointercancel',off);
+      b.addEventListener('pointerleave',off);
+    };
+    bindHold('artMobUp','w');bindHold('artMobDown','s');
+    bindHold('artMobLeft','a');bindHold('artMobRight','d');
+    if(el('artMobZoomIn'))el('artMobZoomIn').onclick=()=>{camFocus.zoom=clamp(camFocus.zoom-0.18,0.45,1.85)};
+    if(el('artMobZoomOut'))el('artMobZoomOut').onclick=()=>{camFocus.zoom=clamp(camFocus.zoom+0.18,0.45,1.85)};
+    if(el('artMobTilt'))el('artMobTilt').onclick=()=>el('artTiltBtn')?.onclick?.();
+    if(el('artMobRot'))el('artMobRot').onclick=()=>{camFocus.yaw+=Math.PI*0.25};
+    if(el('artMobCamBtn'))el('artMobCamBtn').onclick=()=>el('artCamBtn')?.onclick?.();
+    if(el('artMobTgtBtn'))el('artMobTgtBtn').onclick=focusNextSpottedEnemy;
+    if(el('artMobUavBtn'))el('artMobUavBtn').onclick=()=>el('artUavBtn')?.onclick?.();
+    if(el('artMobFireBtn'))el('artMobFireBtn').onclick=()=>fireArtillery(aim.x,aim.z);
 
     el('artAutoDepBtn').onclick=autoDeployAndStart;
     el('artUavBtn').onclick=()=>{
@@ -1685,7 +1772,7 @@
     el('artFireBtn').onclick=()=>fireArtillery(aim.x,aim.z);
     if(el('artMmUavBtn'))el('artMmUavBtn').onclick=()=>el('artUavBtn')?.onclick?.();
     if(el('artMmSizeBtn'))el('artMmSizeBtn').onclick=()=>{mmBig=!mmBig;renderMinimap()};
-    el('artMmHideBtn').onclick=()=>{showMinimap=false;renderMinimap()};
+    el('artMmHideBtn').onclick=()=>{showMinimap=false;syncHud();renderMinimap()};
 
     /* Mini haritaya tıklayarak anında İHA gönder veya kamerayı odakla! */
     const mmCv=el('artMinimapCanvas');
@@ -1744,6 +1831,7 @@
     mount(api){
       A=api;mounted=true;
       phase='deploy';camMode='overhead';uavSelectMode=false;relocateMode=false;
+      mobPadOn=isTouchDevice();menusVisible=!mobPadOn;showMinimap=true;
       camFocus.x=0;camFocus.z=0;camFocus.zoom=1.0;camFocus.yaw=0;camFocus.pitch=0.82;
       if(A?.cam?.position?.clone&&A?.target?.clone){
         savedCam={pos:A.cam.position.clone(),target:A.target.clone(),fov:A.cam.fov||44};

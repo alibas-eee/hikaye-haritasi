@@ -7,7 +7,17 @@
   }
 
   const TANK_CSS=`
-#tankScore,#tankPrepBox,#tankDeployBar,#tankCmdBar,#tankBanner,#tankTelemetry,#tankMinimapBox{pointer-events:auto}
+#tankScore,#tankPrepBox,#tankDeployBar,#tankCmdBar,#tankBanner,#tankTelemetry,#tankMinimapBox,#tankQuickBar,#tankMobPad{pointer-events:auto}
+#tankQuickBar{position:absolute;top:10px;left:10px;display:flex;gap:5px;z-index:25;padding:4px 6px;border-radius:10px}
+#tankQuickBar button{font-size:11.5px;padding:4px 8px;background:var(--glass-btn);border-color:var(--glass-line)}
+#tankQuickBar button.on{background:var(--panel);border-color:var(--acc)}
+#tankMobPad{position:absolute;left:10px;right:10px;bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none;z-index:22}
+.tankMobCol{display:flex;flex-direction:column;gap:6px;pointer-events:auto;touch-action:none}
+.tankMobGrid{display:grid;grid-template-columns:repeat(3,46px);grid-template-rows:repeat(3,46px);gap:4px}
+.tankMobRow{display:flex;gap:5px;justify-content:flex-end}
+.tankMobBtn{min-width:46px;min-height:46px;border-radius:11px;font:700 13px system-ui,sans-serif;background:rgba(12,20,30,.78);color:#f8fafc;border:1px solid rgba(148,163,184,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;padding:0 10px}
+.tankMobBtn:active{background:rgba(56,189,248,.45);transform:scale(.95)}
+.tankMobBtn.fire{background:linear-gradient(135deg,#dc2626,#ea580c);border-color:#fca5a5;min-width:74px;min-height:56px;font-size:14px}
 #tankScore{align-self:center;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 14px;font-size:12.5px;font-weight:600}
 .tankTag.blue{color:#2d74e6}
 .tankTag.red{color:#d63c4b}
@@ -211,6 +221,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
   const teamSearchGrid={blue:{dim:4,N:0,visited:null},red:{dim:4,N:0,visited:null}};
   let simTime=1.0;
   let minimapBgCanvas=null,minimapBgN=0,minimapBig=false,minimapHidden=false,minimapClock=0;
+  let menusVisible=true,mobPadOn=false,mobTurretTurn=0;
+  const isTouchDevice=()=>((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)||(typeof window!=='undefined'&&window.innerWidth<=820));
 
   let rootGroup=null,fxGroup=null,markerMesh=null;
   let rafId=0,lastTs=0,tankSeq=1,shellSeq=1,snapTimer=0,spotTimer=0,driveNetTimer=0,winnerTeam='';
@@ -2746,6 +2758,9 @@ body.tankDriveNoCursor #view{cursor:none !important}
   }
 
   function stepManualDrive(t,dt){
+    if(mobTurretTurn!==0){
+      driveCamYaw+=mobTurretTurn*1.45*dt;
+    }
     const manualThrottle=(keysDown.has('w')||keysDown.has('arrowup')?1:0)-(keysDown.has('s')||keysDown.has('arrowdown')?1:0);
     const throttle=manualThrottle||cruiseThrottle;
     const turn=(keysDown.has('a')||keysDown.has('arrowleft')?1:0)-(keysDown.has('d')||keysDown.has('arrowright')?1:0);
@@ -3565,6 +3580,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       <div class="tankMmHead">
         <span style="margin-right:auto">🗺 Harita (M)</span>
         <button id="tankMmSizeBtn" type="button" title="Haritayı büyüt/küçült">⤢</button>
+        <button id="tankMmHideBtn" type="button" title="Haritayı gizle (M)">×</button>
       </div>
       <canvas id="tankMinimapCanvas" width="192" height="192"></canvas>
       <div class="tankMmLeg">
@@ -3574,6 +3590,44 @@ body.tankDriveNoCursor #view{cursor:none !important}
       </div>
     `;
     host.appendChild(mmBox);
+
+    const quick=document.createElement('div');
+    quick.id='tankQuickBar';quick.className='gGlass';quick.hidden=true;
+    quick.innerHTML=`
+      <button id="tankQuickMenuBtn" type="button" class="on" title="Skor, komut ve telemetri menülerini gizle/göster">✕ Menü</button>
+      <button id="tankQuickMapBtn" type="button" class="on" title="Mini haritayı gizle/göster (M)">🗺 Harita</button>
+      <button id="tankQuickMobBtn" type="button" title="Dokunmatik mobil sürüş kontrollerini aç/kapat">🕹️ Mobil</button>
+    `;
+    host.appendChild(quick);
+
+    const mob=document.createElement('div');
+    mob.id='tankMobPad';mob.hidden=true;
+    mob.innerHTML=`
+      <div class="tankMobCol" id="tankMobDriveL">
+        <div class="tankMobRow" style="justify-content:flex-start">
+          <button id="tankMobTurL" type="button" class="tankMobBtn" title="Tareti sola çevir">⟲ Taret</button>
+          <button id="tankMobTurR" type="button" class="tankMobBtn" title="Tareti sağa çevir">Taret ⟳</button>
+        </div>
+        <div class="tankMobGrid">
+          <span></span><button id="tankMobFwd" type="button" class="tankMobBtn">▲</button><span></span>
+          <button id="tankMobLeft" type="button" class="tankMobBtn">◀</button>
+          <span></span>
+          <button id="tankMobRight" type="button" class="tankMobBtn">▶</button>
+          <span></span><button id="tankMobBack" type="button" class="tankMobBtn">▼</button><span></span>
+        </div>
+      </div>
+      <div class="tankMobCol" style="align-items:flex-end">
+        <div class="tankMobRow">
+          <button id="tankMobZoomBtn" type="button" class="tankMobBtn" title="Dürbün Zoom">🔭</button>
+          <button id="tankMobLockBtn" type="button" class="tankMobBtn" title="En yakın düşmana kilitle">🎯</button>
+          <button id="tankMobDriveBtn" type="button" class="tankMobBtn" title="Tank sürüşüne gir / çık (K)">🎮 Sür</button>
+        </div>
+        <div class="tankMobRow">
+          <button id="tankMobFireBtn" type="button" class="tankMobBtn fire">💥 ATEŞ</button>
+        </div>
+      </div>
+    `;
+    host.appendChild(mob);
 
     const cmd=document.createElement('div');
     cmd.id='tankCmdBar';cmd.className='gGlass';cmd.hidden=true;
@@ -3650,9 +3704,59 @@ body.tankDriveNoCursor #view{cursor:none !important}
     `;
     dlgHost.appendChild(dlg);
 
-    [score,prep,dep,tele,mmBox,cmd,ban].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
+    [score,prep,dep,tele,mmBox,quick,mob,cmd,ban].forEach(b=>b.addEventListener('pointerdown',e=>e.stopPropagation()));
 
     el('tankMmSizeBtn').onclick=()=>{minimapBig=!minimapBig;syncHud();renderMinimap()};
+    if(el('tankMmHideBtn'))el('tankMmHideBtn').onclick=()=>{minimapHidden=true;syncHud()};
+    el('tankQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHud();renderTelemetry()};
+    el('tankQuickMapBtn').onclick=()=>{minimapHidden=!minimapHidden;syncHud();if(!minimapHidden)renderMinimap()};
+    el('tankQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHud()};
+
+    const bindHoldKey=(id,k)=>{
+      const b=el(id);if(!b)return;
+      const on=e=>{e.stopPropagation();if(e.preventDefault)e.preventDefault();keysDown.add(k)};
+      const off=e=>{e.stopPropagation();keysDown.delete(k)};
+      b.addEventListener('pointerdown',on);
+      b.addEventListener('pointerup',off);
+      b.addEventListener('pointercancel',off);
+      b.addEventListener('pointerleave',off);
+    };
+    bindHoldKey('tankMobFwd','w');bindHoldKey('tankMobBack','s');
+    bindHoldKey('tankMobLeft','a');bindHoldKey('tankMobRight','d');
+    const bindTur=(id,dir)=>{
+      const b=el(id);if(!b)return;
+      const on=e=>{e.stopPropagation();if(e.preventDefault)e.preventDefault();mobTurretTurn=dir};
+      const off=e=>{e.stopPropagation();if(mobTurretTurn===dir)mobTurretTurn=0};
+      b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);
+      b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off);
+    };
+    bindTur('tankMobTurL',1);bindTur('tankMobTurR',-1);
+    if(el('tankMobDriveBtn'))el('tankMobDriveBtn').onclick=toggleDriveMode;
+    if(el('tankMobZoomBtn'))el('tankMobZoomBtn').onclick=()=>{
+      if(!driveTankId)return;
+      sniperLevel=(sniperLevel+1)%SNIPER_FOVS.length;
+      applyDriveFov();syncHud();
+    };
+    if(el('tankMobLockBtn'))el('tankMobLockBtn').onclick=()=>{
+      const dtTank=tanks.find(x=>x.id===driveTankId&&x.alive);
+      if(!dtTank)return;
+      const hitEnemy=findLockableEnemy(dtTank,null);
+      if(hitEnemy&&hitEnemy.id!==lockedTargetId){
+        lockedTargetId=hitEnemy.id;
+        A.notify(`🔒 Hedefe kilitlenildi: ${SPEC_BY_ID.get(hitEnemy.typeId)?.isim}`);
+      }else{
+        lockedTargetId=null;
+        if(el('tankLockBox'))el('tankLockBox').hidden=true;
+      }
+      syncHud();
+    };
+    if(el('tankMobFireBtn'))el('tankMobFireBtn').onclick=()=>{
+      if(!driveTankId||phase!=='battle')return;
+      const dtTank=tanks.find(x=>x.id===driveTankId&&x.alive);
+      const effAim=dtTank?getEffectiveDriveAim(dtTank):aimWorld;
+      if(isGuest())A.net.send('cmd',{kind:'fire',tankId:driveTankId,x:effAim.x,z:effAim.z,y:effAim.y??null});
+      else if(dtTank)fireShell(dtTank,effAim.x,effAim.z,effAim.y??null);
+    };
     const mmCv=el('tankMinimapCanvas');
     if(mmCv){
       mmCv.addEventListener('contextmenu',e=>e.preventDefault());
@@ -4024,6 +4128,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
       else mw.hidden=true;
     }
     if(!box)return;
+    if(!menusVisible){box.hidden=true;return}
     const sp=SPEC_BY_ID.get(t.typeId);if(!sp){box.hidden=true;return}
     box.hidden=false;
     const relPct=sp.dolum_suresi?Math.round((1-t.reload/sp.dolum_suresi)*100):100;
@@ -4059,8 +4164,27 @@ body.tankDriveNoCursor #view{cursor:none !important}
     if(!mounted)return;
     if(el('tankPrepBox'))el('tankPrepBox').hidden=phase!=='prep';
     if(el('tankDeployBar'))el('tankDeployBar').hidden=phase!=='deploy';
-    if(el('tankScore'))el('tankScore').hidden=phase==='prep';
-    if(el('tankCmdBar'))el('tankCmdBar').hidden=phase!=='battle';
+    if(el('tankScore'))el('tankScore').hidden=phase==='prep'||!menusVisible;
+    if(el('tankCmdBar'))el('tankCmdBar').hidden=phase!=='battle'||!menusVisible;
+    if(el('tankQuickBar'))el('tankQuickBar').hidden=phase==='prep';
+    if(el('tankQuickMenuBtn')){
+      el('tankQuickMenuBtn').classList.toggle('on',menusVisible);
+      el('tankQuickMenuBtn').textContent=menusVisible?'✕ Menü':'☰ Menü';
+    }
+    if(el('tankQuickMapBtn')){
+      el('tankQuickMapBtn').classList.toggle('on',!minimapHidden);
+      el('tankQuickMapBtn').textContent=minimapHidden?'🗺+ Harita':'🗺 Harita';
+    }
+    if(el('tankQuickMobBtn'))el('tankQuickMobBtn').classList.toggle('on',mobPadOn);
+    if(el('tankMobPad')){
+      const showMob=phase==='battle'&&mobPadOn;
+      el('tankMobPad').hidden=!showMob;
+      if(el('tankMobDriveL'))el('tankMobDriveL').hidden=!driveTankId;
+      if(el('tankMobFireBtn'))el('tankMobFireBtn').hidden=!driveTankId;
+      if(el('tankMobZoomBtn'))el('tankMobZoomBtn').hidden=!driveTankId;
+      if(el('tankMobLockBtn'))el('tankMobLockBtn').hidden=!driveTankId;
+      if(el('tankMobDriveBtn'))el('tankMobDriveBtn').textContent=driveTankId?'🚪 Çık':'🎮 Sür';
+    }
     if(el('tankBanner'))el('tankBanner').hidden=phase!=='over';
     if(el('tankReticle'))el('tankReticle').hidden=!(phase==='battle'&&driveTankId);
     if(el('tankTurretRing')&&!(phase==='battle'&&driveTankId))el('tankTurretRing').hidden=true;
@@ -4172,6 +4296,7 @@ body.tankDriveNoCursor #view{cursor:none !important}
     styles:TANK_CSS,
     mount(api){
       A=api;mounted=true;phase='prep';
+      mobPadOn=isTouchDevice();menusVisible=!mobPadOn;mobTurretTurn=0;
       buildHud();
       wireNet();
       syncHud();
