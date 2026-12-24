@@ -108,6 +108,7 @@
   let warnTimer=0,mmClock=0,hudClock=0,smokeClock=0,netTimer=0;
   let mmBgCanvas=null,mmBgN=0;
   let dragLook=false,lastDrag=null;
+  let mobStick={pid:null,sx:0,sy:0,steer:0,pitch:0,moved:false},lastTapMs=0;
 
   const fxList=[];
   const keysDown=new Set();
@@ -599,11 +600,12 @@
 
   /* ─── Wingsuit & Paraşüt Aerodinamik Fizik Motoru ─── */
   function stepWingsuitPhysics(dt){
-    const wDown=keysDown.has('w')||keysDown.has('arrowup');
-    const sDown=keysDown.has('s')||keysDown.has('arrowdown');
+    const wDown=keysDown.has('w')||keysDown.has('arrowup')||(mobPadOn&&mobStick.pitch<-0.25);
+    const sDown=keysDown.has('s')||keysDown.has('arrowdown')||(mobPadOn&&mobStick.pitch>0.25);
     const aDown=keysDown.has('a')||keysDown.has('arrowleft');
     const dDown=keysDown.has('d')||keysDown.has('arrowright');
-    const steer=(aDown?1:0)-(dDown?1:0);
+    const keySteer=(aDown?1:0)-(dDown?1:0);
+    const steer=keySteer||(mobPadOn?mobStick.steer:0);
 
     if(player.phase==='ready'){
       /* Uçurum kenarında atlayış yönünü ayarla */
@@ -1153,7 +1155,12 @@
 
     el('wsQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHudButtons()};
     el('wsQuickMapBtn').onclick=()=>{showMinimap=!showMinimap;syncHudButtons();renderMinimap()};
-    el('wsQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHudButtons()};
+    el('wsQuickMobBtn').onclick=()=>{
+      mobPadOn=!mobPadOn;
+      mobStick={pid:null,sx:0,sy:0,steer:0,pitch:0,moved:false};
+      if(mobPadOn)showBanner('📱 Mobil Mod: Parmağı Sürükle=Roll/Dalış · Çift Dokun=Atla / 🪂 Paraşüt Aç','ok',3.2);
+      syncHudButtons();
+    };
 
     const bindHold=(id,key)=>{
       const b=el(id);if(!b)return;
@@ -1248,17 +1255,51 @@
       ptrDownFn=e=>{
         if(!mounted)return;
         if(pickLaunchMode&&e.button===0)return; /* Harita tıklamasına izin ver */
+        if(mobPadOn){
+          mobStick={pid:e.pointerId??0,sx:e.clientX,sy:e.clientY,steer:0,pitch:0,moved:false};
+          if(e.preventDefault)e.preventDefault();
+          if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+          return;
+        }
         if(e.button===0||e.button===2){dragLook=true;lastDrag={x:e.clientX,y:e.clientY}}
         if(e.stopImmediatePropagation)e.stopImmediatePropagation();
       };
       ptrMoveFn=e=>{
-        if(!mounted||!dragLook||!lastDrag)return;
+        if(!mounted)return;
+        if(mobPadOn){
+          if(mobStick.pid===(e.pointerId??0)){
+            const dx=e.clientX-mobStick.sx,dy=e.clientY-mobStick.sy;
+            if(Math.hypot(dx,dy)>8)mobStick.moved=true;
+            mobStick.steer=clamp(-dx/58,-1,1);
+            mobStick.pitch=clamp(dy/58,-1,1);
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+          }
+          return;
+        }
+        if(!dragLook||!lastDrag)return;
         const dx=e.clientX-lastDrag.x,dy=e.clientY-lastDrag.y;
         lastDrag={x:e.clientX,y:e.clientY};
         player.camYawOff=clamp(player.camYawOff-dx*0.006,-2.4,2.4);
         player.camPitchOff=clamp(player.camPitchOff+dy*0.005,-0.55,0.55);
       };
-      ptrUpFn=()=>{dragLook=false;lastDrag=null};
+      ptrUpFn=e=>{
+        if(mobPadOn&&mobStick.pid===(e?.pointerId??0)){
+          const wasTap=!mobStick.moved;
+          mobStick={pid:null,sx:0,sy:0,steer:0,pitch:0,moved:false};
+          if(wasTap&&mounted){
+            const nowMs=Date.now();
+            if(nowMs-lastTapMs<320){
+              lastTapMs=0;
+              if(player.phase==='ready')jumpOffCliff();
+              else if(player.phase==='glide')deployParachute();
+              else if(player.phase==='landed'||player.phase==='crashed')placeAtLaunch(player.launchX,player.launchZ,player.launchYaw,player.launchIsSky?32:0);
+            }else lastTapMs=nowMs;
+          }
+          return;
+        }
+        dragLook=false;lastDrag=null;
+      };
 
       if(typeof addEventListener==='function'){
         addEventListener('keydown',keyDownFn,true);
@@ -1269,6 +1310,7 @@
         A.view.addEventListener('pointerdown',ptrDownFn,true);
         A.view.addEventListener('pointermove',ptrMoveFn,true);
         A.view.addEventListener('pointerup',ptrUpFn,true);
+        A.view.addEventListener('pointercancel',ptrUpFn,true);
       }
 
       lastTs=0;lastRafMs=Date.now();
@@ -1291,10 +1333,12 @@
         if(keyUpFn)removeEventListener('keyup',keyUpFn,true);
         if(blurFn)removeEventListener('blur',blurFn);
       }
+      mobStick={pid:null,sx:0,sy:0,steer:0,pitch:0,moved:false};
       if(A?.view?.removeEventListener){
         if(ptrDownFn)A.view.removeEventListener('pointerdown',ptrDownFn,true);
         if(ptrMoveFn)A.view.removeEventListener('pointermove',ptrMoveFn,true);
         if(ptrUpFn)A.view.removeEventListener('pointerup',ptrUpFn,true);
+        if(ptrUpFn)A.view.removeEventListener('pointercancel',ptrUpFn,true);
       }
       keysDown.clear();
       unwireNet();

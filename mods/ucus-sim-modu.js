@@ -116,6 +116,9 @@
   let netUnsubs=[],netTimer=0,mmClock=0,hudClock=0,warnTimer=0,warnText='',warnIsOk=false;
   let mmBgCanvas=null,mmBgN=0;
   let dragLook=false,lastDrag=null,ptrDownPos=null,ptrDownBtn=-1;
+  let mobStick={pid:null,sx:0,sy:0,roll:0,pitch:0,moved:false};
+  const touchPts=new Map();
+  let twoFingerMy=null,lastTapMs=0;
   let keyDownFn=null,keyUpFn=null,wheelFn=null,blurFn=null,ptrDownFn=null,ptrMoveFn=null,ptrUpFn=null;
 
   const el=id=>document.getElementById(id);
@@ -1001,6 +1004,10 @@
     /* Yatış (Roll: A/D veya ←/→) + Burun (Pitch: W/S veya ↑/↓) + Dümen (Yaw: Q/E) */
     let rollIn=(keysDown.has('a')||keysDown.has('arrowleft')?1:0)-(keysDown.has('d')||keysDown.has('arrowright')?1:0);
     let pitchRaw=(keysDown.has('s')||keysDown.has('arrowdown')?1:0)-(keysDown.has('w')||keysDown.has('arrowup')?1:0);
+    if(mobPadOn){
+      if(!rollIn)rollIn=mobStick.roll;
+      if(!pitchRaw)pitchRaw=mobStick.pitch;
+    }
     let pitchIn=invertPitch?-pitchRaw:pitchRaw; /* Varsayılan: S/↓ burun yukarı (tırman), W/↑ burun aşağı (dal) */
     const yawIn=(keysDown.has('q')?1:0)-(keysDown.has('e')?1:0);
     const autoLevel=keysDown.has(' ')||keysDown.has('l');
@@ -1697,7 +1704,12 @@
 
     el('fltQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHudButtons()};
     el('fltQuickMapBtn').onclick=()=>{showMinimap=!showMinimap;syncHudButtons();renderMinimap()};
-    el('fltQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHudButtons()};
+    el('fltQuickMobBtn').onclick=()=>{
+      mobPadOn=!mobPadOn;
+      mobStick={pid:null,sx:0,sy:0,roll:0,pitch:0,moved:false};touchPts.clear();twoFingerMy=null;
+      if(mobPadOn)showBanner('📱 Mobil Mod: 1 Parmak Sürükle=Uçuş Lövyesi · 2 Parmak Yukarı/Aşağı=Gaz · Çift Dokun=Füze/Kamera',true,3.2);
+      syncHudButtons();
+    };
 
     const bindHold=(id,key)=>{
       const b=el(id);if(!b)return;
@@ -1808,6 +1820,20 @@
       };
       ptrDownFn=e=>{
         if(!mounted)return;
+        if(mobPadOn){
+          const pid=e.pointerId??0;
+          touchPts.set(pid,{x:e.clientX,y:e.clientY});
+          if(touchPts.size>=2){
+            const [p1,p2]=[...touchPts.values()];
+            twoFingerMy=(p1.y+p2.y)*0.5;
+            mobStick={pid:null,sx:0,sy:0,roll:0,pitch:0,moved:true};
+          }else{
+            mobStick={pid,sx:e.clientX,sy:e.clientY,roll:0,pitch:0,moved:false};
+          }
+          if(e.preventDefault)e.preventDefault();
+          if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+          return;
+        }
         if(e.button===0||e.button===2){
           dragLook=true;lastDrag={x:e.clientX,y:e.clientY};
           ptrDownPos={x:e.clientX,y:e.clientY};ptrDownBtn=e.button;
@@ -1815,13 +1841,56 @@
         if(e.stopImmediatePropagation)e.stopImmediatePropagation();
       };
       ptrMoveFn=e=>{
-        if(!mounted||!dragLook||!lastDrag)return;
+        if(!mounted)return;
+        if(mobPadOn){
+          const pid=e.pointerId??0;
+          if(touchPts.has(pid))touchPts.set(pid,{x:e.clientX,y:e.clientY});
+          if(touchPts.size>=2){
+            const [p1,p2]=[...touchPts.values()];
+            const my=(p1.y+p2.y)*0.5;
+            if(twoFingerMy!=null){
+              plane.throttle=clamp(plane.throttle-(my-twoFingerMy)*0.0045,0,1);
+            }
+            twoFingerMy=my;
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+            return;
+          }
+          if(mobStick.pid===pid){
+            const dx=e.clientX-mobStick.sx,dy=e.clientY-mobStick.sy;
+            if(Math.hypot(dx,dy)>8)mobStick.moved=true;
+            mobStick.roll=clamp(-dx/62,-1,1);
+            mobStick.pitch=clamp(dy/62,-1,1);
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+          }
+          return;
+        }
+        if(!dragLook||!lastDrag)return;
         const dx=e.clientX-lastDrag.x,dy=e.clientY-lastDrag.y;
         lastDrag={x:e.clientX,y:e.clientY};
         plane.camYawOff=clamp(plane.camYawOff-dx*0.006,-2.4,2.4);
         plane.camPitchOff=clamp(plane.camPitchOff+dy*0.005,-0.55,0.55);
       };
       ptrUpFn=e=>{
+        if(mobPadOn){
+          const pid=e.pointerId??0;
+          touchPts.delete(pid);
+          if(touchPts.size<2)twoFingerMy=null;
+          if(mobStick.pid===pid){
+            const wasTap=!mobStick.moved;
+            mobStick={pid:null,sx:0,sy:0,roll:0,pitch:0,moved:false};
+            if(wasTap&&mounted){
+              const nowMs=Date.now();
+              if(nowMs-lastTapMs<320){
+                lastTapMs=0;
+                if(canUseWeapons())fireHomingMissile();
+                else el('fltCamBtn')?.onclick?.();
+              }else lastTapMs=nowMs;
+            }
+          }
+          return;
+        }
         if(mounted&&ptrDownBtn===0&&ptrDownPos&&canUseWeapons()){
           const moved=Math.hypot((e?.clientX??ptrDownPos.x)-ptrDownPos.x,(e?.clientY??ptrDownPos.y)-ptrDownPos.y);
           if(moved<7)fireHomingMissile();
@@ -1839,6 +1908,7 @@
         A.view.addEventListener('pointerdown',ptrDownFn,true);
         A.view.addEventListener('pointermove',ptrMoveFn,true);
         A.view.addEventListener('pointerup',ptrUpFn,true);
+        A.view.addEventListener('pointercancel',ptrUpFn,true);
       }
 
       lastTs=0;lastRafMs=Date.now();
@@ -1868,11 +1938,13 @@
         if(keyUpFn)removeEventListener('keyup',keyUpFn,true);
         if(blurFn)removeEventListener('blur',blurFn);
       }
+      mobStick={pid:null,sx:0,sy:0,roll:0,pitch:0,moved:false};touchPts.clear();twoFingerMy=null;
       if(A?.view?.removeEventListener){
         if(wheelFn)A.view.removeEventListener('wheel',wheelFn,{capture:true});
         if(ptrDownFn)A.view.removeEventListener('pointerdown',ptrDownFn,true);
         if(ptrMoveFn)A.view.removeEventListener('pointermove',ptrMoveFn,true);
         if(ptrUpFn)A.view.removeEventListener('pointerup',ptrUpFn,true);
+        if(ptrUpFn)A.view.removeEventListener('pointercancel',ptrUpFn,true);
       }
       keysDown.clear();
       unwireNet();

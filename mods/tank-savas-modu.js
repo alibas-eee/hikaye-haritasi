@@ -18,6 +18,8 @@
 .tankMobBtn{min-width:46px;min-height:46px;border-radius:11px;font:700 13px system-ui,sans-serif;background:rgba(12,20,30,.78);color:#f8fafc;border:1px solid rgba(148,163,184,.45);display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;padding:0 10px}
 .tankMobBtn:active{background:rgba(56,189,248,.45);transform:scale(.95)}
 .tankMobBtn.fire{background:linear-gradient(135deg,#dc2626,#ea580c);border-color:#fca5a5;min-width:74px;min-height:56px;font-size:14px}
+#tankFloatJoy{position:absolute;width:96px;height:96px;border-radius:50%;border:2px solid rgba(78,232,160,.65);background:rgba(12,20,30,.32);transform:translate(-50%,-50%);pointer-events:none;z-index:21}
+#tankFloatJoyKnob{position:absolute;left:50%;top:50%;width:38px;height:38px;border-radius:50%;background:rgba(78,232,160,.75);border:2px solid #fff;transform:translate(-50%,-50%)}
 #tankScore{align-self:center;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:5px 14px;font-size:12.5px;font-weight:600}
 .tankTag.blue{color:#2d74e6}
 .tankTag.red{color:#d63c4b}
@@ -222,6 +224,9 @@ body.tankDriveNoCursor #view{cursor:none !important}
   let simTime=1.0;
   let minimapBgCanvas=null,minimapBgN=0,minimapBig=false,minimapHidden=false,minimapClock=0;
   let menusVisible=true,mobPadOn=false,mobTurretTurn=0;
+  let mobJoy={pid:null,sx:0,sy:0,throttle:0,turn:0};
+  let mobAim={pid:null,sx:0,sy:0,lx:0,ly:0,moved:false,longTimer:0,longFired:false};
+  let lastRightTapMs=0,upPointerFn=null;
   const isTouchDevice=()=>((typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)||(typeof window!=='undefined'&&window.innerWidth<=820));
 
   let rootGroup=null,fxGroup=null,markerMesh=null;
@@ -2762,8 +2767,9 @@ body.tankDriveNoCursor #view{cursor:none !important}
       driveCamYaw+=mobTurretTurn*1.45*dt;
     }
     const manualThrottle=(keysDown.has('w')||keysDown.has('arrowup')?1:0)-(keysDown.has('s')||keysDown.has('arrowdown')?1:0);
-    const throttle=manualThrottle||cruiseThrottle;
-    const turn=(keysDown.has('a')||keysDown.has('arrowleft')?1:0)-(keysDown.has('d')||keysDown.has('arrowright')?1:0);
+    const throttle=manualThrottle||(mobPadOn?mobJoy.throttle:0)||cruiseThrottle;
+    const keyTurn=(keysDown.has('a')||keysDown.has('arrowleft')?1:0)-(keysDown.has('d')||keysDown.has('arrowright')?1:0);
+    const turn=keyTurn||(mobPadOn?mobJoy.turn:0);
     const effAim=getEffectiveDriveAim(t);
     const desiredTurret=Math.atan2(effAim.x-t.x,effAim.z-t.z);
     const wantFire=keysDown.has(' ');
@@ -3686,7 +3692,10 @@ body.tankDriveNoCursor #view{cursor:none !important}
     dwarn.id='tankDrownWarn';dwarn.hidden=true;
     const mwarn=document.createElement('div');
     mwarn.id='tankModWarn';mwarn.hidden=true;
-    host.append(scOv,ret,tring,lBox,scInfo,dwarn,mwarn);
+    const fJoy=document.createElement('div');
+    fJoy.id='tankFloatJoy';fJoy.hidden=true;
+    fJoy.innerHTML='<div id="tankFloatJoyKnob"></div>';
+    host.append(scOv,ret,tring,lBox,scInfo,dwarn,mwarn,fJoy);
 
     /* Parametre & JSON Düzenleyici Diyalog */
     const dlgHost=A.dlgHost||document.body;
@@ -3710,7 +3719,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
     if(el('tankMmHideBtn'))el('tankMmHideBtn').onclick=()=>{minimapHidden=true;syncHud()};
     el('tankQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHud();renderTelemetry()};
     el('tankQuickMapBtn').onclick=()=>{minimapHidden=!minimapHidden;syncHud();if(!minimapHidden)renderMinimap()};
-    el('tankQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHud()};
+    el('tankQuickMobBtn').onclick=()=>{
+      mobPadOn=!mobPadOn;
+      mobJoy={pid:null,sx:0,sy:0,throttle:0,turn:0};
+      if(el('tankFloatJoy'))el('tankFloatJoy').hidden=true;
+      if(mobPadOn)A.notify('📱 Mobil Mod: Sol yarı sürükle=Sürüş Joystick · Sağ yarı sürükle=Taret · Çift Dokun=Dürbün · Uzun Bas=Kilitle');
+      syncHud();
+    };
 
     const bindHoldKey=(id,k)=>{
       const b=el(id);if(!b)return;
@@ -4302,6 +4317,38 @@ body.tankDriveNoCursor #view{cursor:none !important}
       syncHud();
       movePointerFn=e=>{
         if(!mounted||!driveTankId||phase!=='battle'||freeCursorHold)return;
+        if(mobPadOn){
+          const pid=e.pointerId??0;
+          if(mobJoy.pid===pid){
+            const dx=e.clientX-mobJoy.sx,dy=e.clientY-mobJoy.sy;
+            const maxR=44;
+            const d=Math.hypot(dx,dy);
+            const k=d>maxR?maxR/d:1;
+            const cx=dx*k,cy=dy*k;
+            mobJoy.throttle=Math.abs(cy)>6?A.clamp(-cy/maxR,-1,1):0;
+            mobJoy.turn=Math.abs(cx)>6?A.clamp(-cx/maxR,-1,1):0;
+            const knob=el('tankFloatJoyKnob');
+            if(knob)knob.style.transform=`translate(calc(-50% + ${cx.toFixed(1)}px), calc(-50% + ${cy.toFixed(1)}px))`;
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+            return;
+          }
+          if(mobAim.pid===pid){
+            const dx=e.clientX-mobAim.lx,dy=e.clientY-mobAim.ly;
+            mobAim.lx=e.clientX;mobAim.ly=e.clientY;
+            if(Math.hypot(e.clientX-mobAim.sx,e.clientY-mobAim.sy)>8){
+              mobAim.moved=true;
+              if(mobAim.longTimer){clearTimeout(mobAim.longTimer);mobAim.longTimer=0}
+            }
+            const sensScale=sniperLevel>0?(SNIPER_FOVS[sniperLevel]/44):1;
+            driveCamYaw-=dx*0.0068*sensScale;
+            driveCamPitch=A.clamp(driveCamPitch+dy*0.0046*sensScale,0.02,0.82);
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+            return;
+          }
+          return;
+        }
         const sensScale=sniperLevel>0?(SNIPER_FOVS[sniperLevel]/44):1;
         if(e.movementX!=null&&typeof document!=='undefined'&&document.pointerLockElement===A.view){
           driveCamYaw-=e.movementX*0.0042*sensScale;
@@ -4327,6 +4374,32 @@ body.tankDriveNoCursor #view{cursor:none !important}
       };
       downPointerFn=e=>{
         if(!mounted||!driveTankId||phase!=='battle'||freeCursorHold)return;
+        if(mobPadOn){
+          const pid=e.pointerId??0;
+          const r=A.view?.getBoundingClientRect?A.view.getBoundingClientRect():{left:0,top:0,width:1000,height:600};
+          const relX=(e.clientX??0)-r.left;
+          if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+          if(e.preventDefault)e.preventDefault();
+          if(relX<r.width*0.48&&mobJoy.pid==null){
+            /* Sol yarı -> Yüzen Sürüş Joystick'i! */
+            mobJoy={pid,sx:e.clientX,sy:e.clientY,throttle:0,turn:0};
+            const fj=el('tankFloatJoy'),knob=el('tankFloatJoyKnob');
+            if(fj){fj.style.left=relX+'px';fj.style.top=((e.clientY??0)-r.top)+'px';fj.hidden=false}
+            if(knob)knob.style.transform='translate(-50%,-50%)';
+          }else if(mobAim.pid==null){
+            /* Sağ yarı -> Taret Nişan + Uzun Bas Hedef Kilidi + Çift Dokunuş Dürbün! */
+            mobAim={pid,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,moved:false,longTimer:0,longFired:false};
+            if(typeof setTimeout==='function'){
+              mobAim.longTimer=setTimeout(()=>{
+                mobAim.longTimer=0;
+                if(!mounted||mobAim.pid!==pid||mobAim.moved)return;
+                mobAim.longFired=true;
+                el('tankMobLockBtn')?.onclick?.();
+              },420);
+            }
+          }
+          return;
+        }
         if(e.button===0){
           if(e.stopImmediatePropagation)e.stopImmediatePropagation();
           if(e.preventDefault)e.preventDefault();
@@ -4355,6 +4428,29 @@ body.tankDriveNoCursor #view{cursor:none !important}
             applyDriveFov();
           }
           syncHud();
+        }
+      };
+      upPointerFn=e=>{
+        if(!mounted||!mobPadOn)return;
+        const pid=e.pointerId??0;
+        if(mobJoy.pid===pid){
+          mobJoy={pid:null,sx:0,sy:0,throttle:0,turn:0};
+          if(el('tankFloatJoy'))el('tankFloatJoy').hidden=true;
+        }
+        if(mobAim.pid===pid){
+          if(mobAim.longTimer){clearTimeout(mobAim.longTimer);mobAim.longTimer=0}
+          const wasTap=!mobAim.moved&&!mobAim.longFired;
+          mobAim.pid=null;
+          if(wasTap&&driveTankId&&phase==='battle'){
+            const nowMs=Date.now();
+            if(nowMs-lastRightTapMs<320){
+              /* Sağ yarıda Çift Dokunuş -> Dürbün Zoom döngüsü! */
+              lastRightTapMs=0;
+              el('tankMobZoomBtn')?.onclick?.();
+            }else{
+              lastRightTapMs=nowMs;
+            }
+          }
         }
       };
       wheelDriveFn=e=>{
@@ -4412,6 +4508,8 @@ body.tankDriveNoCursor #view{cursor:none !important}
       if(A.view&&A.view.addEventListener){
         A.view.addEventListener('pointermove',movePointerFn,true);
         A.view.addEventListener('pointerdown',downPointerFn,true);
+        A.view.addEventListener('pointerup',upPointerFn,true);
+        A.view.addEventListener('pointercancel',upPointerFn,true);
         A.view.addEventListener('wheel',wheelDriveFn,{capture:true,passive:false});
       }
       if(typeof addEventListener==='function'){
@@ -4426,9 +4524,13 @@ body.tankDriveNoCursor #view{cursor:none !important}
     unmount(){
       mounted=false;
       if(rafId){cancelAnimationFrame(rafId);rafId=0}
+      if(mobAim.longTimer){clearTimeout(mobAim.longTimer);mobAim.longTimer=0}
+      mobJoy={pid:null,sx:0,sy:0,throttle:0,turn:0};mobAim.pid=null;
       if(A?.view&&A.view.removeEventListener){
         if(movePointerFn)A.view.removeEventListener('pointermove',movePointerFn,true);
         if(downPointerFn)A.view.removeEventListener('pointerdown',downPointerFn,true);
+        if(upPointerFn)A.view.removeEventListener('pointerup',upPointerFn,true);
+        if(upPointerFn)A.view.removeEventListener('pointercancel',upPointerFn,true);
         if(wheelDriveFn)A.view.removeEventListener('wheel',wheelDriveFn,{capture:true});
       }
       if(typeof removeEventListener==='function'){

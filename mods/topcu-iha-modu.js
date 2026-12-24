@@ -140,7 +140,9 @@
   /* Nişangâh / odak koordinatı */
   const aim={x:0,z:0,y:0.4,inRange:true,reachable:true,blockReason:'',valid:false,flightTime:2.2,diveAngleDeg:56,blocked:false,lockedEnemyId:''};
   const camFocus={x:0,z:0,zoom:1.0,yaw:0,pitch:0.85};
-  let dragState=null; /* {btn, sx, sy, lx, ly, moved} */
+  let dragState=null; /* {btn, sx, sy, lx, ly, moved, longFired} */
+  const touchPts=new Map(); /* pointerId -> {x,y} (Mobil modda çoklu parmak gesture takibi!) */
+  let twoFingerPrev=null,longPressTimer=0,gestureHadMulti=false;
   let reachGrid=null,reachDim=44,mmReachCanvas=null;
 
   const enemies=[];   /* {id,kind,icon,name,x,y,z,yaw,hp,maxHp,alive,spotted,spottedTimer,lastSeenAt,volatile,canReturnFire,counterCd,score,mesh,hpBar} */
@@ -1712,7 +1714,12 @@
 
     el('artQuickMenuBtn').onclick=()=>{menusVisible=!menusVisible;syncHud()};
     el('artQuickMapBtn').onclick=()=>{showMinimap=!showMinimap;syncHud();renderMinimap()};
-    el('artQuickMobBtn').onclick=()=>{mobPadOn=!mobPadOn;syncHud()};
+    el('artQuickMobBtn').onclick=()=>{
+      mobPadOn=!mobPadOn;
+      touchPts.clear();twoFingerPrev=null;
+      if(mobPadOn)showBanner('📱 Mobil Mod: 1 Parmak Gez/Ateş · Uzun Bas: 🛸 İHA · 2 Parmak: Zoom / Eğim / Döndür','uav',3.2);
+      syncHud();
+    };
 
     const bindHold=(id,key)=>{
       const b=el(id);if(!b)return;
@@ -1867,16 +1874,81 @@
       blurFn=()=>keysDown.clear();
       ptrDownFn=e=>{
         if(!mounted)return;
+        if(mobPadOn){
+          const pid=e.pointerId??0;
+          touchPts.set(pid,{x:e.clientX,y:e.clientY});
+          if(touchPts.size>=2){
+            gestureHadMulti=true;
+            if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=0}
+            dragState=null;
+            const [p1,p2]=[...touchPts.values()];
+            twoFingerPrev={
+              dist:Math.max(10,Math.hypot(p2.x-p1.x,p2.y-p1.y)),
+              ang:Math.atan2(p2.y-p1.y,p2.x-p1.x),
+              mx:(p1.x+p2.x)*0.5,my:(p1.y+p2.y)*0.5
+            };
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+            return;
+          }
+          gestureHadMulti=false;
+          twoFingerPrev=null;
+          dragState={btn:0,pid,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,moved:false,longFired:false};
+          /* Mobil modda 420ms uzun basma = Sağ Tık (🛸 İHA Tarama Gönder!) */
+          if(phase==='combat'&&typeof setTimeout==='function'){
+            if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=0}
+            const evSnap={clientX:e.clientX,clientY:e.clientY};
+            longPressTimer=setTimeout(()=>{
+              longPressTimer=0;
+              if(!mounted||!dragState||dragState.moved||gestureHadMulti||!A?.pickHit)return;
+              const hit=A.pickHit(evSnap);
+              if(hit){
+                dragState.longFired=true;
+                requestUavScanAt(hit.x,hit.z);
+              }
+            },420);
+          }
+          if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+          return;
+        }
         if(e.button!==0&&e.button!==1&&e.button!==2)return;
         dragState={btn:e.button,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,moved:false};
         if(e.stopImmediatePropagation)e.stopImmediatePropagation();
       };
       ptrMoveFn=e=>{
         if(!mounted||shellCamTarget)return;
+        if(mobPadOn&&touchPts.has(e.pointerId??0)){
+          touchPts.set(e.pointerId??0,{x:e.clientX,y:e.clientY});
+          if(touchPts.size>=2){
+            const [p1,p2]=[...touchPts.values()];
+            const dist=Math.max(10,Math.hypot(p2.x-p1.x,p2.y-p1.y));
+            const ang=Math.atan2(p2.y-p1.y,p2.x-p1.x);
+            const mx=(p1.x+p2.x)*0.5,my=(p1.y+p2.y)*0.5;
+            if(twoFingerPrev){
+              /* 1. Kıstır/Aç (Pinch) -> Zoom */
+              const ratio=twoFingerPrev.dist/dist;
+              camFocus.zoom=clamp(camFocus.zoom*ratio,0.45,1.85);
+              /* 2. 2 Parmak Yukarı-Aşağı -> Eğik 3B / Tepeden Açı (Tilt) */
+              const dMy=my-twoFingerPrev.my;
+              camFocus.pitch=clamp(camFocus.pitch+dMy*0.006,0.24,1.50);
+              /* 3. 2 Parmak Çevirme (Twist) -> 360° Döndürme */
+              const dAng=angleDiff(ang,twoFingerPrev.ang);
+              camFocus.yaw-=dAng*1.15;
+              syncHud();
+            }
+            twoFingerPrev={dist,ang,mx,my};
+            if(e.preventDefault)e.preventDefault();
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+            return;
+          }
+        }
         if(dragState){
           const dx=e.clientX-dragState.lx,dy=e.clientY-dragState.ly;
           dragState.lx=e.clientX;dragState.ly=e.clientY;
-          if(Math.hypot(e.clientX-dragState.sx,e.clientY-dragState.sy)>5)dragState.moved=true;
+          if(Math.hypot(e.clientX-dragState.sx,e.clientY-dragState.sy)>(mobPadOn?8:5)){
+            dragState.moved=true;
+            if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=0}
+          }
           if(dragState.moved){
             const N=A.getN();
             const sens=0.055*camFocus.zoom;
@@ -1887,13 +1959,13 @@
               const rx=Math.cos(dirAng),rz=-Math.sin(dirAng);
               setAimPoint(aim.x+(fx*(-dy)+rx*dx)*sens,aim.z+(fz*(-dy)+rz*dx)*sens,true);
               camFocus.x=aim.x;camFocus.z=aim.z;
-            }else if(dragState.btn===2||(dragState.btn===0&&e.shiftKey)){
-              /* Sağ sürükle (veya Shift+Sol sürükle): Kamerayı serbestçe DÖNDÜR ve EĞ (asla geri sıfırlanmaz!) */
+            }else if(!mobPadOn&&(dragState.btn===2||(dragState.btn===0&&e.shiftKey))){
+              /* Masaüstü Sağ sürükle (veya Shift+Sol sürükle): Kamerayı serbestçe DÖNDÜR ve EĞ */
               camFocus.yaw-=dx*0.0075;
               camFocus.pitch=clamp(camFocus.pitch+dy*0.0065,0.24,1.50);
               syncHud();
-            }else if(dragState.btn===1||(dragState.btn===0&&phase==='deploy')){
-              /* Orta sürükle (veya konuşlandırmada Sol sürükle): Haritayı kamera yönüne göre kaydır */
+            }else if(mobPadOn||dragState.btn===1||(dragState.btn===0&&phase==='deploy')){
+              /* Mobil 1-parmak sürükle veya Orta sürükle: Haritayı kamera yönüne göre kaydır */
               const sy=Math.sin(camFocus.yaw),cy=Math.cos(camFocus.yaw);
               camFocus.x=clamp(camFocus.x-(cy*dx+sy*dy)*sens,-N/2+2,N/2-2);
               camFocus.z=clamp(camFocus.z-(-sy*dx+cy*dy)*sens,-N/2+2,N/2-2);
@@ -1902,20 +1974,30 @@
           if(e.stopImmediatePropagation)e.stopImmediatePropagation();
           return;
         }
-        /* Yukarıdan Bakış & Batarya görünümünde fare hareketi 3B nişangâhı yumuşakça kaydırır (Dalış açısında kamera sabit kalır!) */
-        if(phase==='combat'&&camMode!=='dive'&&A?.pickHit){
+        /* Masaüstünde fare hareketi 3B nişangâhı yumuşakça kaydırır (Dalış açısında kamera sabit kalır!) */
+        if(!mobPadOn&&phase==='combat'&&camMode!=='dive'&&A?.pickHit){
           const hit=A.pickHit(e);
           if(hit)setAimPoint(hit.x,hit.z,true);
         }
       };
       ptrUpFn=e=>{
+        if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=0}
+        if(mobPadOn){
+          touchPts.delete(e.pointerId??0);
+          if(touchPts.size<2)twoFingerPrev=null;
+          if(gestureHadMulti){
+            if(touchPts.size===0)gestureHadMulti=false;
+            dragState=null;
+            if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+            return;
+          }
+        }
         if(!mounted||!dragState)return;
         const st=dragState;dragState=null;
         if(e.stopImmediatePropagation)e.stopImmediatePropagation();
-        if(st.moved)return;
-        /* Kısa tıklama işlemi */
+        if(st.moved||st.longFired)return;
+        /* Kısa tıklama / dokunuş işlemi */
         if(st.btn===2){
-          /* Sağ tık -> anında İHA Tarama isteği! */
           if(phase==='combat'&&A?.pickHit){
             const hit=A.pickHit(e);
             if(hit)requestUavScanAt(hit.x,hit.z);
@@ -1929,7 +2011,6 @@
             if(uavSelectMode){if(hit)requestUavScanAt(hit.x,hit.z);return}
             if(relocateMode){if(hit)placeBatteryAt(hit.x,hit.z,false);return}
             if(camMode==='dive'){
-              /* Dalış açısında doğrudan ekran ortasındaki kilitli nişangâha ateş et! */
               fireArtillery(aim.x,aim.z);
             }else if(hit){
               setAimPoint(hit.x,hit.z,true);
@@ -1955,6 +2036,7 @@
         A.view.addEventListener('pointerdown',ptrDownFn,true);
         A.view.addEventListener('pointermove',ptrMoveFn,true);
         A.view.addEventListener('pointerup',ptrUpFn,true);
+        A.view.addEventListener('pointercancel',ptrUpFn,true);
         A.view.addEventListener('wheel',wheelFn,{capture:true,passive:false});
       }
 
@@ -1976,10 +2058,13 @@
         if(keyUpFn)removeEventListener('keyup',keyUpFn,true);
         if(blurFn)removeEventListener('blur',blurFn);
       }
+      if(longPressTimer){clearTimeout(longPressTimer);longPressTimer=0}
+      touchPts.clear();twoFingerPrev=null;dragState=null;
       if(A?.view?.removeEventListener){
         if(ptrDownFn)A.view.removeEventListener('pointerdown',ptrDownFn,true);
         if(ptrMoveFn)A.view.removeEventListener('pointermove',ptrMoveFn,true);
         if(ptrUpFn)A.view.removeEventListener('pointerup',ptrUpFn,true);
+        if(ptrUpFn)A.view.removeEventListener('pointercancel',ptrUpFn,true);
         if(wheelFn)A.view.removeEventListener('wheel',wheelFn,{capture:true});
       }
       keysDown.clear();
