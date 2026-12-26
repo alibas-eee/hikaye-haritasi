@@ -238,7 +238,10 @@
           const all=await this._allUsers();
           rec=all.find(u=>u&&cleanEmail(u.email)===raw)||null;
         }
-        if(!rec)throw new Error('Kullanıcı bulunamadı.');
+        if(!rec){
+          const isHttp=typeof location!=='undefined'&&/^https?:$/i.test(location.protocol||'');
+          throw new Error(isHttp?'Kullanıcı bulunamadı (sunucuya bağlanılamadı — bu telefonun yerel kasası kontrol edildi).':'Kullanıcı bulunamadı.');
+        }
         const hash=await hashPassword(password,rec.salt);
         if(hash!==rec.passHash)throw new Error('Şifre hatalı.');
         const pub=pubUser(rec);
@@ -548,7 +551,7 @@
     const clean=String(baseUrl||'').replace(/\/+$/,'');
     try{
       const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-      const t=ctrl?setTimeout(()=>ctrl.abort(),2500):0;
+      const t=ctrl?setTimeout(()=>ctrl.abort(),5000):0;
       const res=await fetch(clean+'/api/health',{cache:'no-store',signal:ctrl?ctrl.signal:undefined});
       if(t)clearTimeout(t);
       if(!res.ok)return false;
@@ -1026,7 +1029,8 @@
     const doLogin=async()=>{
       setProfNotice('');
       try{
-        await loginUser($('profLoginUser')?.value,$('profLoginPass')?.value);
+        const rawUser=String($('profLoginUser')?.value||'').trim().replace(/İ/g,'i').replace(/ı/g,'i');
+        await loginUser(rawUser,$('profLoginPass')?.value);
         if($('profLoginPass'))$('profLoginPass').value='';
         setProfNotice(`Hoş geldin ${currentUser.displayName}!`);
       }catch(e){setProfNotice(e?.message||String(e),true)}

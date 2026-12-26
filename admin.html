@@ -345,10 +345,16 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
     return ts?new Date(ts).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
   }
 
+  const API_BASE=(typeof location!=='undefined'&&location.protocol==='file:')?'http://localhost:3000':'';
   async function api(method,path,body=null){
     const headers={'X-Admin-Key':adminKey,'Accept':'application/json'};
     if(body!==null)headers['Content-Type']='application/json';
-    const res=await fetch(path,{method,headers,body:body!==null?JSON.stringify(body):undefined,cache:'no-store'});
+    let res;
+    try{
+      res=await fetch(API_BASE+path,{method,headers,body:body!==null?JSON.stringify(body):undefined,cache:'no-store'});
+    }catch(err){
+      throw new Error(`Sunucuya ulaşılamadı (${API_BASE||location.origin}). "node server.js" çalıştığından ve paneli http://localhost:3000/admin adresinden açtığından emin ol.`);
+    }
     let j={};try{j=await res.json()}catch(_){}
     if(!res.ok){
       if(res.status===401){sessionStorage.removeItem(KEY_STORE);showGate(j.error||'Oturum geçersiz')}

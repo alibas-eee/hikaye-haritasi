@@ -1243,7 +1243,7 @@ body.playing #news:not(.big) div{display:none}
 
         <div id="profLoginForm" class="netCard">
           <label for="profLoginUser" class="mute" style="font-size:12.5px">Kullanıcı adı veya e-posta</label>
-          <input id="profLoginUser" maxlength="120" autocomplete="username" placeholder="ör. ahmet veya ahmet@ornek.com">
+          <input id="profLoginUser" maxlength="120" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ör. ahmet veya ahmet@ornek.com">
           <label for="profLoginPass" class="mute" style="font-size:12.5px">Şifre</label>
           <input id="profLoginPass" type="password" autocomplete="current-password" placeholder="Şifreniz">
           <div style="display:flex;gap:8px;align-items:center;margin-top:4px;flex-wrap:wrap">
@@ -1256,7 +1256,7 @@ body.playing #news:not(.big) div{display:none}
           <div class="profTwoCol">
             <div>
               <label for="profRegUser" class="mute" style="font-size:12.5px">Kullanıcı adı (en az 3 karakter)</label>
-              <input id="profRegUser" maxlength="24" autocomplete="username" placeholder="ör. ahmet_1">
+              <input id="profRegUser" maxlength="24" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ör. ahmet_1">
             </div>
             <div>
               <label for="profRegName" class="mute" style="font-size:12.5px">Görünen ad</label>
@@ -1264,7 +1264,7 @@ body.playing #news:not(.big) div{display:none}
             </div>
           </div>
           <label for="profRegEmail" class="mute" style="font-size:12.5px">E-posta adresi (şifre sıfırlama için zorunlu)</label>
-          <input id="profRegEmail" type="email" maxlength="120" autocomplete="email" placeholder="ör. ahmet@ornek.com" required>
+          <input id="profRegEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ör. ahmet@ornek.com" required>
           <div class="profTwoCol">
             <div>
               <label for="profRegPass" class="mute" style="font-size:12.5px">Şifre (en az 4 karakter)</label>
@@ -1285,7 +1285,7 @@ body.playing #news:not(.big) div{display:none}
         <div id="profForgotForm" class="netCard" hidden>
           <strong style="font-size:14px">📧 Şifre Sıfırlama Linki Gönder</strong>
           <p class="mute" style="margin:0;font-size:12px;line-height:1.4">Kayıtlı e-posta adresini gir; şifreni yenileyebileceğin tek kullanımlık sıfırlama bağlantısı gönderilsin.</p>
-          <input id="profForgotEmail" type="email" maxlength="120" autocomplete="email" placeholder="ör. ahmet@ornek.com">
+          <input id="profForgotEmail" type="email" maxlength="120" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="ör. ahmet@ornek.com">
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="profForgotSubmit" type="button" class="on" style="flex:1;font-weight:600">📧 Sıfırlama Linki Gönder</button>
             <button id="profForgotBack" type="button">← Girişe Dön</button>
@@ -15332,7 +15332,10 @@ const SMART_OBJECT_LIBRARY=[
           const all=await this._allUsers();
           rec=all.find(u=>u&&cleanEmail(u.email)===raw)||null;
         }
-        if(!rec)throw new Error('Kullanıcı bulunamadı.');
+        if(!rec){
+          const isHttp=typeof location!=='undefined'&&/^https?:$/i.test(location.protocol||'');
+          throw new Error(isHttp?'Kullanıcı bulunamadı (sunucuya bağlanılamadı — bu telefonun yerel kasası kontrol edildi).':'Kullanıcı bulunamadı.');
+        }
         const hash=await hashPassword(password,rec.salt);
         if(hash!==rec.passHash)throw new Error('Şifre hatalı.');
         const pub=pubUser(rec);
@@ -15642,7 +15645,7 @@ const SMART_OBJECT_LIBRARY=[
     const clean=String(baseUrl||'').replace(/\/+$/,'');
     try{
       const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-      const t=ctrl?setTimeout(()=>ctrl.abort(),2500):0;
+      const t=ctrl?setTimeout(()=>ctrl.abort(),5000):0;
       const res=await fetch(clean+'/api/health',{cache:'no-store',signal:ctrl?ctrl.signal:undefined});
       if(t)clearTimeout(t);
       if(!res.ok)return false;
@@ -16120,7 +16123,8 @@ const SMART_OBJECT_LIBRARY=[
     const doLogin=async()=>{
       setProfNotice('');
       try{
-        await loginUser($('profLoginUser')?.value,$('profLoginPass')?.value);
+        const rawUser=String($('profLoginUser')?.value||'').trim().replace(/İ/g,'i').replace(/ı/g,'i');
+        await loginUser(rawUser,$('profLoginPass')?.value);
         if($('profLoginPass'))$('profLoginPass').value='';
         setProfNotice(`Hoş geldin ${currentUser.displayName}!`);
       }catch(e){setProfNotice(e?.message||String(e),true)}
